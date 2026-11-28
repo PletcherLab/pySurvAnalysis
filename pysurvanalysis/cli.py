@@ -6,7 +6,9 @@ Inside the package, so the installed command finds it: the wheel ships
 
 Subcommands::
 
-    pysurvanalysis hub [path]             # launch the Analysis Hub
+    pysurvanalysis hub [path] [--person HANDLE]
+                                          # launch the Analysis Hub, for a
+                                          # person when a launcher names one
     pysurvanalysis qc [experiment_dir]    # launch the QC Viewer
     pysurvanalysis plots <experiment_dir> # launch the Plot Editor
     pysurvanalysis config [folder]        # launch the About Editor (pysurv-config)
@@ -14,6 +16,8 @@ Subcommands::
     pysurvanalysis project <dir> [--script NAME]
     pysurvanalysis batch <dir> [--script NAME]
     pysurvanalysis upgrade <dir> [--type KEY] [--dry-run]
+    pysurvanalysis version [--json]       # the installed version; with --json,
+                                          # the name, version and commit
 
 ``run`` takes an Experiment Directory (config-driven, writes ``analysis/``) or
 a bare data file (analysed under ``Unfiltered``, writes ``<stem>_results/``).
@@ -64,6 +68,9 @@ def _cmd_hub(args: argparse.Namespace) -> int:
     from pysurvanalysis.apps.hub import main as hub_main
 
     sys.argv = [sys.argv[0]] + ([str(args.path)] if args.path else [])
+    person = getattr(args, "person", None)
+    if person is not None:
+        sys.argv.append(f"--person={person}")
     hub_main()
     return 0
 
@@ -88,6 +95,20 @@ def _cmd_config(args: argparse.Namespace) -> int:
     from pysurvanalysis.apps.config_editor import main as config_main
 
     return config_main([str(args.path)] if args.path else [])
+
+
+def _cmd_version(args: argparse.Namespace) -> int:
+    from pysurvanalysis import __version__
+
+    if args.json:
+        import json
+
+        from pysurvanalysis.handover import version_answer
+
+        print(json.dumps(version_answer("pySurvAnalysis", __version__, Path(__file__).parent)))
+    else:
+        print(__version__)
+    return 0
 
 
 def _load_experiment(path: Path):
@@ -267,6 +288,10 @@ def main() -> None:
     ):
         sp = sub.add_parser(name, help=summary)
         sp.add_argument("path", nargs="?", help="Optional directory.")
+        if name == "hub":
+            sp.add_argument("--person", metavar="HANDLE", default=None,
+                            help="Who the Hub is opened for. By default, the "
+                                 "environment variable LABHUB_PERSON.")
 
     sp_plots = sub.add_parser("plots", help="Launch the Plot Editor.")
     sp_plots.add_argument("path", help="Experiment Directory.")
@@ -297,8 +322,13 @@ def main() -> None:
     sp_upgrade.add_argument("--dry-run", action="store_true",
                             help="Describe the upgrade without writing.")
 
+    sp_version = sub.add_parser("version", help="Print the installed version.")
+    sp_version.add_argument("--json", action="store_true",
+                            help="Print the name, version and commit as JSON.")
+
     args = parser.parse_args()
     handlers = {
+        "version": _cmd_version,
         "qc": _cmd_qc,
         "plots": _cmd_plots,
         "config": _cmd_config,

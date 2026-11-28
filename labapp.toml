@@ -1,0 +1,18 @@
+# The App Manifest: what the Lab Hub reads to learn what this app is and can do.
+# Its shape and rules are in PletcherLabHub/docs/LAB_APP_STANDARD.md.
+# Change it in the same commit as any command it names.
+
+format = 1
+
+[app]
+name    = "pySurvAnalysis"
+summary = "Analyse survival and lifespan experiments"
+icon    = "fa5s.heartbeat"
+colour  = "#db2777"
+
+[windows.main]
+title = "pySurvAnalysis"
+start = ["pysurv", "{folder}", "--person={person}"]
+
+[lookups.version]
+ask = ["pysurvanalysis", "version", "--json"]

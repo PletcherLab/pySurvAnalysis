@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 from ..gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from ..handover import take_person, titled
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -161,9 +162,13 @@ class _CloseWatcher(QObject):
 class HubWindow(QMainWindow):
     """The Hub. One selection, at most one loaded experiment, one open panel."""
 
-    def __init__(self, initial_path: str | None = None) -> None:
+    def __init__(self, initial_path: str | None = None,
+                 person: str | None = None) -> None:
         super().__init__()
-        self.setWindowTitle("pySurvAnalysis — Analysis Hub")
+        #: Who the window was opened for, when a launcher said
+        #: (pysurvanalysis.handover). Kept for as long as it is open.
+        self.person: str | None = person
+        self.setWindowTitle(titled("pySurvAnalysis — Analysis Hub", person))
         self.resize(1360, 900)
 
         self._selection: Path | None = None
@@ -3317,8 +3322,9 @@ def install_excepthook(window: HubWindow) -> None:
 def main() -> None:
     app = QApplication(sys.argv)
     apply_theme(app, ui_settings.get("theme", "auto"))
-    initial = sys.argv[1] if len(sys.argv) > 1 else None
-    window = HubWindow(initial)
+    person, rest = take_person(sys.argv[1:])
+    initial = rest[0] if rest else None
+    window = HubWindow(initial, person=person)
     install_excepthook(window)
     window.show()
     sys.exit(app.exec())
