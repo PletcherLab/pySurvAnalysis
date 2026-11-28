@@ -1,6 +1,6 @@
 # Batches, Projects, Experiments and Focuses
 
-pySurvAnalysis organises work in four nested levels. Each level is a folder, or a named slice inside a folder's data, and each has one job. Knowing which level you are on tells you what a button acts on and where its results go.
+pySurv organises work in four nested levels. Each level is a folder, or a named slice inside a folder's data, and each has one job. Knowing which level you are on tells you what a button acts on and where its results go.
 
 ```
 Batch/                       any folder with Projects beneath it (batch.yaml optional)

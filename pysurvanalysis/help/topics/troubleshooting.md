@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page collects the messages pySurvAnalysis shows, grouped by where you meet them, each with its cause and fix. In the Hub, a warning appears in a message box and is copied to the output log with a leading `!`. A task that fails in the background (Run analysis, a script, a Batch Run) is logged with a leading `✘`. Text in angle brackets, like `<name>`, stands for your own folder, file, Focus or factor names.
+This page collects the messages pySurv shows, grouped by where you meet them, each with its cause and fix. In the Hub, a warning appears in a message box and is copied to the output log with a leading `!`. A task that fails in the background (Run analysis, a script, a Batch Run) is logged with a leading `✘`. Text in angle brackets, like `<name>`, stands for your own folder, file, Focus or factor names.
 
 ## Finding the data file
 

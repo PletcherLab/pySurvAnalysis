@@ -31,6 +31,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from pysurvanalysis import APP_NAME
+
 
 def _add_run_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
@@ -105,7 +107,7 @@ def _cmd_version(args: argparse.Namespace) -> int:
 
         from pysurvanalysis.handover import version_answer
 
-        print(json.dumps(version_answer("pySurvAnalysis", __version__, Path(__file__).parent)))
+        print(json.dumps(version_answer(APP_NAME, __version__, Path(__file__).parent)))
     else:
         print(__version__)
     return 0
@@ -278,7 +280,7 @@ def _cmd_upgrade(args: argparse.Namespace) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="pysurvanalysis",
-        description="pySurvAnalysis — survival analysis pipeline + apps",
+        description=f"{APP_NAME} — survival analysis pipeline + apps",
     )
     sub = parser.add_subparsers(dest="cmd")
 

@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 pytest.importorskip("PyQt6")
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt  # noqa: E402
 from PyQt6.QtGui import QMouseEvent  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
@@ -340,9 +340,18 @@ def _press(global_pos):
     app.processEvents()
 
 
-def _blank_topbar_point(hub):
-    """A spot on the top bar: above every panel, never the strip, no button."""
-    return hub._topbar.mapToGlobal(QPoint(200, hub._topbar.height() // 2))
+def _point_beside_the_open_panel(hub):
+    """A spot on the output area that the open panel leaves uncovered: outside
+    the panel, never the strip, no button. The Hub has no top bar to press on,
+    and a panel drops over the output area, so the spot is found beside it."""
+    panel = hub._panels[hub._open_panel]
+    covered = QRect(panel.mapTo(hub, QPoint(0, 0)), panel.size()).adjusted(-10, -10, 10, 10)
+    dock = hub._plots
+    for x in range(20, dock.width(), 20):
+        point = dock.mapTo(hub, QPoint(x, dock.height() // 2))
+        if not covered.contains(point):
+            return hub.mapToGlobal(point)
+    raise AssertionError("the open panel covers the whole output area")
 
 
 def test_a_press_outside_an_open_panel_closes_it(hub):
@@ -355,7 +364,7 @@ def test_a_press_outside_an_open_panel_closes_it(hub):
     for key in list(hub._tiles) + list(hub._subtiles):
         hub._toggle_panel(key) if key in hub._tiles else hub._open_panel_for(key)
         assert hub._open_panel == key and hub._panels[key].isVisible(), key
-        _press(_blank_topbar_point(hub))
+        _press(_point_beside_the_open_panel(hub))
         assert hub._open_panel is None, key
         assert not hub._panels[key].isVisible(), key
 
@@ -410,8 +419,9 @@ def test_a_sub_tile_press_opens_its_panel_without_trusting_global_coordinates(hu
         assert hub._open_panel == key, key
         assert hub._panels[key].isVisible(), key
     ## And a press that really lands outside still closes, coordinates or
-    ## not: the receiver says where it went.
-    _press_with_bogus_globals(hub._topbar)
+    ## not: the receiver says where it went. The output area's own corner is
+    ## at the window's left, clear of a panel anchored under Experiment.
+    _press_with_bogus_globals(hub._plots)
     assert hub._open_panel is None
     ## The native-window delivery that precedes the widget one is not a hit.
     hub._toggle_panel("batch")
@@ -430,6 +440,86 @@ def test_a_resize_keeps_the_open_panel_anchored(hub):
     ## Still under its tile, clamped inside the window, after the tiles moved.
     tile_x = tile.mapTo(hub._central, tile.rect().bottomLeft()).x()
     assert panel.x() == max(8, min(tile_x, hub._central.width() - panel.width() - 8))
+
+
+# ── No top bar: its buttons follow the output area's clear buttons ─────────
+
+def _output_row_buttons(hub):
+    """The buttons at the right of the Output tab's row, left to right."""
+    row = hub._plots.cornerWidget(Qt.Corner.TopRightCorner).layout()
+    return [row.itemAt(i).widget() for i in range(row.count())]
+
+
+def test_the_hub_has_no_top_bar_and_its_buttons_follow_the_clear_buttons(hub):
+    """The tile strip is the top of the window; Recent, Help and the theme
+    toggle sit in the output area's row, to the right of its clear buttons."""
+    from PyQt6.QtWidgets import QLabel
+
+    from pysurvanalysis import APP_NAME
+    from pysurvanalysis.ui import TopBar
+
+    assert hub.findChildren(TopBar) == []
+    assert hub._central.layout().itemAt(0).widget() is hub._strip
+    ## Neither the name nor the badge is drawn inside the window: the window's
+    ## own title and icon carry them.
+    assert not [label for label in hub.findChildren(QLabel) if label.text() == APP_NAME]
+    assert hub.windowTitle() == f"{APP_NAME} — Analysis Hub"
+
+    buttons = _output_row_buttons(hub)
+    assert [b.text() for b in buttons[:2]] == ["Clear plot tabs", "Clear output"]
+    assert buttons[2:] == [hub._btn_recent, hub._btn_help, hub._btn_theme]
+    _shown(hub)
+    lefts = [b.mapTo(hub, QPoint(0, 0)).x() for b in buttons]
+    assert lefts == sorted(lefts) and len(set(lefts)) == len(lefts)
+    ## One row of one kind: flat, and as tall as the clear buttons.
+    assert all(b.autoRaise() for b in buttons)
+    assert len({b.height() for b in buttons}) == 1
+    assert all(b.isVisible() and b.toolTip() for b in buttons)
+
+
+def test_help_in_the_output_row_is_a_question_mark_that_follows_the_open_panel(hub):
+    from pysurvanalysis.help.window import close_help, help_window
+    from pysurvanalysis.ui.icons import _GLYPHS
+
+    button = hub._btn_help
+    assert button.text() == "" and not button.icon().isNull()
+    assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+    assert _GLYPHS["help"][0] == "fa5s.question-circle"
+    assert button.toolTip() == "Help"
+    try:
+        button.click()
+        assert help_window().current == "hub"
+        hub._open_panel_for("plots")
+        button.click()
+        assert help_window().current == "plots-panel"
+    finally:
+        hub.close_panel()
+        close_help()
+
+
+def test_recent_in_the_output_row_keeps_its_menu(hub, monkeypatch):
+    from PyQt6.QtWidgets import QMenu
+
+    shown = []
+    monkeypatch.setattr(
+        QMenu, "exec", lambda menu, *_args: shown.append([a.text() for a in menu.actions()]))
+    assert hub._btn_recent.text() == "Recent"
+    hub._btn_recent.click()
+    ## The folder this Hub was opened on is the most recent of them.
+    assert len(shown) == 1 and shown[0][0] == str(hub._selection)
+
+
+def test_the_theme_toggle_in_the_output_row_still_switches(hub, qapp):
+    from pysurvanalysis.ui import current_mode
+
+    apply_theme(qapp, "light")
+    try:
+        hub._btn_theme.click()
+        assert current_mode() == "dark"
+        hub._btn_theme.click()
+        assert current_mode() == "light"
+    finally:
+        apply_theme(qapp, "light")
 
 
 def test_the_status_readout_names_project_experiment_and_focus(hub):

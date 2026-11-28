@@ -1,14 +1,8 @@
 # The Analysis Hub
 
-The Analysis Hub is pySurvAnalysis's main window. It has a top bar, a strip of three tiles with a status readout, and a full-width output area below. Each tile shows only live status. Its controls live in a panel that drops down under it when you click. Only one panel is open at a time.
+The Analysis Hub is pySurv's main window. It has a strip of three tiles with a status readout, and a full-width output area below. Each tile shows only live status. Its controls live in a panel that drops down under it when you click. Only one panel is open at a time.
 
 You can launch the Hub with a folder already selected by passing its path on the command line (`pysurvanalysis hub <path>`). Otherwise it opens with nothing selected.
-
-## Top bar
-
-- **Recent**: a menu of folders you have opened before. Picking one selects it again.
-- **Help**: opens this manual at the page for the panel that is open (or this page when none is). **F1** does the same.
-- The **theme** button toggles light and dark.
 
 ## The tile strip
 
@@ -50,6 +44,12 @@ Below the strip is a tabbed dock:
 - **Output**, the first tab, which cannot be closed: the log of everything the Hub does. A task starts with a `▶ <name>` line, streams its progress, and ends with `✔` (completed) or `✘` (failed, with the error above it). Lines beginning `!` are warnings, and most are also shown in a message box.
 - **Figure tabs**: each figure a task produces opens as its own tab (a zoomable image). Figure tabs can be closed individually and dragged to reorder.
 - At the top right, **Clear plot tabs** closes every figure tab and returns to Output, and **Clear output** erases the log.
+
+To the right of the clear buttons are three buttons that act on the whole Hub:
+
+- **Recent**: a menu of folders you have opened before. Picking one selects it again.
+- **?** (Help): opens this manual at the page for the panel that is open (or this page when none is). **F1** does the same.
+- The **theme** button (a moon) toggles light and dark.
 
 The Hub runs **one task at a time**. Starting a second while one is running gives *A task is already running.* When a task finishes, every table and panel refreshes from disk.
 

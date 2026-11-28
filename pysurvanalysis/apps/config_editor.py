@@ -71,13 +71,22 @@ from PyQt6.QtWidgets import (  # noqa: E402
     QWidget,
 )
 
+from .. import APP_NAME  # noqa: E402
 from .. import about as about_mod  # noqa: E402
 from ..domain import config as cfgmod  # noqa: E402
 from ..help.window import HelpButton, install_f1  # noqa: E402
-from ..ui import ActionButton, Category, TopBar, apply_theme, icon, resolved_mode  # noqa: E402
+from ..ui import (  # noqa: E402
+    ActionButton,
+    Category,
+    TopBar,
+    apply_app_identity,
+    apply_theme,
+    icon,
+    resolved_mode,
+)
 from ..ui import settings as ui_settings  # noqa: E402
 
-APP_TITLE = "pySurvAnalysis — About Editor"
+APP_TITLE = f"{APP_NAME} — About Editor"
 HELP_TOPIC = "config-about"
 
 ABOUT_INTRO = (
@@ -1404,6 +1413,7 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE)
         return 0
     app = QApplication.instance() or QApplication(sys.argv[:1] + args)
+    apply_app_identity(app)
     apply_theme(app, ui_settings.get("theme", "auto"))
     window = ConfigEditorWindow(args[0] if args else None)
     window.show()

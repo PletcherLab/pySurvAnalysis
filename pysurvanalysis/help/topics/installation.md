@@ -1,6 +1,6 @@
 # Installing and launching
 
-pySurvAnalysis is a Python application with a Qt interface. It runs on Windows, macOS and Linux, needs **Python 3.13 or later**, and is installed into its own environment with [uv](https://github.com/astral-sh/uv). No separate Qt installation is needed: PyQt6 brings its own.
+pySurv is a Python application with a Qt interface. It runs on Windows, macOS and Linux, needs **Python 3.13 or later**, and is installed into its own environment with [uv](https://github.com/astral-sh/uv). No separate Qt installation is needed: PyQt6 brings its own.
 
 ## Installing
 
@@ -41,11 +41,11 @@ From the repository folder:
 | `uv run pysurv-config path/to/recording` | The About Editor: describe one recording folder in the `about:` section of its `survival_config.yaml` ([details](help:config-about)) |
 | `uv run python main.py` | The Hub (the same program, through the script in the repository) |
 
-The Hub opens with nothing selected unless a path is given: choose **Open project…** on the Project panel, or **Recent** in the top bar. Everything else — analysis, figures, reports, scripts, batches — is done from the Hub. The same work can also be run without the interface; see [Command-line use](help:command-line).
+The Hub opens with nothing selected unless a path is given: choose **Open project…** on the Project panel, or **Recent** to the right of the output area's clear buttons. Everything else — analysis, figures, reports, scripts, batches — is done from the Hub. The same work can also be run without the interface; see [Command-line use](help:command-line).
 
 ## The manual
 
-This manual is part of the app. Open it with **Help** in the Hub's top bar or with **F1** in any window (it opens at the page for whatever you are looking at), or with any small **?** button beside a control. A copy of the whole manual is kept in the repository as `doc/user_guide.md`.
+This manual is part of the app. Open it with the **?** button to the right of the Hub's clear buttons or with **F1** in any window (it opens at the page for whatever you are looking at), or with any small **?** button beside a control. A copy of the whole manual is kept in the repository as `doc/user_guide.md`.
 
 ## See also
 - [Your first analysis](help:quickstart)

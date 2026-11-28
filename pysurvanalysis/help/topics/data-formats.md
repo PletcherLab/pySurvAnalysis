@@ -1,6 +1,6 @@
 # Input data formats
 
-pySurvAnalysis reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
+pySurv reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
 
 The file type is decided by its extension. For a workbook, `input.format` in `survival_config.yaml` makes no difference. For a CSV/TSV, `input.format` chooses between long and wide (see [The input: section](help:config-input)).
 

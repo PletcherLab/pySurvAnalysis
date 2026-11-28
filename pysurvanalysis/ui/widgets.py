@@ -481,7 +481,16 @@ class PlotDock(QTabWidget):
             btn.setToolTip(tip)
             btn.clicked.connect(slot)
             lay.addWidget(btn)
+        self._corner_layout = lay
         return bar
+
+    def add_corner_widget(self, widget: QWidget) -> None:
+        """Append *widget* to the corner row, after the clear buttons.
+
+        The Hub, which has no top bar, puts Recent, Help and its theme toggle
+        here. The dock knows nothing about what they do.
+        """
+        self._corner_layout.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def clear_figures(self) -> None:
         """Close every figure tab and return to the Output tab."""

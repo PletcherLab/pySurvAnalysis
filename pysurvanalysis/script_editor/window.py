@@ -44,6 +44,7 @@ from PyQt6.QtWidgets import (
 
 import yaml
 
+from .. import APP_NAME
 from ..domain import config as cfgmod
 from ..domain import is_experiment_dir, is_project_dir
 from ..help.window import HelpButton, install_f1
@@ -77,7 +78,7 @@ class ScriptEditorWindow(QMainWindow):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("pySurvAnalysis — Script Editor")
+        self.setWindowTitle(f"{APP_NAME} — Script Editor")
         self.resize(1280, 780)
 
         self._directory = Path(project_dir)

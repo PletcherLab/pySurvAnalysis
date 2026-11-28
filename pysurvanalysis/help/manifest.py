@@ -15,7 +15,7 @@ from __future__ import annotations
 #: (chapter title, ((topic id, page title), ...)), in reading order.
 CHAPTERS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     ("Getting started", (
-        ("overview", "What pySurvAnalysis does"),
+        ("overview", "What pySurv does"),
         ("installation", "Installing and launching"),
         ("quickstart", "Your first analysis"),
         ("concepts", "Batches, Projects, Experiments and Focuses"),

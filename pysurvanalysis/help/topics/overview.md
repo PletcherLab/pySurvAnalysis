@@ -1,6 +1,6 @@
-# What pySurvAnalysis does
+# What pySurv does
 
-pySurvAnalysis analyses lifespan experiments: cohorts of individuals (flies in vials or chambers, for example) scored at each census until death. It reads a DLife census workbook (`.xlsx`) or a CSV/TSV cohort, builds life tables and Kaplan-Meier survivorship, compares treatments with the usual tests (log-rank, Gehan-Wilcoxon, Cox hazard ratios, parametric AFT fits and, for designs that cross two or more factors, Cox and RMST interaction models), draws the standard figures, and writes a PDF report for every analysis it runs.
+pySurv analyses lifespan experiments: cohorts of individuals (flies in vials or chambers, for example) scored at each census until death. It reads a DLife census workbook (`.xlsx`) or a CSV/TSV cohort, builds life tables and Kaplan-Meier survivorship, compares treatments with the usual tests (log-rank, Gehan-Wilcoxon, Cox hazard ratios, parametric AFT fits and, for designs that cross two or more factors, Cox and RMST interaction models), draws the standard figures, and writes a PDF report for every analysis it runs.
 
 Everything the app does can also be run headless from the command line, and the same settings drive both, so a report made in the Hub and one made by an unattended Batch Run are the same report.
 
@@ -24,11 +24,11 @@ Everything the app does can also be run headless from the command line, and the 
 
 The **Analysis Hub** is the app's main window. Along the top runs a strip of three tiles, **Batch · Project · Experiment**, with a status readout beside them. Below is the Output log, and figures open beside it as tabs. Clicking a tile opens its panel of controls. See [The Analysis Hub](help:hub).
 
-The Hub opens with nothing selected. Use **Project ▸ Open project…** (or **Recent** in the top bar) to choose a folder.
+The Hub opens with nothing selected. Use **Project ▸ Open project…** (or **Recent**, to the right of the output area's clear buttons) to choose a folder.
 
 ## Getting help in the app
 
-- **Help** in the Hub's top bar, or **F1**, opens this manual at the page for whichever panel is open.
+- The **?** button to the right of the Hub's clear buttons, or **F1**, opens this manual at the page for whichever panel is open.
 - A **?** button beside a card, control or checkbox opens the page that explains it.
 - Most buttons have a tooltip. Hover to read what the button does, and why it is disabled when it is.
 - In the manual, use the contents tree or the search box (Ctrl+F) on the left, and **◀ Back** / **Forward ▶** to retrace your steps.

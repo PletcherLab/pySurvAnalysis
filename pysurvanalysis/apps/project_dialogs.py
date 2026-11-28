@@ -43,6 +43,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from .. import APP_NAME
 from ..domain import (
     Project,
     ProjectError,
@@ -455,7 +456,7 @@ class MemberConfigsDialog(QDialog):
         self._on_change = on_change
         self._rows: list = []
         self.changed = False
-        self.setWindowTitle("pySurvAnalysis — Experiment configs")
+        self.setWindowTitle(f"{APP_NAME} — Experiment configs")
         self.setMinimumWidth(600)
 
         outer = QVBoxLayout(self)

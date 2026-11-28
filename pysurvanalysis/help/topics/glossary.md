@@ -1,6 +1,6 @@
 # Glossary
 
-The words pySurvAnalysis uses, in plain language, in alphabetical order. Each entry links to the page that explains it in full.
+The words pySurv uses, in plain language, in alphabetical order. Each entry links to the page that explains it in full.
 
 ## A
 
@@ -159,4 +159,4 @@ The words pySurvAnalysis uses, in plain language, in alphabetical order. Each en
 - [Batches, Projects, Experiments and Focuses](help:concepts)
 - [What a Focus is](help:focus)
 - [Troubleshooting](help:troubleshooting)
-- [What pySurvAnalysis does](help:overview)
+- [What pySurv does](help:overview)

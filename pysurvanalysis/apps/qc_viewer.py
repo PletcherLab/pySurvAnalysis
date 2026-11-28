@@ -50,10 +50,11 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .. import data_loader, exclusions, lifetable, plotting
+from .. import APP_NAME, data_loader, exclusions, lifetable, plotting
 from ..exclusions import normalize_chamber
 from ..help.window import HelpButton, install_f1
-from ..ui import ActionButton, Category, TopBar, apply_theme, icon, resolved_mode
+from ..ui import (ActionButton, Category, TopBar, apply_app_identity, apply_theme,
+                  icon, resolved_mode)
 from ..ui import settings as ui_settings
 
 #: Line colours: kept, excluded, and kept-but-below-the-minimum-N.
@@ -244,7 +245,7 @@ class QcViewerWindow(QMainWindow):
     def __init__(self, project_dir: str | Path | None = None, focus=None,
                  experiment=None) -> None:
         super().__init__()
-        self.setWindowTitle("pySurvAnalysis — QC Viewer")
+        self.setWindowTitle(f"{APP_NAME} — QC Viewer")
         self.resize(1300, 820)
 
         self._project_dir: Path | None = None
@@ -286,7 +287,7 @@ class QcViewerWindow(QMainWindow):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        self._top_bar = TopBar("pySurvAnalysis — QC Viewer")
+        self._top_bar = TopBar(f"{APP_NAME} — QC Viewer")
         save_btn = ActionButton(
             "Save Exclusions…", Category.LOAD, icon_name="save", primary=True,
         )
@@ -704,6 +705,7 @@ class QcViewerWindow(QMainWindow):
 
 def main() -> None:
     app = QApplication.instance() or QApplication(sys.argv)
+    apply_app_identity(app)
     apply_theme(app, ui_settings.get("theme", "auto"))
     initial = sys.argv[1] if len(sys.argv) > 1 else None
     win = QcViewerWindow(initial)

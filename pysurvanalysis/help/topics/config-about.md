@@ -43,7 +43,7 @@ about:
 | `factors` | For each factor of the workbook: its `kind`, and a few words for each level. A level's entry may also be a mapping whose `definition:` is that text. |
 | `run` | The recording's id in the catalogue that filed it. Written by the catalogue only. |
 
-A catalogue that files the recording, such as the lab's labdata, may rewrite the section afterwards to match its own record. It adds `run:` and, inside a level's mapping, keys such as `term:`, `label:` and `role:`. pySurvAnalysis keeps every key it does not edit, and every writer in the app writes back the section the file holds at that moment, never an older copy it read earlier.
+A catalogue that files the recording, such as the lab's labdata, may rewrite the section afterwards to match its own record. It adds `run:` and, inside a level's mapping, keys such as `term:`, `label:` and `role:`. pySurv keeps every key it does not edit, and every writer in the app writes back the section the file holds at that moment, never an older copy it read earlier.
 
 ## pysurv-config: the About Editor
 

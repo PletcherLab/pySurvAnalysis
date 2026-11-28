@@ -4,7 +4,7 @@ Vendored from PyTrackingAnalysis with ``Ptrack*`` objectNames renamed to
 ``Psurv*`` so the QSS rules don't collide if the projects share a process.
 """
 
-from .icons import icon
+from .icons import app_icon, apply_app_identity, icon, render_app_badge
 from .theme import (Category, ThemeMode, apply_theme, category_color, current_mode,
                     resolved_mode, surface_colors)
 from .widgets import ActionButton, Card, OutputLog, PlotDock, SidebarNav, TopBar
@@ -22,10 +22,13 @@ __all__ = [
     "ZoomableImageView",
     "ZoomableMarkdownView",
     "ZoomableTextView",
+    "app_icon",
+    "apply_app_identity",
     "apply_theme",
     "category_color",
     "current_mode",
     "icon",
+    "render_app_badge",
     "resolved_mode",
     "surface_colors",
 ]

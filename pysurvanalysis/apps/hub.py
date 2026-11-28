@@ -29,6 +29,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from .. import APP_NAME
 from ..gui_env import sanitize_input_method_environment, use_agg_matplotlib
 from ..handover import take_person, titled
 
@@ -58,6 +59,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -82,7 +84,7 @@ from ..ui import (
     Category,
     OutputLog,
     PlotDock,
-    TopBar,
+    apply_app_identity,
     apply_theme,
     current_mode,
     icon,
@@ -168,7 +170,7 @@ class HubWindow(QMainWindow):
         #: Who the window was opened for, when a launcher said
         #: (pysurvanalysis.handover). Kept for as long as it is open.
         self.person: str | None = person
-        self.setWindowTitle(titled("pySurvAnalysis — Analysis Hub", person))
+        self.setWindowTitle(titled(f"{APP_NAME} — Analysis Hub", person))
         self.resize(1360, 900)
 
         self._selection: Path | None = None
@@ -205,24 +207,8 @@ class HubWindow(QMainWindow):
         outer.setContentsMargins(10, 8, 10, 10)
         outer.setSpacing(8)
 
-        self._topbar = TopBar("pySurvAnalysis")
-        ## Opening lives in the Project card, where the work starts; the top
-        ## bar keeps only Recent and the theme toggle.
-        recent_btn = QPushButton(icon("menu"), " Recent")
-        recent_btn.clicked.connect(self._show_recent_menu)
-        theme_btn = QPushButton(icon("theme_dark"), "")
-        theme_btn.setToolTip("Toggle light/dark theme")
-        theme_btn.clicked.connect(self._toggle_theme)
-        ## The manual, opened at the page for whatever panel is open; F1 does
-        ## the same from anywhere in the window.
-        help_btn = QPushButton(icon("help"), " Help")
-        help_btn.setToolTip("Open the manual at the page for the open panel (F1).")
-        help_btn.clicked.connect(lambda: show_help(self._help_topic()))
-        install_f1(self, self._help_topic)
-        for btn in (recent_btn, help_btn, theme_btn):
-            self._topbar.add_right(btn)
-        outer.addWidget(self._topbar)
-
+        ## No top bar: the tile strip is the top of the window. The window's
+        ## own title names the app, and its icon is the app's badge.
         strip = QWidget()
         strip_lay = QHBoxLayout(strip)
         strip_lay.setContentsMargins(0, 0, 0, 0)
@@ -243,6 +229,7 @@ class HubWindow(QMainWindow):
         self._log = OutputLog()
         self._plots = PlotDock(self._log)
         outer.addWidget(self._plots, 1)
+        self._build_corner_buttons()
 
         self._central = central
         for key, *_ in TILES + SUBTILES:
@@ -250,6 +237,38 @@ class HubWindow(QMainWindow):
                               central)
             self._panels[key] = panel
         self._build_panels()
+
+    def _build_corner_buttons(self) -> None:
+        """Recent, Help and the theme toggle, at the right end of the output
+        area's tab row, after its clear buttons.
+
+        They are what the Hub's top bar held before it was removed. Flat tool
+        buttons like the clear buttons beside them, so the row reads as one.
+        Opening lives in the Project card, where the work starts; Recent is
+        the one way in kept outside a panel.
+        """
+        def corner_button(icon_name: str, tooltip: str, slot, text: str = "") -> QToolButton:
+            btn = QToolButton()
+            btn.setIcon(icon(icon_name))
+            if text:
+                btn.setText(text)
+                btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            btn.setAutoRaise(True)
+            btn.setToolTip(tooltip)
+            btn.clicked.connect(slot)
+            self._plots.add_corner_widget(btn)
+            return btn
+
+        self._btn_recent = corner_button(
+            "menu", "Select a folder you have opened before.",
+            self._show_recent_menu, text="Recent")
+        ## The manual, opened at the page for whatever panel is open; F1 does
+        ## the same from anywhere in the window.
+        self._btn_help = corner_button(
+            "help", "Help", lambda: show_help(self._help_topic()))
+        install_f1(self, self._help_topic)
+        self._btn_theme = corner_button(
+            "theme_dark", "Toggle light/dark theme", self._toggle_theme)
 
     def _build_panels(self) -> None:
         self._build_batch_panel()
@@ -1333,7 +1352,7 @@ class HubWindow(QMainWindow):
                 [self._batch.name, "double-click a project"])
         elif self._selection is None:
             ## Nothing is selected on launch, so the tile has to say where the
-            ## way in is now that the top bar has no Open button.
+            ## way in is: nothing outside the panels has an Open button.
             self._tiles["project"].set_summary(
                 ["nothing selected", "click here ▸ Open project…"])
         else:
@@ -1487,7 +1506,11 @@ class HubWindow(QMainWindow):
         colours too, dimmed ones especially."""
         for panel in self._panels.values():
             for card in panel.cards():
-                card.restyle()
+                ## A panel may hold a plain widget among its cards (the
+                ## Experiment panel's sub-tile grid), with nothing to restyle.
+                ## Calling restyle() on it raised, on every theme toggle.
+                if isinstance(card, Card):
+                    card.restyle()
 
     def _refresh_tables(self) -> None:
         self._filling_batch_table = True
@@ -3246,7 +3269,7 @@ class HubWindow(QMainWindow):
 
     def _warn(self, message: str) -> None:
         self._log.append_line(f"! {message}")
-        QMessageBox.warning(self, "pySurvAnalysis", message)
+        QMessageBox.warning(self, APP_NAME, message)
 
     def _prompt_text(self, title: str, label: str) -> str | None:
         from PyQt6.QtWidgets import QInputDialog
@@ -3321,6 +3344,7 @@ def install_excepthook(window: HubWindow) -> None:
 
 def main() -> None:
     app = QApplication(sys.argv)
+    apply_app_identity(app)
     apply_theme(app, ui_settings.get("theme", "auto"))
     person, rest = take_person(sys.argv[1:])
     initial = rest[0] if rest else None

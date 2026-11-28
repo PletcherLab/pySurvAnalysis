@@ -49,7 +49,8 @@ from PyQt6.QtWidgets import (
 from .. import pubfigures as pf
 from ..help.window import HelpButton, install_f1
 from ..domain import Project, SurvivalExperiment, is_project_dir
-from ..ui import ActionButton, Card, Category, TopBar, apply_theme, icon
+from ..ui import (ActionButton, Card, Category, TopBar, apply_app_identity,
+                  apply_theme, icon)
 from ..ui import settings as ui_settings
 
 
@@ -1176,6 +1177,7 @@ class PlotEditorWindow(QMainWindow):
 
 def main() -> None:
     app = QApplication(sys.argv)
+    apply_app_identity(app)
     apply_theme(app, ui_settings.get("theme", "auto"))
     if len(sys.argv) < 2:
         print("usage: pysurv-plots <experiment-directory>")

@@ -5,13 +5,13 @@
 format = 1
 
 [app]
-name    = "pySurvAnalysis"
+name    = "pySurv"
 summary = "Analyse survival and lifespan experiments"
 icon    = "fa5s.heartbeat"
 colour  = "#db2777"
 
 [windows.main]
-title = "pySurvAnalysis"
+title = "pySurv"
 start = ["pysurv", "{folder}", "--person={person}"]
 
 [lookups.version]

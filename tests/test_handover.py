@@ -125,18 +125,18 @@ def test_the_hub_says_whose_it_is_and_keeps_the_person(qapp):
 
     opened = HubWindow(person="scott")
     try:
-        assert opened.windowTitle() == "pySurvAnalysis — Analysis Hub · scott"
+        assert opened.windowTitle() == "pySurv — Analysis Hub · scott"
         assert opened.person == "scott"
     finally:
         opened.close()
 
 
-def test_the_hub_opened_for_nobody_is_titled_as_it_always_was(qapp):
+def test_the_hub_opened_for_nobody_is_titled_with_the_app_name_alone(qapp):
     from pysurvanalysis.apps.hub import HubWindow
 
     opened = HubWindow()
     try:
-        assert opened.windowTitle() == "pySurvAnalysis — Analysis Hub"
+        assert opened.windowTitle() == "pySurv — Analysis Hub"
         assert opened.person is None
     finally:
         opened.close()
@@ -157,7 +157,7 @@ def test_version_json_prints_one_json_object(capsys, monkeypatch):
     assert _run(monkeypatch, "version", "--json") == 0
     answer = json.loads(capsys.readouterr().out)
     assert set(answer) == {"name", "version", "commit"}
-    assert answer["name"] == "pySurvAnalysis"
+    assert answer["name"] == "pySurv"
     assert answer["version"] == pysurvanalysis.__version__
 
 

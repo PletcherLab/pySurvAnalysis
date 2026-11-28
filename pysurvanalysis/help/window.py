@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from .. import APP_NAME
 from . import pages
 from .manifest import CHAPTERS, HOME, TITLES
 
@@ -33,7 +34,7 @@ class HelpWindow(QWidget):
 
     def __init__(self) -> None:
         super().__init__(None, Qt.WindowType.Window)
-        self.setWindowTitle("pySurvAnalysis Manual")
+        self.setWindowTitle(f"{APP_NAME} Manual")
         self.resize(1000, 720)
         self._history: list[str] = []
         self._at = -1
