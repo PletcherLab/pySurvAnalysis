@@ -11,7 +11,9 @@ Subcommands::
                                           # person when a launcher names one
     pysurvanalysis qc [experiment_dir]    # launch the QC Viewer
     pysurvanalysis plots <experiment_dir> # launch the Plot Editor
-    pysurvanalysis config [folder]        # launch the About Editor (pysurv-config)
+    pysurvanalysis config [folder] [--person HANDLE]
+                                          # launch the About Editor (pysurv-config),
+                                          # for a person when a launcher names one
     pysurvanalysis run <path> [opts]      # analyse one experiment
     pysurvanalysis project <dir> [--script NAME]
     pysurvanalysis batch <dir> [--script NAME]
@@ -96,7 +98,11 @@ def _cmd_plots(args: argparse.Namespace) -> int:
 def _cmd_config(args: argparse.Namespace) -> int:
     from pysurvanalysis.apps.config_editor import main as config_main
 
-    return config_main([str(args.path)] if args.path else [])
+    argv = [str(args.path)] if args.path else []
+    person = getattr(args, "person", None)
+    if person is not None:
+        argv.append(f"--person={person}")
+    return config_main(argv)
 
 
 def _cmd_version(args: argparse.Namespace) -> int:
@@ -303,6 +309,9 @@ def main() -> None:
     sp_config.add_argument("path", nargs="?",
                            help="Recording folder (a DLife workbook at its root "
                                 "or in data/).")
+    sp_config.add_argument("--person", metavar="HANDLE", default=None,
+                           help="Who the About Editor is opened for. By default, "
+                                "the environment variable LABHUB_PERSON.")
 
     sp_run = sub.add_parser("run", help="Analyse one experiment.")
     _add_run_args(sp_run)

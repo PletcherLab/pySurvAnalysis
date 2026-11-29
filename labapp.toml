@@ -14,5 +14,12 @@ colour  = "#db2777"
 title = "pySurv"
 start = ["pysurv", "{folder}", "--person={person}"]
 
+[windows.about]
+title = "pySurv — About Editor"
+start = ["pysurv-config", "{folder}", "--person={person}"]
+# Opened only on a lifespan's folder (from the Lab Hub's wizard), never bare:
+# started bare, the About Editor opens on no folder at all.
+needs_folder = true
+
 [lookups.version]
 ask = ["pysurvanalysis", "version", "--json"]

@@ -546,6 +546,143 @@ def test_start_from_a_config_with_nothing_to_share(editors, tmp_path, recording)
 
 
 # ---------------------------------------------------------------------------
+# The experimenter, opened for a person (2026-11-28)
+# ---------------------------------------------------------------------------
+#
+# Opened for the Lab Hub's Current Person, a lifespan whose About names no
+# experimenter starts with their handle, exactly as the organism, the age at
+# start and the protocol start with the lab's usual values: part of the form
+# as opened, never making the folder look changed, written only with the
+# person's other changes. The command line that hands the person over is
+# tested in test_handover.py.
+
+@pytest.fixture
+def for_person(qapp):
+    """Open ``ConfigEditorWindow`` s for a person (``ada`` unless named),
+    closed without asking at the end."""
+    from pysurvanalysis.apps.config_editor import ConfigEditorWindow
+
+    opened: list = []
+
+    def _open(directory=None, person="ada"):
+        window = ConfigEditorWindow(directory, person=person)
+        window._confirm_discard = lambda: True
+        opened.append(window)
+        return window
+
+    yield _open
+    for window in opened:
+        window._confirm_discard = lambda: True
+        window.close()
+
+
+def test_a_lifespan_that_names_no_experimenter_starts_with_the_persons_handle(
+        for_person, tmp_path):
+    member = make_member(tmp_path / "m", about={"title": "Replicate 1"})
+    path = cfgmod.config_path(member)
+    before = path.read_bytes()
+    window = for_person(member)
+    form = window.about_form
+    assert form.person == "ada"
+    assert form.experimenter.text() == "ada"                # a value, not a hint
+    assert form.experimenter.placeholderText() != "ada"
+    assert "ada" in form.experimenter.toolTip()
+    assert form.starting_values()["experimenter"] == "ada"
+    ## Part of the form as opened: the folder does not look changed, and a
+    ## save with nothing else changed writes nothing.
+    assert not window.is_dirty()
+    assert window.dirty_label.text() == ""
+    assert not window.save()
+    assert path.read_bytes() == before
+    ## Written with the person's other changes, in its place in the section.
+    form.notes.setPlainText("Incubator 3.")
+    assert window.save()
+    about = cfgmod.load_config(member)["about"]
+    assert about == with_defaults({"title": "Replicate 1", "experimenter": "ada",
+                                   "notes": "Incubator 3."})
+    assert list(about) == ["title", "experimenter", "organism", "age_at_start",
+                           "protocol", "notes"]
+
+
+def test_a_bare_workbook_folder_opened_for_a_person_gains_nothing_untouched(
+        for_person, recording):
+    before = snapshot(recording)
+    window = for_person(recording)
+    form = window.about_form
+    assert form.section() == {**DEFAULTS, "experimenter": "ada"}
+    assert not window.is_dirty()
+    assert not window.save()
+    assert snapshot(recording) == before                    # no config written
+    form.title.setText("Planned")
+    assert window.save()
+    assert cfgmod.load_config(recording) == {"about": with_defaults(
+        {"title": "Planned", "experimenter": "ada"})}
+    ## With no folder open yet the field already holds the handle.
+    assert for_person().about_form.experimenter.text() == "ada"
+
+
+def test_an_experimenter_the_file_names_is_never_replaced_by_the_person(
+        for_person, tmp_path):
+    member = make_member(tmp_path / "m", about=full_about())     # names tester
+    path = cfgmod.config_path(member)
+    before = path.read_bytes()
+    window = for_person(member)
+    assert window.about_form.experimenter.text() == "tester"
+    assert not window.is_dirty()
+    assert not window.save()
+    assert path.read_bytes() == before
+    window.about_form.notes.setPlainText("Incubator 4.")
+    assert window.save()
+    assert cfgmod.load_config(member)["about"] == {**full_about(),
+                                                   "notes": "Incubator 4."}
+
+
+def test_an_experimenter_cleared_by_the_person_saves_none(for_person, tmp_path):
+    member = make_member(tmp_path / "m", about={"title": "Replicate 1"})
+    window = for_person(member)
+    window.about_form.experimenter.clear()
+    assert window.is_dirty()                                # clearing is an edit
+    assert window.save()
+    assert "experimenter" not in cfgmod.load_config(member)["about"]
+
+
+def test_opened_for_nobody_a_lifespan_that_names_no_experimenter_names_none(
+        editors, tmp_path):
+    member = make_member(tmp_path / "m", about={"title": "Replicate 1"})
+    window = editors(member)
+    assert window.person is None and window.about_form.person is None
+    assert window.about_form.experimenter.text() == ""
+    assert window.about_form.experimenter.toolTip() == ""
+    assert "experimenter" not in window.about_form.starting_values()
+    window.about_form.notes.setPlainText("Incubator 3.")
+    assert window.save()
+    assert "experimenter" not in cfgmod.load_config(member)["about"]
+
+
+def test_start_from_treats_the_persons_handle_as_this_recordings_own(
+        for_person, tmp_path, recording):
+    """What **Start from another recording…** did before the person came: the
+    handle is in the form, so it is what this recording says, like the lab's
+    organism. An earlier recording that names an experimenter replaces it; one
+    that names none leaves it."""
+    earlier = make_member(tmp_path / "earlier", about=full_about())   # names tester
+    window = for_person(recording)
+    assert window.about_form.start_from_file(cfgmod.config_path(earlier))
+    assert window.about_form.experimenter.text() == "tester"
+    assert "experimenter" in window.about_form.start_note.text()
+
+    silent = make_member(tmp_path / "silent", about={"series": "diet-kd-2026"})
+    window = for_person(recording)
+    assert window.about_form.start_from_file(cfgmod.config_path(silent))
+    assert window.about_form.experimenter.text() == "ada"
+    assert window.about_form.series.text() == "diet-kd-2026"
+    assert window.is_dirty()
+    assert window.save()
+    assert cfgmod.load_config(recording)["about"] == with_defaults(
+        {"experimenter": "ada", "series": "diet-kd-2026"})
+
+
+# ---------------------------------------------------------------------------
 # The Hub
 # ---------------------------------------------------------------------------
 

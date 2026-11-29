@@ -27,6 +27,14 @@ did, asks: reload, overwrite, or cancel. It never overwrites silently.
 No Experiment is constructed: loading one creates ``analysis/`` and ``qc/``,
 and describing a folder must leave nothing in it but the config. Nothing here
 is read by an analysis.
+
+**Opened for a person** (the Lab Hub's Current Person, a lab handle such as
+``scott``, handed over as ``--person`` or ``LABHUB_PERSON``:
+:mod:`pysurvanalysis.handover`), the window's title names them and keeps them
+while it is open, and a lifespan whose About names no experimenter starts with
+their handle in Experimenter, as the organism, the age at start and the
+protocol start with the lab's usual values (:meth:`AboutForm.starting_values`).
+Opened for nobody, it is as it always was.
 """
 
 from __future__ import annotations
@@ -74,6 +82,7 @@ from PyQt6.QtWidgets import (  # noqa: E402
 from .. import APP_NAME  # noqa: E402
 from .. import about as about_mod  # noqa: E402
 from ..domain import config as cfgmod  # noqa: E402
+from ..handover import take_person, titled  # noqa: E402
 from ..help.window import HelpButton, install_f1  # noqa: E402
 from ..ui import (  # noqa: E402
     ActionButton,
@@ -110,6 +119,8 @@ START_FROM_TOOLTIP = (
 #: whenever the file gives none: the organism, the age at the start, and the
 #: protocol's name. Part of the form as opened, so a folder never looks
 #: changed for them; written with the first edit and save, like any field.
+#: A window opened for a person adds their handle as the experimenter
+#: (:meth:`AboutForm.starting_values`).
 FIELD_DEFAULTS: dict[str, str] = {
     "organism": "Drosophila melanogaster",
     "age_at_start": "2-3 days old",
@@ -345,8 +356,13 @@ class AboutForm(QWidget):
     #: Any field changed.
     changed = pyqtSignal()
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, *,
+                 person: str | None = None):
         super().__init__(parent)
+        #: Whom the window was opened for, a lab handle such as ``scott``, or
+        #: ``None``: the Experimenter of a lifespan whose About names none.
+        #: Fixed for as long as the form exists.
+        self.person: str | None = person
         #: The file's ``about:`` as loaded, written back while untouched.
         self._raw: Any = _NO_ABOUT
         #: What the form's edits are laid over: as loaded, or as started from
@@ -427,6 +443,11 @@ class AboutForm(QWidget):
         form.addRow("Purpose:", self.purpose)
         self.experimenter = QLineEdit()
         self.experimenter.setPlaceholderText("Who ran it, such as your lab handle")
+        if self.person:
+            self.experimenter.setToolTip(
+                f"Filled in as {self.person}, whom this window was opened for, "
+                "when the file names no experimenter. Change it, or clear it to "
+                "leave it out.")
         form.addRow("Experimenter:", self.experimenter)
         self.series = QLineEdit()
         self.series.setPlaceholderText(
@@ -680,6 +701,18 @@ class AboutForm(QWidget):
         self.start_note.setText("")
         self.refresh_checks()
 
+    def starting_values(self) -> dict[str, str]:
+        """The text fields typed in for a file that leaves them empty, by
+        the key each is saved under: the lab's usual organism and age at the
+        start (:data:`FIELD_DEFAULTS`) and, opened for a person, their handle
+        as the experimenter. Values, which Save writes with any edit, never
+        hints; the protocol's name (:data:`DEFAULT_PROTOCOL`) is filled the
+        same way."""
+        values = dict(FIELD_DEFAULTS)
+        if self.person:
+            values["experimenter"] = self.person
+        return values
+
     def note_saved(self, config: dict) -> None:
         """*config* was just written: its ``about:`` is now what "untouched"
         means. The form is left as it is."""
@@ -718,10 +751,11 @@ class AboutForm(QWidget):
             for name, edit in self.protocol_edits.items():
                 edit.setText(about_mod._text(protocol.get(name)))
 
-            ## The lab's usual values, where the file gives none. Filled before
-            ## load() notes what the form says, so they never make a folder
-            ## look changed; a field the file gives keeps the file's value.
-            for key, value in FIELD_DEFAULTS.items():
+            ## The lab's usual values, and the person's handle as the
+            ## experimenter, where the file gives none. Filled before load()
+            ## notes what the form says, so they never make a folder look
+            ## changed; a field the file gives keeps the file's value.
+            for key, value in self.starting_values().items():
                 widget = self._text_widgets[key]
                 if not widget.text().strip():
                     widget.setText(value)
@@ -866,6 +900,12 @@ class AboutForm(QWidget):
         the flies, the protocol, and each factor's kind and each level's
         whole entry, for the factors and levels this workbook has. The title,
         the purpose, the notes and ``run:`` are never taken.
+
+        It starts from the form as it stands, so a starting value
+        (:meth:`starting_values`) counts as something this recording says:
+        an earlier recording that names another organism, or another
+        experimenter than the person the window was opened for, replaces it;
+        one that names none leaves it.
         """
         factors = self._factors if self._design_known else {}
         taken = list(about_mod.shared_about(earlier, factors))
@@ -1051,9 +1091,15 @@ class ConfigEditorWindow(QMainWindow):
     aboutSaved = pyqtSignal(str)
 
     def __init__(self, directory: str | Path | None = None,
-                 parent: QWidget | None = None) -> None:
+                 parent: QWidget | None = None, *,
+                 person: str | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle(APP_TITLE)
+        #: Whom the window was opened for, a lab handle such as ``scott``, or
+        #: ``None``. Fixed for as long as the window is open, whatever folder
+        #: it opens next: it is in the title, and is the Experimenter of a
+        #: lifespan whose About names none.
+        self.person: str | None = person
+        self.setWindowTitle(self._title())
         self.resize(980, 860)
         self._directory: Path | None = None
         #: The config's bytes as this window last read or wrote them (None:
@@ -1068,6 +1114,12 @@ class ConfigEditorWindow(QMainWindow):
             self.open_folder(directory)
 
     # -- UI ------------------------------------------------------------------
+
+    def _title(self, folder: str | None = None) -> str:
+        """The window's title: its name, the person it was opened for, and
+        the folder open, as ``pySurv — About Editor · scott — R-1``."""
+        name = titled(APP_TITLE, self.person)
+        return f"{name} — {folder}" if folder is not None else name
 
     def _build_ui(self) -> None:
         central = QWidget()
@@ -1124,7 +1176,7 @@ class ConfigEditorWindow(QMainWindow):
         outer.addWidget(self.notice_label)
 
         self.tabs = QTabWidget()
-        self.about_form = AboutForm()
+        self.about_form = AboutForm(person=self.person)
         self.about_form.changed.connect(self._on_form_changed)
         self.design_view = DesignView()
         self.design_view.data_file.setSizePolicy(QSizePolicy.Policy.Ignored,
@@ -1185,7 +1237,7 @@ class ConfigEditorWindow(QMainWindow):
             QMessageBox.warning(self, APP_TITLE, f"{path} is not a folder.")
             return False
         self._directory = path.resolve()
-        self.setWindowTitle(f"{APP_TITLE} — {self._directory.name}")
+        self.setWindowTitle(self._title(self._directory.name))
         self.about_form.set_location(self.config_path)
         self._as_read = self._bytes_on_disk()
         self._blocked = ""
@@ -1399,23 +1451,33 @@ class ConfigEditorWindow(QMainWindow):
 # Entry point
 # ---------------------------------------------------------------------------
 
-USAGE = """usage: pysurv-config [FOLDER]
+USAGE = """usage: pysurv-config [FOLDER] [--person HANDLE]
 
 Describe one lifespan recording: open FOLDER (a DLife workbook at its root or
 in data/, or the one its survival_config.yaml names with data_file:) and edit
 the about: section of its survival_config.yaml. Saving writes about: and
-nothing else; a folder with no config gets one holding about: alone."""
+nothing else; a folder with no config gets one holding about: alone.
+
+--person HANDLE (or --person=HANDLE, before or after FOLDER; without it, the
+environment variable LABHUB_PERSON) opens the window for that person, as the
+Lab Hub does: the title names them, and a recording whose about: names no
+experimenter starts with HANDLE as its experimenter."""
 
 
 def main(argv: list[str] | None = None) -> int:
+    """``pysurv-config [folder | workbook] [--person HANDLE]``. The person is
+    ``--person HANDLE`` or ``--person=HANDLE``, before or after the path, else
+    ``LABHUB_PERSON`` (:func:`pysurvanalysis.handover.take_person`); with
+    neither, the window is opened for nobody, as it always was."""
     args = list(sys.argv[1:] if argv is None else argv)
+    person, args = take_person(args)
     if args and args[0] in ("-h", "--help"):
         print(USAGE)
         return 0
     app = QApplication.instance() or QApplication(sys.argv[:1] + args)
     apply_app_identity(app)
     apply_theme(app, ui_settings.get("theme", "auto"))
-    window = ConfigEditorWindow(args[0] if args else None)
+    window = ConfigEditorWindow(args[0] if args else None, person=person)
     window.show()
     return app.exec()
 
