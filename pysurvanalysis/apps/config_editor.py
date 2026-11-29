@@ -258,13 +258,17 @@ def recording_folder(path: str | Path) -> Path:
     there would never be read. Decided by the loader's own search
     (:func:`layout.data_candidates`), so the editor climbs exactly when the
     parent would read this folder's files.
+
+    ``os.path``, as everywhere in this window, never ``Path.is_file``: on
+    Python 3.13 that raises ``PermissionError`` inside a folder that can be
+    listed but not entered (:func:`config.is_experiment_dir` says the same).
     """
     from ..domain import layout
 
     path = Path(path).expanduser()
-    if path.is_file():
+    if os.path.isfile(path):
         path = path.parent
-    if not path.is_dir():
+    if not os.path.isdir(path):
         return path
     parent = path.parent
     try:
@@ -1232,7 +1236,7 @@ class ConfigEditorWindow(QMainWindow):
         config or its workbook. True when it could be read; a config that
         cannot be read is said, and nothing may be saved over it."""
         path = recording_folder(directory)
-        if not path.is_dir():
+        if not os.path.isdir(path):
             self._status(f"{path} is not a folder.")
             QMessageBox.warning(self, APP_TITLE, f"{path} is not a folder.")
             return False
@@ -1249,7 +1253,7 @@ class ConfigEditorWindow(QMainWindow):
         self.design = describe_folder(self._directory, config)
         self.design_view.show_design(self.design)
         self.about_form.load(config, self.design.declared)
-        has_config = self.config_path.is_file()
+        has_config = os.path.isfile(self.config_path)
         self.path_label.setToolTip(str(self.config_path))
         if self._blocked:
             self.path_label.setText(
@@ -1273,7 +1277,7 @@ class ConfigEditorWindow(QMainWindow):
         is never changed or removed here."""
         stray = self._directory / "data" / cfgmod.CONFIG_FILENAME
         self.notice_label.setVisible(False)
-        if not stray.is_file():
+        if not os.path.isfile(stray):
             return
         where = f"data/{cfgmod.CONFIG_FILENAME}"
         text = (f"{where} is beside the workbook, where nothing reads a config: "
