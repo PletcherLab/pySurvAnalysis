@@ -4954,7 +4954,7 @@ The editor is opened from the **Project** panel's actions card, with the **Plot 
 3. otherwise the Project's only member;
 4. otherwise it asks which member to use.
 
-The preview draws that member's **Active Focus**, and the window title shows both: `Plot Editor — <member> · Focus <name>`. Press **F1** in the editor to open this page.
+The preview draws that member's **Active Focus**, and the window title shows both: `pySurv — Plot Editor — <member> · Focus <name>`. Press **F1** in the editor to open this page.
 
 ### The window
 

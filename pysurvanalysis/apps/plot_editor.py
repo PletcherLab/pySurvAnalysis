@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from .. import APP_NAME
 from .. import pubfigures as pf
 from ..help.window import HelpButton, install_f1
 from ..domain import Project, SurvivalExperiment, is_project_dir
@@ -253,7 +254,9 @@ class PlotEditorWindow(QMainWindow):
         self._focus_colours: dict[str, str] = (dict(self.focus.colours)
                                                 if self.focus is not None else {})
         focus_note = f" · Focus {self.focus.name}" if self.focus is not None else ""
-        self.setWindowTitle(f"Plot Editor — {experiment.name}{focus_note}")
+        ## The app's name first, as in every window it opens: this one is a
+        ## program of its own too (pysurv-plots).
+        self.setWindowTitle(f"{APP_NAME} — Plot Editor — {experiment.name}{focus_note}")
         self.resize(1200, 820)
 
         ## Everything edited here lives in ONE plot_specs.yaml at the

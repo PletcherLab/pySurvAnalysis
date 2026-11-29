@@ -150,3 +150,21 @@ def test_a_config_saved_as_utf16_is_named_as_an_encoding_problem(tmp_path):
     with pytest.raises(cfgmod.ConfigEncodingError, match="neither UTF-8 nor"):
         cfgmod.read_yaml(path)
 
+
+# ---------------------------------------------------------------------------
+# One name in every window title
+# ---------------------------------------------------------------------------
+
+def test_the_plot_editors_title_names_the_app(qapp, standalone):
+    """The Lab App Standard's one name, in every window's title: the Plot
+    Editor is a program of its own (pysurv-plots), and its title named only
+    the experiment."""
+    from pysurvanalysis import APP_NAME
+    from pysurvanalysis.apps.plot_editor import PlotEditorWindow
+
+    window = PlotEditorWindow(standalone)
+    try:
+        assert window.windowTitle().startswith(f"{APP_NAME} — Plot Editor — "
+                                               f"{standalone.name}")
+    finally:
+        window.close()
