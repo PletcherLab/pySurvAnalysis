@@ -18,7 +18,7 @@ In short:
 - **A Lookup prints only JSON to stdout.** It writes nothing, gives absolute paths, answers within seconds, and on failure ends stderr with a sentence a person can act on.
 - **The version comes from git** (hatch-vcs and uv `cache-keys`), and is never typed. Never create a version tag.
 - **One name and one badge:** pySurv, in every window and report. Identifiers (package, commands, keys, columns) never change for it.
-- **Carry no copy of another Lab App.** Never import another lab app or add it as a dependency; the mirrored `handover.py` is the one shared module.
+- **Carry no copy of another Lab App.** Never import another lab app or add it as a dependency; the few modules shared with pyFLIC and pyTrack are mirrored copies listed in `MIRRORED.md`.
 - **The files LabData reads or writes here are a shared contract** (`../labdata_project/specs/SOURCE_FORMATS.md`). Change them only together with LabData, and tell Scott.
 - **Before renaming a label, search for it:** `grep -rn "Label" ../PletcherLabHub/src/labhub/wizards ../PletcherLabHub/src/labhub/help/content`. If it is quoted there, tell Scott.
 - **Never edit `../PletcherLabHub` or `../labdata_project` from here.** Write what they need under **For the Lab Hub** or **For LabData** in your handoff note or changelog entry.
