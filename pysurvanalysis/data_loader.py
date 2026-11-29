@@ -333,8 +333,11 @@ def build_individual_data(
     # Build treatment label from factor columns. Blanks join as empty text:
     # under pandas 3 ``astype(str)`` keeps a missing value missing, and the
     # join would fail on it. Such individuals belong to no Focus's treatment,
-    # and each run counts them rather than dropping them unsaid.
-    df["treatment"] = df[factors].fillna("").astype(str).agg("/".join, axis=1)
+    # and each run counts them rather than dropping them unsaid. An empty
+    # frame gets an empty column: its row-wise join is a frame, not a column,
+    # once there are two factors.
+    df["treatment"] = (df[factors].fillna("").astype(str).agg("/".join, axis=1)
+                       if len(df) else pd.Series([], index=df.index, dtype=str))
 
     # Order columns nicely
     col_order = ["time", "event", "chamber", "treatment"] + factors
