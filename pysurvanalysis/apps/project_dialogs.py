@@ -675,13 +675,20 @@ class MemberConfigsDialog(QDialog):
                 f"is at:\n{path}")
 
     def _edit_about_selected(self):
-        """Open pysurv-config on the selected member's folder."""
+        """Open pysurv-config on the selected member's folder.
+
+        As this dialog's child window. The Hub runs the dialog modally, and a
+        modal dialog blocks every window that is not its own: one opened with
+        no parent showed, but took no key or click until the dialog closed.
+        A child window is still a window of its own, and stays open when the
+        dialog closes.
+        """
         from .config_editor import ConfigEditorWindow
 
         item = self._selected()
         if item is None or not item.configured:
             return None
-        window = ConfigEditorWindow(item.directory)
+        window = ConfigEditorWindow(item.directory, self)
         window.aboutSaved.connect(
             lambda path, name=item.name: self._log(f"{name}: saved its About in {path}"))
         self._about_windows = [w for w in self._about_windows if w.isVisible()]

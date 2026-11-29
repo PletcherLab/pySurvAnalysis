@@ -46,3 +46,52 @@ def test_a_lifespan_with_no_census_yet_is_an_empty_frame():
     assert len(df) == 0
     assert list(df.columns) == ["time", "event", "chamber", "treatment",
                                 "Genotype", "Diet"]
+
+
+# ---------------------------------------------------------------------------
+# Edit About… in the Experiment configs dialog opens a window that takes input
+# ---------------------------------------------------------------------------
+
+def test_edit_about_from_the_configs_dialog_is_not_blocked_by_the_dialog(
+        qapp, tmp_path):
+    """The Hub runs the dialog modally (``exec()``). A window it opened with no
+    parent was blocked by it — shown, but deaf to every key and click until
+    the dialog was closed."""
+    from PyQt6.QtCore import QEvent, QObject
+
+    from pysurvanalysis.apps import project_dialogs
+    from pysurvanalysis.domain import Project
+    from tests.test_about_config import full_about, make_member
+
+    root = tmp_path / "P"
+    project = Project.create(root, name="P")
+    make_member(root / "m1", about=full_about())
+    blocked: list = []
+
+    class Spy(QObject):
+        def eventFilter(self, obj, event):  # noqa: N802 — Qt API
+            if event.type() == QEvent.Type.WindowBlocked:
+                blocked.append(obj)
+            return False
+
+    spy = Spy()
+    qapp.installEventFilter(spy)
+    dialog = project_dialogs.MemberConfigsDialog(None, project)
+    dialog.setModal(True)                    # what exec() makes it
+    dialog.show()
+    editor = None
+    try:
+        dialog._table.selectRow([r.name for r in dialog._rows].index("m1"))
+        assert dialog._btn_about.isEnabled()
+        editor = dialog._edit_about_selected()
+        qapp.processEvents()
+        assert editor.directory == (root / "m1").resolve()
+        assert editor.isVisible()
+        assert editor not in blocked
+    finally:
+        qapp.removeEventFilter(spy)
+        if editor is not None:
+            editor._confirm_discard = lambda: True
+            editor.close()
+        dialog.close()
+
