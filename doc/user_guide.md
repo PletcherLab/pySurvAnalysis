@@ -1286,7 +1286,7 @@ The editor never loads the folder as an experiment, so it never creates `analysi
 
 ### From the Hub
 
-- Right-click a member in the Project panel's members table and choose **Edit About…**, or select it in *Experiment configs…* and press **Edit About…**. Either opens pysurv-config on that member's folder. A member with no About opens with blank fields, apart from the three defaults below.
+- Right-click a member in the Project panel's members table and choose **Edit About…**, or select it in *Experiment configs…* and press **Edit About…**. Either opens pysurv-config on that member's folder. A member with no About opens with blank fields, apart from the three lab defaults described above.
 - **Copy config from…**, offered after **Create experiment…**, copies another member's config into the new one. Of its `about:` only the shared part comes along: never the title, the purpose, the notes or `run:`. Its factors and levels are limited to the new member's workbook when that can be read.
 - **Reference data file…** writes no About into the member. A recording described in its own folder keeps that description there; each analysis that reads it holds its own config, with its own Focuses.
 
