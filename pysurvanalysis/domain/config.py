@@ -142,15 +142,19 @@ def read_text(path: str | Path) -> str:
     Windows-1252 — what Notepad on a lab PC saves a config in, so one accented
     name does not make the file unreadable (the rule ``exclusions`` applies to
     CSV). Bytes that are neither raise :class:`ConfigEncodingError`, naming
-    the file. Every write is UTF-8 (:func:`write_yaml`).
+    the file, and so do bytes holding a NUL: no config has one (YAML forbids
+    the character), but Windows-1252 decodes it, so a UTF-16 save — Notepad's
+    "Unicode" — read as noise and was called invalid YAML instead. Every
+    write is UTF-8 (:func:`write_yaml`).
     """
     p = Path(path)
     raw = p.read_bytes()
-    for encoding in ("utf-8-sig", "cp1252"):
-        try:
-            return raw.decode(encoding)
-        except UnicodeDecodeError:
-            continue
+    if b"\x00" not in raw:
+        for encoding in ("utf-8-sig", "cp1252"):
+            try:
+                return raw.decode(encoding)
+            except UnicodeDecodeError:
+                continue
     raise ConfigEncodingError(p)
 
 

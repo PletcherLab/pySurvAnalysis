@@ -131,3 +131,22 @@ def test_the_about_editor_opens_a_folder_it_cannot_look_inside(qapp, tmp_path):
             window.close()
     finally:
         folder.chmod(stat.S_IRWXU)
+# ---------------------------------------------------------------------------
+# A config that is not text is said to be, whatever its encoding
+# ---------------------------------------------------------------------------
+
+def test_a_config_saved_as_utf16_is_named_as_an_encoding_problem(tmp_path):
+    """Notepad's "Unicode" save is UTF-16. Its bytes decoded as Windows-1252
+    — every NUL byte included — and the YAML parser then complained of
+    "unacceptable character #x0000", where the manual promises the encoding
+    message and its fix."""
+    import pytest
+
+    from pysurvanalysis.domain import config as cfgmod
+
+    path = tmp_path / cfgmod.CONFIG_FILENAME
+    path.write_bytes("experiment_type: standard_lifespan\n"
+                     "about:\n  title: Café\n".encode("utf-16"))
+    with pytest.raises(cfgmod.ConfigEncodingError, match="neither UTF-8 nor"):
+        cfgmod.read_yaml(path)
+
