@@ -75,7 +75,7 @@ class ProjectInfoDialog(QDialog):
     outright and promoting one that already exists differ only in where the
     directory comes from and whether the name is the user's to choose.
     Pointing it at a directory that already is a Project turns it into the
-    editor for that Project, which is what the Hub's **Edit config…** does.
+    editor for that Project, which is what the Hub's **Project design…** does.
     """
 
     def __init__(self, parent=None, start_dir: str | None = None, *,
@@ -356,7 +356,7 @@ class ProjectInfoDialog(QDialog):
                 QMessageBox.warning(
                     self, self.windowTitle(),
                     f"{target.name} is already a Project.\n\nOpen it, then use "
-                    f"'Edit config…' to change its project.yaml.")
+                    f"'Project design…' to change its project.yaml.")
                 return None
 
         ## A project.yaml written beside a survival_config.yaml makes a Project

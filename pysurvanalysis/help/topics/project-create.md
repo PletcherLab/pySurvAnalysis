@@ -9,12 +9,12 @@ The **Create/Load** card is the first card in the Project panel (click the **Pro
 | **Open project…** | the folder already has a `project.yaml` | Opens a folder picker. The folder you choose becomes the selection: a Project, a Batch, or a standalone Experiment Directory (a Project is never required). Choosing the Project that is already open re-reads it from disk, so changes made outside the Hub show up. | never |
 | **Create project…** | the Project does not exist yet | Opens the Project editor (below). The directory you name is created if needed, and `project.yaml` is written into it. | never |
 | **Initialize existing directory…** | you have a folder, usually with experiment subfolders in it, but no `project.yaml` | Opens the Project editor in *initialize* mode: the folder keeps its own name, its subfolders become the members, and `project.yaml` is written there. Nothing is moved. | never |
-| **Edit config…** | a Project is open | Opens the Project editor on the open Project's `project.yaml`. | no Project is open. It only edits: to give a folder its first `project.yaml`, use *Initialize existing directory…* |
+| **Project design…** | a Project is open | Opens the Project editor on the open Project's `project.yaml`. | no Project is open. It only edits: to give a folder its first `project.yaml`, use *Initialize existing directory…* |
 | **Validate YAMLs** | any time | Checks the Project's `project.yaml` and every member's `survival_config.yaml`, then writes the results to the Output log. See below. | never (with no Project and no experiment loaded it warns *No Project selected.*) |
 
 ## The Project editor
 
-*Create project…*, *Initialize existing directory…* and *Edit config…* share one dialog.
+*Create project…*, *Initialize existing directory…* and *Project design…* share one dialog.
 
 - **Directory**: the Project folder. Type a path or use **Browse…**. In create mode a path that does not exist yet is created. Choosing a folder that is already a Project loads its values, and saving edits it.
 - **Project name**: written as `name:`. It defaults to the folder name. In initialize mode it is read-only and is always the folder's own name. The Project Report's file name always comes from the folder name, not from this field.
@@ -31,7 +31,7 @@ There are no factor fields. Factors are discovered from each member's data file,
 
 - No directory entered: *Choose a directory first.*
 - Initialize mode, folder does not exist: use *Create project…* instead.
-- Initialize mode, folder is already a Project: open it and use *Edit config…*.
+- Initialize mode, folder is already a Project: open it and use *Project design…*.
 - The folder holds a `survival_config.yaml` (it is an Experiment Directory): the dialog offers to create the Project on its parent folder instead, so this folder becomes a member.
 
 ## The summary line

@@ -34,7 +34,7 @@ global:
 ```
 
 - If the key is absent, the Experiment Type's default applies. For Standard Lifespan, that default is `true`.
-- In a Project, `assume_censored` can be set once in the **Project Defaults** (Project panel, **Edit config…**, the Global fields). A member that does not state its own value inherits it. See [project.yaml and Project Defaults](help:config-project).
+- In a Project, `assume_censored` can be set once in the **Project Defaults** (Project panel, **Project design…**, the Global fields). A member that does not state its own value inherits it. See [project.yaml and Project Defaults](help:config-project).
 - When the app first writes a config for a DLife workbook, it copies the workbook's own setting (the `AssumeCensored` flag on the **PrivateData** sheet, 1 = on) into `assume_censored`. From then on, the config is the authority; editing the workbook flag later changes nothing.
 
 The value must be `true` or `false`; [Validate YAMLs](help:validation) reports anything else.

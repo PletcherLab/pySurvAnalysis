@@ -1012,7 +1012,7 @@ Keys the type does not define are kept as they are. The Project editor shows the
 
 ### Where to set it
 
-- **For a whole Project:** open the Project panel and choose **Edit config…**. The *Project Defaults* box has a **Global** form, built from the Experiment Type's own keys. A blank text field means "use the type's default", and nothing is written for it. A checkbox is always written as true or false. See [project.yaml and Project Defaults](#config-project).
+- **For a whole Project:** open the Project panel and choose **Project design…**. The *Project Defaults* box has a **Global** form, built from the Experiment Type's own keys. A blank text field means "use the type's default", and nothing is written for it. A checkbox is always written as true or false. See [project.yaml and Project Defaults](#config-project).
 - **For one experiment:** add the key under `global:` in its `survival_config.yaml`. Only state the keys you want to differ. Restating a Project default freezes it in this member, so later Project edits stop reaching it.
 
 ### Checking it
@@ -1078,7 +1078,7 @@ global:
 ```
 
 - If the key is absent, the Experiment Type's default applies. For Standard Lifespan, that default is `true`.
-- In a Project, `assume_censored` can be set once in the **Project Defaults** (Project panel, **Edit config…**, the Global fields). A member that does not state its own value inherits it. See [project.yaml and Project Defaults](#config-project).
+- In a Project, `assume_censored` can be set once in the **Project Defaults** (Project panel, **Project design…**, the Global fields). A member that does not state its own value inherits it. See [project.yaml and Project Defaults](#config-project).
 - When the app first writes a config for a DLife workbook, it copies the workbook's own setting (the `AssumeCensored` flag on the **PrivateData** sheet, 1 = on) into `assume_censored`. From then on, the config is the authority; editing the workbook flag later changes nothing.
 
 The value must be `true` or `false`; [Validate YAMLs](#validation) reports anything else.
@@ -1322,7 +1322,7 @@ A **Project** is a directory with a `project.yaml` at its root. Each immediate s
 ### In the app
 
 - **Create project…** and **Initialize existing directory…** (Project panel, Create/Load card) write a new `project.yaml`.
-- **Edit config…** opens the same editor on the open Project. It has fields for the name, the question, the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
+- **Project design…** opens the same editor on the open Project. It has fields for the name, the question, the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
 - **Validate YAMLs** checks `project.yaml` and every member's config.
 
 ### A complete example
@@ -1473,7 +1473,7 @@ Each run writes an experiment report for its Focus, with these sections in order
 
 ### Where the type is set
 
-- **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Edit config…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config.
+- **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Project design…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config.
 - **For a standalone experiment:** the `experiment_type:` key in its `survival_config.yaml`.
 
 A config with no `experiment_type` key is a Standard Lifespan.
@@ -1674,12 +1674,12 @@ The **Create/Load** card is the first card in the Project panel (click the **Pro
 | **Open project…** | the folder already has a `project.yaml` | Opens a folder picker. The folder you choose becomes the selection: a Project, a Batch, or a standalone Experiment Directory (a Project is never required). Choosing the Project that is already open re-reads it from disk, so changes made outside the Hub show up. | never |
 | **Create project…** | the Project does not exist yet | Opens the Project editor (below). The directory you name is created if needed, and `project.yaml` is written into it. | never |
 | **Initialize existing directory…** | you have a folder, usually with experiment subfolders in it, but no `project.yaml` | Opens the Project editor in *initialize* mode: the folder keeps its own name, its subfolders become the members, and `project.yaml` is written there. Nothing is moved. | never |
-| **Edit config…** | a Project is open | Opens the Project editor on the open Project's `project.yaml`. | no Project is open. It only edits: to give a folder its first `project.yaml`, use *Initialize existing directory…* |
+| **Project design…** | a Project is open | Opens the Project editor on the open Project's `project.yaml`. | no Project is open. It only edits: to give a folder its first `project.yaml`, use *Initialize existing directory…* |
 | **Validate YAMLs** | any time | Checks the Project's `project.yaml` and every member's `survival_config.yaml`, then writes the results to the Output log. See below. | never (with no Project and no experiment loaded it warns *No Project selected.*) |
 
 ### The Project editor
 
-*Create project…*, *Initialize existing directory…* and *Edit config…* share one dialog.
+*Create project…*, *Initialize existing directory…* and *Project design…* share one dialog.
 
 - **Directory**: the Project folder. Type a path or use **Browse…**. In create mode a path that does not exist yet is created. Choosing a folder that is already a Project loads its values, and saving edits it.
 - **Project name**: written as `name:`. It defaults to the folder name. In initialize mode it is read-only and is always the folder's own name. The Project Report's file name always comes from the folder name, not from this field.
@@ -1696,7 +1696,7 @@ There are no factor fields. Factors are discovered from each member's data file,
 
 - No directory entered: *Choose a directory first.*
 - Initialize mode, folder does not exist: use *Create project…* instead.
-- Initialize mode, folder is already a Project: open it and use *Edit config…*.
+- Initialize mode, folder is already a Project: open it and use *Project design…*.
 - The folder holds a `survival_config.yaml` (it is an Experiment Directory): the dialog offers to create the Project on its parent folder instead, so this folder becomes a member.
 
 ### The summary line

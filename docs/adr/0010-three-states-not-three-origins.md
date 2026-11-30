@@ -86,3 +86,13 @@ hand-editable; a `survival_config.yaml` is a dozen lines. **Edit config…** in
 the Experiment configs dialog hands the file to the desktop's own editor. A
 half-built form that silently dropped the keys it did not know would be worse
 than the text file.
+
+## Renamed 2026-11-29: Project design…
+
+At the lab owner's request the Project card's editor is now **Project
+design…**, pyFLIC's name for the same button, and the card is laid out as
+pyFLIC's is: **Open project…** and **Create project…** on the first row,
+**Initialize existing directory…** and **Project design…** on the second,
+**Validate YAMLs** full width below. It still only edits. The member dialog's
+**Edit config…**, which hands one `survival_config.yaml` to the desktop's
+editor, keeps its name.

@@ -1096,14 +1096,14 @@ def test_the_fourth_project_button_only_ever_edits(fresh_hub, tmp_path):
     existing directory…' does; having this button do it too gave the card two
     controls with one behaviour.
     """
-    assert fresh_hub._btn_edit_project_cfg.text() == "Edit config…"
+    assert fresh_hub._btn_edit_project_cfg.text() == "Project design…"
     assert fresh_hub._btn_edit_project_cfg.isEnabled()
 
     bare = tmp_path / "not_a_project"
     bare.mkdir()
     fresh_hub._set_selection(bare)
     fresh_hub._refresh_all()
-    assert fresh_hub._btn_edit_project_cfg.text() == "Edit config…"
+    assert fresh_hub._btn_edit_project_cfg.text() == "Project design…"
     assert not fresh_hub._btn_edit_project_cfg.isEnabled()
 
     ## And it refuses rather than quietly creating one, naming the button

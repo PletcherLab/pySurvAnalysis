@@ -27,7 +27,7 @@ Keys the type does not define are kept as they are. The Project editor shows the
 
 ## Where to set it
 
-- **For a whole Project:** open the Project panel and choose **Edit config…**. The *Project Defaults* box has a **Global** form, built from the Experiment Type's own keys. A blank text field means "use the type's default", and nothing is written for it. A checkbox is always written as true or false. See [project.yaml and Project Defaults](help:config-project).
+- **For a whole Project:** open the Project panel and choose **Project design…**. The *Project Defaults* box has a **Global** form, built from the Experiment Type's own keys. A blank text field means "use the type's default", and nothing is written for it. A checkbox is always written as true or false. See [project.yaml and Project Defaults](help:config-project).
 - **For one experiment:** add the key under `global:` in its `survival_config.yaml`. Only state the keys you want to differ. Restating a Project default freezes it in this member, so later Project edits stop reaching it.
 
 ## Checking it

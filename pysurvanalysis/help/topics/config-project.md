@@ -5,7 +5,7 @@ A **Project** is a directory with a `project.yaml` at its root. Each immediate s
 ## In the app
 
 - **Create project…** and **Initialize existing directory…** (Project panel, Create/Load card) write a new `project.yaml`.
-- **Edit config…** opens the same editor on the open Project. It has fields for the name, the question, the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
+- **Project design…** opens the same editor on the open Project. It has fields for the name, the question, the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
 - **Validate YAMLs** checks `project.yaml` and every member's config.
 
 ## A complete example

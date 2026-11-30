@@ -417,10 +417,10 @@ class HubWindow(QMainWindow):
 
         ## The three states a folder can be in — it is a Project, it does not
         ## exist at all, or its directory exists but its project.yaml does not
-        ## — then the editor for the one that is open. "Initialize existing
-        ## directory…" takes a row of its own: beside any other label it asks
-        ## for more than the 540px panel has, and the panel clips rather than
-        ## scrolling sideways, so the pair simply lost its right edge.
+        ## — then the editor for the one that is open, in a 2×2 grid laid out
+        ## as pyFLIC's Create/Load card is: the two ways in that start from
+        ## nothing on top, then the one for a directory already there beside
+        ## the editor, "Project design…" as in pyFLIC.
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(8)
@@ -449,7 +449,7 @@ class HubWindow(QMainWindow):
             "that started before there were Projects.")
         init_btn.clicked.connect(self._action_initialize_project)
         self._btn_edit_project_cfg = ActionButton(
-            "Edit config…", Category.NEUTRAL, icon_name="config")
+            "Project design…", Category.NEUTRAL, icon_name="config")
         self._btn_edit_project_cfg.setToolTip(
             "Open the Project editor on the open Project's project.yaml — its "
             "name, question, Experiment Type and Project Defaults. Giving a "
@@ -460,8 +460,8 @@ class HubWindow(QMainWindow):
             self._action_edit_project_config)
         grid.addWidget(open_btn, 0, 0)
         grid.addWidget(create_btn, 0, 1)
-        grid.addWidget(init_btn, 1, 0, 1, 2)
-        grid.addWidget(self._btn_edit_project_cfg, 2, 0, 1, 2)
+        grid.addWidget(init_btn, 1, 0)
+        grid.addWidget(self._btn_edit_project_cfg, 1, 1)
         ## Full width on its own row: not a fifth way in, but the check you
         ## run over the Project that is open.
         validate_btn = ActionButton("Validate YAMLs", Category.NEUTRAL,
@@ -472,7 +472,7 @@ class HubWindow(QMainWindow):
             "Validating only the loaded member left the rest of a Project "
             "unchecked, which is exactly where a type mismatch hides.")
         validate_btn.clicked.connect(self._action_validate_project)
-        grid.addWidget(validate_btn, 3, 0, 1, 2)
+        grid.addWidget(validate_btn, 2, 0, 1, 2)
         for col in range(2):
             grid.setColumnStretch(col, 1)
         card.add_body(grid)

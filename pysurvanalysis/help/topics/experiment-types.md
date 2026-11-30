@@ -52,7 +52,7 @@ Each run writes an experiment report for its Focus, with these sections in order
 
 ## Where the type is set
 
-- **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Edit config…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config.
+- **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Project design…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config.
 - **For a standalone experiment:** the `experiment_type:` key in its `survival_config.yaml`.
 
 A config with no `experiment_type` key is a Standard Lifespan.
