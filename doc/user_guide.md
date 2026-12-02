@@ -286,7 +286,7 @@ Click the **Plots** sub-tile. There is one checkbox per figure in the Focus's Pl
 
 ### 8. Read the report
 
-Each run writes `<member>_report_<focus>.pdf` (plus a Markdown `report_<focus>.md`) in `analysis/<focus>/`. To open it, go back to the **Project** tile and click **View reports** on the **Actions** card. It opens the Project Report, if there is one, and every member report in your PDF viewer. To bind all members' Focuses into one document, click **Project report** first. It writes `<project>_report.pdf` in the Project folder from the saved results, without re-analysing anything.
+Each run writes `<member>_report_<focus>.pdf` (plus a Markdown `report_<focus>.md`) in `analysis/<focus>/`. To open it, go back to the **Project** tile and click **View reports** on the **Actions** card. It opens the Project Report, if there is one, and every member report as tabs in the output area (a report with no Markdown copy opens in your PDF viewer). A report you have just made opens as a tab by itself. To bind all members' Focuses into one document, click **Project report** first. It writes `<project>_report.pdf` in the Project folder from the saved results, without re-analysing anything.
 
 To read a report, see [The experiment report](#experiment-report) and [The Project Report](#project-report).
 
@@ -1857,7 +1857,7 @@ The button runs in the background, like every task. Watch the Output tab for `Wr
 
 ### View reports
 
-Opens the Project Report PDF and **every member report PDF** (one per analysed Focus: `analysis/<focus>/<member>_report_<focus>.pdf`) in your system's PDF viewer, all at once. The Output log says how many were opened.
+Opens the Project Report and **every member report** (one per analysed Focus) as tabs in the output area, rendered from their Markdown copies. A tab for a report that is Out of Date says "(out of date)". A report with no Markdown copy (made by an older pySurv) opens its PDF in your system's PDF viewer instead. The Output log says how many were opened. The PDFs are written where they always were, and Project report and Run analysis also open their report as a tab when they finish.
 
 | State | Button |
 |---|---|
@@ -5886,7 +5886,7 @@ The report is written automatically by:
 - an Experiment Script's `run_analysis` or `report` step;
 - a Project Script or Batch Run that runs those steps in each member.
 
-To open reports, use **View reports** on the Project panel's Actions card, which opens the Project Report and every member report, or open the files directly.
+A report written from the Hub opens as a tab in the output area when it finishes (a Batch Run opens none). To open reports later, use **View reports** on the Project panel's Actions card, which opens the Project Report and every member report as tabs, or open the files directly.
 
 ### Where it is written
 
@@ -5897,7 +5897,7 @@ For a Focus named, say, `diet` in the experiment `Exp12`:
 | `Exp12/analysis/diet/Exp12_report_diet.pdf` | the PDF report |
 | `Exp12/analysis/diet/report_diet.md` | the same report as Markdown |
 
-The PDF and Markdown are built from the same content, so they always agree. If the PDF cannot be produced, the Markdown is still written. Re-running the analysis overwrites both.
+The PDF and Markdown are built from the same content, so they always agree. If the PDF cannot be produced, the Markdown is still written. Re-running the analysis overwrites both. When a report is written from the Hub (Run analysis, or a script), the Markdown copy opens as a tab in the output area, titled `<member>_report (<focus>)`; running again replaces the tab. A Batch Run writes many reports and opens none: use **View reports**.
 
 ### The cover
 
@@ -6069,7 +6069,9 @@ The report never analyses anything itself. A Focus that has not been analysed, i
 - Experiment tile → **AI** → **Project report with narrative** (the same report with the [AI narrative](#ai-narrative) included).
 - The `project_report` step of a Project Script — the last step of the default `batch` script, so every Batch Run ends with it. See [Project Scripts](#project-scripts).
 
-**View reports** on the Actions card opens the Project Report together with every member report.
+When the report is written, its Markdown copy opens as a tab in the output area beside the Output tab, titled `<project>_report`. The PDF is still written to the Project folder. Making the report again replaces the tab. If a report has no Markdown copy (one made by an older pySurv), nothing opens and the Output log says so.
+
+**View reports** on the Actions card opens the Project Report and every member report the same way, each as a tab. A report with no Markdown copy opens its PDF in your PDF viewer instead, and a tab for a report that is Out of Date says "(out of date)".
 
 Before building it, analyse the members (Run analysis per Focus, or run the `batch` script). Building the report is fast because it only reads files.
 

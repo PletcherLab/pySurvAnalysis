@@ -10,7 +10,9 @@ The report never analyses anything itself. A Focus that has not been analysed, i
 - Experiment tile → **AI** → **Project report with narrative** (the same report with the [AI narrative](help:ai-narrative) included).
 - The `project_report` step of a Project Script — the last step of the default `batch` script, so every Batch Run ends with it. See [Project Scripts](help:project-scripts).
 
-**View reports** on the Actions card opens the Project Report together with every member report.
+When the report is written, its Markdown copy opens as a tab in the output area beside the Output tab, titled `<project>_report`. The PDF is still written to the Project folder. Making the report again replaces the tab. If a report has no Markdown copy (one made by an older pySurv), nothing opens and the Output log says so.
+
+**View reports** on the Actions card opens the Project Report and every member report the same way, each as a tab. A report with no Markdown copy opens its PDF in your PDF viewer instead, and a tab for a report that is Out of Date says "(out of date)".
 
 Before building it, analyse the members (Run analysis per Focus, or run the `batch` script). Building the report is fast because it only reads files.
 

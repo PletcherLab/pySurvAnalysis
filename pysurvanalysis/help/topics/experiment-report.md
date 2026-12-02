@@ -10,7 +10,7 @@ The report is written automatically by:
 - an Experiment Script's `run_analysis` or `report` step;
 - a Project Script or Batch Run that runs those steps in each member.
 
-To open reports, use **View reports** on the Project panel's Actions card, which opens the Project Report and every member report, or open the files directly.
+A report written from the Hub opens as a tab in the output area when it finishes (a Batch Run opens none). To open reports later, use **View reports** on the Project panel's Actions card, which opens the Project Report and every member report as tabs, or open the files directly.
 
 ## Where it is written
 
@@ -21,7 +21,7 @@ For a Focus named, say, `diet` in the experiment `Exp12`:
 | `Exp12/analysis/diet/Exp12_report_diet.pdf` | the PDF report |
 | `Exp12/analysis/diet/report_diet.md` | the same report as Markdown |
 
-The PDF and Markdown are built from the same content, so they always agree. If the PDF cannot be produced, the Markdown is still written. Re-running the analysis overwrites both.
+The PDF and Markdown are built from the same content, so they always agree. If the PDF cannot be produced, the Markdown is still written. Re-running the analysis overwrites both. When a report is written from the Hub (Run analysis, or a script), the Markdown copy opens as a tab in the output area, titled `<member>_report (<focus>)`; running again replaces the tab. A Batch Run writes many reports and opens none: use **View reports**.
 
 ## The cover
 

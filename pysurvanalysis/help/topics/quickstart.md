@@ -56,7 +56,7 @@ Click the **Plots** sub-tile. There is one checkbox per figure in the Focus's Pl
 
 ## 8. Read the report
 
-Each run writes `<member>_report_<focus>.pdf` (plus a Markdown `report_<focus>.md`) in `analysis/<focus>/`. To open it, go back to the **Project** tile and click **View reports** on the **Actions** card. It opens the Project Report, if there is one, and every member report in your PDF viewer. To bind all members' Focuses into one document, click **Project report** first. It writes `<project>_report.pdf` in the Project folder from the saved results, without re-analysing anything.
+Each run writes `<member>_report_<focus>.pdf` (plus a Markdown `report_<focus>.md`) in `analysis/<focus>/`. To open it, go back to the **Project** tile and click **View reports** on the **Actions** card. It opens the Project Report, if there is one, and every member report as tabs in the output area (a report with no Markdown copy opens in your PDF viewer). A report you have just made opens as a tab by itself. To bind all members' Focuses into one document, click **Project report** first. It writes `<project>_report.pdf` in the Project folder from the saved results, without re-analysing anything.
 
 To read a report, see [The experiment report](help:experiment-report) and [The Project Report](help:project-report).
 
