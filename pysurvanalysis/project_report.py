@@ -465,4 +465,7 @@ def write_project_report(project, formats: tuple[str, ...] = ("pdf", "md"),
         render(report, str(target), backend="markdown")
         written["md"] = target
         emit(f"Wrote {target}")
+        from . import report_events
+
+        report_events.announce(target, f"{stem}_report")
     return written

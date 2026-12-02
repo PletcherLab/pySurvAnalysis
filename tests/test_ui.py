@@ -1827,3 +1827,108 @@ def test_the_qc_viewer_shows_only_the_active_focus(qapp, tmp_path):
         assert sorted(viewer._panels) == ["a/a", "a/b", "b/a", "b/b"]
     finally:
         viewer.close()
+
+
+# ── reports open as tabs in the output dock ───────────────────────────────
+
+@pytest.fixture
+def report_hub(own_hub):
+    """``own_hub``, torn down fully: a Hub whose log was written to segfaulted
+    at interpreter exit when only ``close()`` was called on it."""
+    yield own_hub
+    own_hub.deleteLater()
+    QApplication.processEvents()
+
+
+def _tab_titles(hub):
+    dock = hub._plots
+    return [dock.tabText(i) for i in range(dock.count())]
+
+
+def _finish(hub):
+    """Wait for the worker, then let its queued signals reach the GUI thread."""
+    worker = hub._worker
+    assert worker is not None
+    worker.wait(120000)
+    for _ in range(5):
+        QApplication.processEvents()
+
+
+def test_the_project_report_opens_as_a_tab(report_hub):
+    hub = report_hub
+    hub._action_project_report()
+    _finish(hub)
+    assert "own_report" in _tab_titles(hub)
+    ## A second run replaces the tab rather than adding one.
+    hub._action_project_report()
+    _finish(hub)
+    assert _tab_titles(hub).count("own_report") == 1
+    ## The PDF is still written beside it.
+    assert (hub._project.directory / "own_report.pdf").is_file()
+
+
+def test_a_member_report_opens_as_a_tab(report_hub):
+    hub = report_hub
+    _load_first_member(hub)
+    hub._run_action("run_analysis")
+    _finish(hub)
+    titles = [t for t in _tab_titles(hub) if t.startswith("rep_a_report")]
+    assert len(titles) == 1
+    hub._run_action("run_analysis")
+    _finish(hub)
+    assert len([t for t in _tab_titles(hub) if t.startswith("rep_a_report")]) == 1
+
+
+def test_view_reports_opens_tabs(report_hub, monkeypatch):
+    hub = report_hub
+    hub._action_project_report()
+    _finish(hub)
+    _load_first_member(hub)
+    hub._run_action("run_analysis")
+    _finish(hub)
+    hub._plots.clear_figures()
+    monkeypatch.setattr(hub, "_open_pdf", lambda p: pytest.fail("PDF viewer used"))
+    hub._action_view_reports()
+    titles = _tab_titles(hub)
+    assert "own_report" in titles
+    assert any(t.startswith("rep_a_report") for t in titles)
+
+
+def test_a_missing_markdown_logs_and_opens_nothing(report_hub, tmp_path):
+    hub = report_hub
+    before = _tab_titles(hub)
+    assert hub.open_report(tmp_path / "gone.md", "gone_report") is False
+    assert _tab_titles(hub) == before
+    assert "gone_report" in hub._log.toPlainText()
+
+
+def test_an_old_report_without_markdown_falls_back_to_the_pdf(report_hub, monkeypatch):
+    hub = report_hub
+    pdf = hub._project.report_path
+    pdf.write_bytes(b"%PDF-1.4\n")
+    opened = []
+    monkeypatch.setattr(hub, "_open_pdf", lambda p: opened.append(p) or True)
+    before = _tab_titles(hub)
+    hub._action_view_reports()
+    assert opened == [pdf]
+    assert _tab_titles(hub) == before
+    assert "no Markdown copy" in hub._log.toPlainText()
+
+
+def test_report_figures_resolve_beside_the_markdown(qapp, tmp_path):
+    from PyQt6.QtGui import QImage
+
+    from pysurvanalysis.ui import ZoomableMarkdownView
+
+    image = QImage(20, 10, QImage.Format.Format_RGB32)
+    image.fill(0xFF0000)
+    assert image.save(str(tmp_path / "fig.png"))
+    md = tmp_path / "report.md"
+    md.write_text("# T\n\n![alt](fig.png)\n", encoding="utf-8")
+    view = ZoomableMarkdownView(md)
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtGui import QTextDocument
+
+    loaded = view._browser.loadResource(
+        QTextDocument.ResourceType.ImageResource.value, QUrl("fig.png"))
+    assert loaded is not None and not loaded.isNull()

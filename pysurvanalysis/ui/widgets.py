@@ -557,3 +557,29 @@ class PlotDock(QTabWidget):
 
         idx = self.addTab(widget, icon("plots", category=Category.PLOTS), title)
         self.setCurrentIndex(idx)
+
+    def add_widget(self, title: str, widget: QWidget, tab_icon: Any = None, *,
+                   replace_existing: bool = False) -> int:
+        """Add *widget* as a closable tab titled *title* and make it current.
+
+        ``replace_existing=True`` reuses the tab that already carries *title*
+        (deleting the widget it held), so opening the same report twice does
+        not grow the tab bar. The Output tab is never replaced. Mirrors
+        pyEggAnalysis's ``PlotDock.add_widget``. Returns the tab index.
+        """
+        if tab_icon is None:
+            tab_icon = icon("report")
+        if replace_existing:
+            for existing in range(1, self.count()):
+                if self.tabText(existing) != title:
+                    continue
+                old = self.widget(existing)
+                self.removeTab(existing)
+                if old is not None:
+                    old.deleteLater()
+                idx = self.insertTab(existing, widget, tab_icon, title)
+                self.setCurrentIndex(idx)
+                return idx
+        idx = self.addTab(widget, tab_icon, title)
+        self.setCurrentIndex(idx)
+        return idx

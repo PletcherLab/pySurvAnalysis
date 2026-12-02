@@ -12,7 +12,7 @@ The button runs in the background, like every task. Watch the Output tab for `Wr
 
 ## View reports
 
-Opens the Project Report PDF and **every member report PDF** (one per analysed Focus: `analysis/<focus>/<member>_report_<focus>.pdf`) in your system's PDF viewer, all at once. The Output log says how many were opened.
+Opens the Project Report and **every member report** (one per analysed Focus) as tabs in the output area, rendered from their Markdown copies. A tab for a report that is Out of Date says "(out of date)". A report with no Markdown copy (made by an older pySurv) opens its PDF in your system's PDF viewer instead. The Output log says how many were opened. The PDFs are written where they always were, and Project report and Run analysis also open their report as a tab when they finish.
 
 | State | Button |
 |---|---|

@@ -228,6 +228,9 @@ class HubWindow(QMainWindow):
         # The log is the dock's first tab; figures open beside it.
         self._log = OutputLog()
         self._plots = PlotDock(self._log)
+        self._report_relay = _ReportRelay(self)
+        self._report_relay.ready.connect(
+            lambda path, title: self.open_report(Path(path), title))
         outer.addWidget(self._plots, 1)
         self._build_corner_buttons()
 
@@ -1996,6 +1999,17 @@ class HubWindow(QMainWindow):
         worker.finished_ok.connect(lambda msg: self._log.append_line(f"✔ {msg}"))
         worker.failed.connect(lambda msg: self._log.append_line(f"✘ {msg}"))
         worker.finished.connect(self._refresh_all)
+        if not batch:
+            ## A report written by this task opens as a tab. A Batch Run
+            ## writes one per member, so it does not: View reports opens them.
+            from .. import report_events
+
+            def _announce(path: Path, title: str) -> None:
+                self._report_relay.ready.emit(str(path), title)
+
+            report_events.add_listener(_announce)
+            worker.finished.connect(
+                lambda: report_events.remove_listener(_announce))
         self._worker = worker
         worker.start()
 
@@ -2016,6 +2030,31 @@ class HubWindow(QMainWindow):
                 "batch runs' is on (Batch panel).")
             return
         self._plots.add_figure(title, figure)
+
+    def open_report(self, path: Path, title: str, *, stale: bool = False) -> bool:
+        """Show a report's Markdown copy as a tab in the output dock.
+
+        Runs on the GUI thread. Opening the same report again replaces its tab.
+        A report with no ``.md`` (made before the Markdown copy existed) opens
+        nothing and says so in the log. A *stale* report is titled
+        "(out of date)": shown, not rewritten.
+        """
+        from ..ui import ZoomableMarkdownView
+
+        path = Path(path)
+        if not path.is_file():
+            self._log.append_line(
+                f"[report] no Markdown copy of {title} at {path} — "
+                "run the report again to see it here.")
+            return False
+        try:
+            view = ZoomableMarkdownView(path)
+        except Exception as err:  # noqa: BLE001
+            self._log.append_line(f"[report] could not open {path.name}: {err}")
+            return False
+        label = f"{title} (out of date)" if stale else title
+        self._plots.add_widget(label, view, replace_existing=True)
+        return True
 
     def _tabs_suppressed(self) -> bool:
         """True only while a Batch Run is up AND the switch is on.
@@ -2498,8 +2537,9 @@ class HubWindow(QMainWindow):
             f"[validate] {checked} file(s) checked, {len(problems)} "
             f"problem(s), {len(blocked)} blocked member(s).")
 
-    def _member_report_paths(self, project) -> list[Path]:
-        """Every per-Focus report that exists on disk, in table order.
+    def _member_reports(self, project) -> list[tuple[Path, Path, str, bool]]:
+        """Every per-Focus report that exists on disk, in table order, as
+        ``(pdf, markdown, tab title, out of date)``.
 
         A report is named for its member's DIRECTORY and its Focus — the same
         rule the pipeline writes it under — and lives in that Focus's own
@@ -2512,27 +2552,54 @@ class HubWindow(QMainWindow):
             except Exception:  # noqa: BLE001 - a broken member lists nothing
                 continue
             for focus in focuses:
-                candidate = member.outputs(focus).report(member.name, ".pdf")
-                if candidate.is_file():
-                    found.append(candidate)
+                outputs = member.outputs(focus)
+                pdf = outputs.report(member.name, ".pdf")
+                if pdf.is_file():
+                    try:
+                        state = member.focus_status(focus, check_blocked=False)
+                        stale = bool(state.analyzed and state.out_of_date)
+                    except Exception:  # noqa: BLE001 - unknown is not stale
+                        stale = False
+                    found.append((pdf, outputs.report(member.name, ".md"),
+                                  f"{member.name}_report ({focus.name})", stale))
         return found
 
+    def _member_report_paths(self, project) -> list[Path]:
+        """The PDF of every per-Focus report that exists on disk."""
+        return [pdf for pdf, *_ in self._member_reports(project)]
+
     def _action_view_reports(self) -> None:
-        """Open the Project report and every member report at once."""
+        """Open the Project report and every member report at once.
+
+        Each opens as a tab in the output dock from its Markdown copy. A
+        report with no Markdown copy (made by an older pySurv) falls back to
+        the PDF viewer.
+        """
         if self._project is None:
             self._warn("No Project selected.")
             return
         targets = []
         if self._project.report_path.is_file():
-            targets.append(self._project.report_path)
-        targets += self._member_report_paths(self._project)
+            pdf = self._project.report_path
+            targets.append((pdf, pdf.with_suffix(".md"),
+                            f"{self._project.directory.name}_report", False))
+        targets += self._member_reports(self._project)
         if not targets:
             self._warn("No reports yet — run Project report first.")
             return
-        opened = sum(1 for path in targets if self._open_pdf(path))
-        if opened:
+        tabs = viewer = 0
+        for pdf, markdown, title, stale in targets:
+            if markdown.is_file():
+                tabs += self.open_report(markdown, title, stale=stale)
+            else:
+                self._log.append_line(
+                    f"[reports] {pdf.name} has no Markdown copy; opening the PDF.")
+                viewer += self._open_pdf(pdf)
+        if tabs:
+            self._log.append_line(f"[reports] opened {tabs} report(s) in tabs.")
+        if viewer:
             self._log.append_line(
-                f"[reports] opened {opened} report(s) in your PDF viewer.")
+                f"[reports] opened {viewer} report(s) in your PDF viewer.")
 
     def _open_pdf(self, path: Path) -> bool:
         """Hand *path* to the desktop's PDF viewer; the viewer decides window
@@ -3294,6 +3361,14 @@ class HubWindow(QMainWindow):
         for panel in self._panels.values():
             panel.restyle()
         self._restyle_cards()
+
+
+class _ReportRelay(QObject):
+    """Carries a finished report's Markdown path from the worker thread to the
+    GUI thread, where its tab is made. Emitting from the worker queues the call
+    on the Hub's thread, so no widget is ever built off-thread."""
+
+    ready = pyqtSignal(str, str)
 
 
 class _ExceptionRelay(QObject):

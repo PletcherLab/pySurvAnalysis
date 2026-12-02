@@ -759,4 +759,8 @@ def write_experiment_report(result, output_dir: str | Path,
         target = _target(".md")
         render(report, str(target), backend="markdown")
         written["md"] = target
+        from . import report_events
+
+        title = f"{stem}_report" + (f" ({focus.name})" if focus is not None else "")
+        report_events.announce(target, title)
     return written
