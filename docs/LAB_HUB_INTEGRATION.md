@@ -9,7 +9,7 @@ this one, so that a change here does not quietly break them.
 **Status:** written 2026-11-28 by the Lab Hub's session, from the contract it summarises:
 `../PletcherLabHub/docs/LAB_APP_STANDARD.md` (the Lab App Standard). Where this file and
 the Standard disagree, the Standard is right. The Lab Hub's words (Lab App, App Manifest,
-Window, Lookup, Handover, Current Person, Lab Data Store, Wizard) are defined in
+Window, Lookup, Job, Handover, Current Person, Lab Data Store, Wizard, Chat) are defined in
 `../PletcherLabHub/CONTEXT.md`. Vita (BioAI_Initiative) is not covered yet.
 
 ## How the pieces fit
@@ -27,6 +27,21 @@ Window, Lookup, Handover, Current Person, Lab Data Store, Wizard) are defined in
   - a **folder** to work in, as a bare path for the analysis apps;
   - the **Lab Data Store**, LabData's managed root, as `--managed=FOLDER` for LabData, and
     in `LABHUB_STORE` always.
+- **A Chat** is a person having Claude do the lab's work (the Lab Hub's ADR-0011). Claude
+  reaches pySurv only through the Lab Hub, with the Lookups and **Jobs** pySurv's manifest
+  publishes: `labhub lookup` and `labhub job` now, the Lab Connector (`labhub mcp`) later.
+  A Job is work done with no window. Their `help` in the manifest is all Claude is told
+  about them. Every command Claude runs in a Chat carries `LABHUB_CHAT=1`, set by the Lab
+  Plugin or the Chat Panel; a Lookup or a Job inherits it, and a Window never does, since a
+  Window is the person's (the Standard's "In a Chat: `LABHUB_CHAT`"). An analysis app need
+  not read it.
+- **The Lab Plugin** (`../PletcherLabHub/agent/lab-plugin/`) is what Claude Code loads for
+  a Chat. Its Skills follow the Wizards' steps with the apps' Lookups and Jobs. Its guard
+  refuses any call to pySurv's own commands, and names the Hub Command that does the same,
+  worked out from `labapp.toml` alone. Beside it, `../PletcherLabHub/agent/lab-settings.json`
+  denies each program `labapp.toml` starts, by its first word (by its module after
+  `python -m`): a new program there must join that list, which the Lab Hub's
+  `tests/test_lab_settings.py` checks against this repository.
 - **The Wizards** are the Lab Hub's step-by-step pages, one card per analysis app: **File a
   new recording** (pySurv's is **File a finished lifespan**), **Bring in a Project** and
   **Make an analysis**.
@@ -55,9 +70,22 @@ usually with no test failing in this repository.
      `[project.gui-scripts]` in `pyproject.toml`).
    - Never rename or remove a Window or a Lookup the Lab Hub uses: they are listed in the
      section for this app below. Add new ones freely.
-   - A placeholder (`{person}`, `{folder}`, `{store}`) must stand inside a single
-     argument with its option, as in `--person={person}`. The Lab Hub drops the whole
-     argument when it has nothing to hand over.
+   - A placeholder (`{person}`, `{folder}`, `{store}`, or in format 2 a value the
+     command declares) must stand inside a single argument with its option, as in
+     `--person={person}`. The Lab Hub drops the whole argument when it has nothing to
+     hand over.
+   - **Format 2** (2026-12-02) adds what a Chat needs; the Standard's "Format 2: values,
+     help and Jobs" gives it in full:
+     - `help` on every Window, Lookup, Job and value: plain text that stands on its own,
+       saying what it is for, what it needs and which rule it keeps. Claude reads only this;
+     - each command's own values, under `[lookups.<name>.values.<value>]` or
+       `[jobs.<name>.values.<value>]`, each with a `kind` (`folder`, `file`, `name`, `text`
+       or `flag`), and `required` and `many` when they apply;
+     - `stdin = "<value>"` for a value sent on standard input;
+     - Jobs, under `[jobs.<name>]`, with `run`, and `commit` naming the argument that makes
+       one write.
+   - Move to `format = 2` only once Scott says the Lab Hub that reads it is on every
+     computer. An older Lab Hub refuses the manifest, and pySurv's card disappears.
    - `needs_folder = true` marks a Window that must only ever be opened on a folder. Keep
      it on any Window that would do harm if started bare.
 2. **Take the Handover, option first and variable second, and behave exactly as before
@@ -104,20 +132,41 @@ usually with no test failing in this repository.
    app below and specified in `../labdata_project/specs/SOURCE_FORMATS.md`. Change their
    names, places, keys or meaning only together with LabData: say so to Scott before
    merging, and never "fix" LabData's side from here.
-8. **Treat the labels the Wizards quote as shared.** Each Wizard step names buttons, tabs,
-   fields and window titles in this app exactly as they appear on screen. Before you
+8. **Treat the labels the Wizards and the Lab Plugin's Skills quote as shared.** Each
+   Wizard step, and each Skill that tells Claude what to say of a window, names buttons,
+   tabs, fields and window titles in this app exactly as they appear on screen. Before you
    rename, move or remove one, search the Lab Hub for it:
 
    ```
-   grep -rn "Old label" ../PletcherLabHub/src/labhub/wizards ../PletcherLabHub/src/labhub/help/content
+   grep -rn "Old label" ../PletcherLabHub/src/labhub/wizards ../PletcherLabHub/src/labhub/help/content ../PletcherLabHub/agent/lab-plugin/skills
    ```
 
    If it is quoted, keep the old label, or make the change and tell Scott which Wizard
-   step and help topic now need new words. The labels quoted today are listed in the
-   section for this app below.
+   step, help topic or Skill now needs new words. The labels quoted today are listed in
+   the section for this app below.
 9. **Keep `uv sync` enough.** `uv sync` at the clone's root must build everything the app
    needs, with nothing typed. The Lab Hub's **Rebuild its environment…** runs
    `uv sync --inexact`, only after showing the person what it would change.
+10. **A Job does a window's work with no window, and writes only where that window would**
+    (clause 12, widened on 2026-12-02). This holds for any Job pySurv publishes.
+    - Name it in `labapp.toml`, in format 2. Nothing runs that is not named there.
+    - It writes only where pySurv's own window would write. For an analysis app that is an
+      analysis folder, or a recording not yet filed, in the person's own folder; never a
+      run's recording.
+    - The Lab Hub never gives a Job a place to write inside the Lab Data Store: it compares
+      the paths before it starts the Job. Mark a folder or file the Job only reads
+      `writes = false`. Only LabData's Jobs name `{store}`; its quarantine submission is
+      the one Job that writes there. A Job that names `{store}` is not run when no store
+      is set, so it never falls back to a store of the app's own setting.
+    - A Job that changes a description, moves a file or makes a Project is a dry run as
+      written, and writes only when given its `commit` argument. A dry run checks
+      everything, says exactly what it would write, and writes nothing, even on a folder it
+      cannot write.
+    - It prints one JSON object on stdout, as the Standard's "A Job's answer" says: `ok`,
+      `dry_run`, `problems`, what it would write or wrote as absolute paths, `result` and
+      `app`. Results, never raw data. Progress goes to stderr. It exits 0 when `ok`, 1 when
+      not, and 2 for a command typed wrongly, and on failure the last line of stderr is a
+      sentence a person can act on.
 
 ## Before you finish a change that touches any of this
 
@@ -129,7 +178,11 @@ usually with no test failing in this repository.
   uv run labhub apps                       # this app is listed, and no "unknown key" notes
   uv run labhub lookup pySurv version      # prints the JSON above
   uv run labhub window pySurv <window> --folder <a test folder> --person <your handle>
+  uv run labhub job pySurv <job> --help     # a Job's values and their help, as Claude reads them
   ```
+
+  A Job's dry run, with `--folder <a test folder> --person <your handle> --store
+  ../labdata_project/test-store/Managed` after the Job's name, writes nothing.
 
 - Never point a test at the lab's real data: use a test folder, or LabData's test store
   (`../labdata_project/test-store/Managed`).
@@ -146,11 +199,10 @@ Build none of these unasked, and avoid choices that would block them.
 - **Lab Releases** (clause 10): one commit of each app, tested together. An app will stamp
   the release's name, handed over as `LABHUB_RELEASE`, on its outputs beside its own
   version.
-- **The Hub Command and Jobs** (clauses 11 and 12): an app asks the Lab Hub, through the
-  `labhub` command named in `LABHUB_COMMAND`, to open another app's Window, put it a Lookup
-  or have it do a Job. A Job is work with no window and no person; it writes only where the
-  same app's Window would. `labhub window` and `labhub lookup` exist; `labhub job` does
-  not.
+- **The Hub Command** (clause 11): an app asks the Lab Hub, through the `labhub` command
+  named in `LABHUB_COMMAND`, to open another app's Window, put it a Lookup or have it do a
+  Job. `labhub window`, `labhub lookup` and `labhub job` exist; their names are proposed,
+  not agreed.
 - **API keys** handed over by the Lab Hub, under each provider's own variable name: an app
   reads the environment first, then its own settings.
 - **What LabData still owes the Lab Hub** (`../PletcherLabHub/docs/requests/labdata.md`):
@@ -166,7 +218,8 @@ Build none of these unasked, and avoid choices that would block them.
 | The words | `CONTEXT.md` |
 | Reading `labapp.toml` | `src/labhub/manifest.py` |
 | The Handover | `src/labhub/handover.py` |
-| Opening a Window, putting a Lookup | `src/labhub/runner.py` |
+| Opening a Window, putting a Lookup, running a Job | `src/labhub/runner.py` |
+| A command's values, and keeping a Job out of the Lab Data Store | `src/labhub/values.py` |
 | Reading LabData's people and analyses | `src/labhub/people.py`, `src/labhub/tasks.py` |
 | Reading a version | `src/labhub/versions.py` |
 | The Wizards' steps | `src/labhub/wizards/` (`flic_*`, `track_*`, `surv_*`, `egg_*`) |
@@ -205,7 +258,8 @@ and `surv-make-analysis` (`../PletcherLabHub/src/labhub/wizards/surv_*.py`; help
 - **Never write into a run's folder.** pySurv must never write into a run's folder in the
   Lab Data Store. The Wizards warn people never to open one in pySurv.
 
-Labels the Wizards quote from pySurv's windows: **About**, **Actions**, **Analyze**,
+Labels the Wizards and the Lab Plugin's Skills quote from pySurv's
+windows: **About**, **Actions**, **Analyze**,
 **Chambers**, **Checks**, **Create/Load**, **Data file**, **Design**, **Directory**, **Edit
 About…**, **Edit…**, **Excluded**, **Experiment**, **Experimenter**, **Experiments**,
 **Factors and levels**, **Focus**, **Generate plots**, **Initialize existing directory…**,
@@ -230,6 +284,17 @@ and "The `about:` section").
 - **Written by LabData, read by pySurv:** in each member folder of an analysis, a small
   `survival_config.yaml` whose `data_file:` names the run's workbook where it is. No
   workbook is copied; the member holds no `about:`.
+- **Filed by LabData as an analysis of runs** (T26 step 8, on LabData's `claudecode`):
+  `labdata file-project`, and so **Add Package Project...** and an AI submission of kind
+  `analysis`, files a Project whose members' `data_file:` name runs' workbooks already
+  filed as an analysis of those runs, and files no run again. A `data_file:` that names a
+  filed run must name that run's own DLife workbook, in its `data/`: another file, or a run
+  of another assay, is refused in the dry run, naming the member. A `data_file:` in
+  `inbox/`, or inside the Project itself, names a recording, filed as a new run as before;
+  any other place in the Lab Data Store is refused. Absolute paths are read as they are. A
+  workbook that is not filed is filed as a new run, as before; in an AI submission it is
+  refused when the workbook lies outside the Project. Two members that name one run are
+  refused, naming both, and nothing is written in a run filed already.
 
 ### Integration tests in this repository
 
