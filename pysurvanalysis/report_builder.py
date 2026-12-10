@@ -728,9 +728,17 @@ def build_experiment_report(result, name: str | None = None) -> m.Report:
 
 
 def write_experiment_report(result, output_dir: str | Path,
-                            formats: tuple[str, ...] = ("pdf", "md")) -> dict[str, Path]:
-    """Render the experiment report. Returns ``{format: path}``."""
+                            formats: tuple[str, ...] = ("pdf", "md"),
+                            log=None) -> dict[str, Path]:
+    """Render the experiment report. Returns ``{format: path}``.
+
+    A PDF that fails is reported through *log* (``print`` when none is given,
+    which the Hub's worker routes to its log) and the Markdown is still
+    written; the PDF is then missing from the returned mapping.
+    """
     from .domain.focus import FocusOutputs
+
+    emit = log or print
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -752,9 +760,11 @@ def write_experiment_report(result, output_dir: str | Path,
         target = _target(".pdf")
         try:
             render(report, str(target), backend="reportlab")
+        except Exception as exc:  # noqa: BLE001 - markdown must still be written
+            emit(f"The PDF report {target} could not be written ({exc}); "
+                 "writing the Markdown only.")
+        else:
             written["pdf"] = target
-        except Exception:  # noqa: BLE001 - markdown must still be written
-            pass
     if "md" in formats:
         target = _target(".md")
         render(report, str(target), backend="markdown")

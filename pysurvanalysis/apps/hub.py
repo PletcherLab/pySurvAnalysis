@@ -92,7 +92,7 @@ from ..ui import (
 from ..ui import settings as ui_settings
 from ._hub_tiles import ClickAwayFilter, StatusPanel, StatusTile, TilePanel
 from .batch_preflight import BatchPreflightDialog, blocked_color
-from .common import TaskWorker
+from .common import TaskWorker, shutdown_worker
 
 PANEL_WIDTH = 540
 
@@ -178,6 +178,9 @@ class HubWindow(QMainWindow):
         self._project: Project | None = None
         self._experiment: SurvivalExperiment | None = None
         self._worker: TaskWorker | None = None
+        #: The running task's report listener (see _spawn), so a close that
+        #: blocks the worker's signals can still remove it.
+        self._report_listener = None
         self._tiles: dict[str, StatusTile] = {}
         self._panels: dict[str, TilePanel] = {}
         self._open_panel: str | None = None
@@ -1046,6 +1049,16 @@ class HubWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
         self.close_panel()
         self._detach_click_away()
+        ## Never let a running task's QThread be destroyed with the window:
+        ## Qt aborts the process. shutdown_worker waits for the task, with the
+        ## worker's signals blocked, so its `finished` never reaches this
+        ## window — and so never removes the report listener either.
+        shutdown_worker(self._worker)
+        if self._report_listener is not None:
+            from .. import report_events
+
+            report_events.remove_listener(self._report_listener)
+            self._report_listener = None
         super().closeEvent(event)
 
     # ── selection ──────────────────────────────────────────────────────────
@@ -2008,6 +2021,7 @@ class HubWindow(QMainWindow):
                 self._report_relay.ready.emit(str(path), title)
 
             report_events.add_listener(_announce)
+            self._report_listener = _announce
             worker.finished.connect(
                 lambda: report_events.remove_listener(_announce))
         self._worker = worker

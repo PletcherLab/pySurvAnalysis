@@ -10,7 +10,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Active Focus** – The Focus the Hub is currently showing. QC, Analyze, Plots and AI act on it. You choose it in the Focus card of the Experiment panel. Switching it changes nothing on disk, because every Focus's results are kept under their own name. → [What a Focus is](help:focus)
 
-**AI Narrative** – An optional AI-written summary attached to the Project Report: one paragraph per Focus from that Focus's own numbers, plus a qualitative "across Focuses" paragraph. It only summarises the pipeline's results, never performs its own analysis, and is deleted when the analysis is re-run. → [The AI narrative](help:ai-narrative)
+**AI Narrative** – An optional AI-written summary attached to the Project Report: one paragraph per Focus from that Focus's own numbers, plus a qualitative "across Focuses" paragraph. It only summarises the pipeline's results, never performs its own analysis, and goes out of use when the analysis is re-run. → [The AI narrative](help:ai-narrative)
 
 **Analysis Hub** – The main window. A ribbon of three tiles (Batch · Project · Experiment) with a status readout, panels that open under the tiles, and an output area below. The Experiment tile holds the Focus selector and five sub-tiles: QC, Analyze, Plots, Scripts and AI. → [The Analysis Hub](help:hub)
 

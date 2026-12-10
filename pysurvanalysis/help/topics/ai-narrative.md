@@ -42,7 +42,7 @@ Every build of a report with the narrative asks the provider again, and the text
 
 Each time a narrative is written it is saved to `<project>_narrative.json` in the Project folder, beside the Project Report, replacing the previous one. The file records when it was written, the provider and model, and each paragraph together with a fingerprint of the Run Summary it summarised.
 
-The narrative is a derivative of the analysis it describes, so **re-running the analysis deletes it**: once a Focus has been re-analysed, its paragraph no longer matches that Focus's Run Summary and is removed from the file the next time the narrative is read, together with the across-Focuses paragraph (which was written from it). When nothing is left, the file is deleted. A paragraph whose Focus has become Out of Date without being re-run stays in the file but is not used, just as the report does not present that Focus's results.
+The narrative is a derivative of the analysis it describes, so **re-running the analysis retires it**: once a Focus has been re-analysed, its paragraph no longer matches that Focus's Run Summary and is no longer used, together with the across-Focuses paragraph (which was written from it). Reading the narrative never changes the file: retired paragraphs stay in it until the next narrative written replaces it. A paragraph whose Focus has become Out of Date without being re-run is not used either, just as the report does not present that Focus's results.
 
 ## What is sent to the provider
 
@@ -76,7 +76,7 @@ Everything soft-fails. With no key configured the log says so and the report is 
 
 - Treat the narrative as a draft summary. Check every number in it against the tables in the same section.
 - The across-Focuses paragraph is qualitative only. No statistic in the app combines Focuses or members.
-- A saved narrative describes the runs it was written from. After a re-run, write it again rather than reusing old text — the app deletes the paragraphs a re-run invalidated.
+- A saved narrative describes the runs it was written from. After a re-run, write it again rather than reusing old text — the app no longer uses the paragraphs a re-run invalidated.
 
 ## See also
 

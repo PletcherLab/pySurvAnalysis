@@ -529,7 +529,8 @@ def _exec_report(params: dict, ctx: RunContext) -> None:
             if ctx.focus is not None and results:
                 ctx.result = results[-1]
         else:
-            report_builder.write_experiment_report(ctx.result, ctx.result.output_dir)
+            report_builder.write_experiment_report(
+                ctx.result, ctx.result.output_dir, log=ctx.log)
             ctx.log(f"Report: {ctx.result.output_dir}")
             results.append(ctx.result)
         if out:

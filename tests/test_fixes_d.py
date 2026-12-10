@@ -383,7 +383,7 @@ class _FakeProvider:
         return f"Paragraph {self.calls}."
 
 
-def test_the_narrative_is_saved_and_a_rerun_deletes_it(tmp_path):
+def test_the_narrative_is_saved_and_a_rerun_retires_it(tmp_path):
     from pysurvanalysis.ai import narrative
 
     root = tmp_path / "p"
@@ -400,18 +400,25 @@ def test_the_narrative_is_saved_and_a_rerun_deletes_it(tmp_path):
     assert narrative.load(project) == written
     assert narrative.ACROSS_KEY in written
 
-    ## Re-running one Focus deletes its paragraph and the across paragraph
-    ## written from it; the other member's paragraph stays.
+    ## Re-running one Focus retires its paragraph and the across paragraph
+    ## written from it; the other member's paragraph stays. Loading never
+    ## writes or deletes (it used to rewrite the file, and delete it once
+    ## nothing was left): the file is exactly as generate saved it.
+    saved = path.read_bytes()
     Project(root).member("rep_a").run_analysis()
     kept = narrative.load(Project(root))
     assert set(kept) == {k for k in written if k.startswith("rep_b")}
-    on_disk = json.loads(path.read_text(encoding="utf-8"))
-    assert "across" not in on_disk
-    assert all(not k.startswith("rep_a") for k in on_disk["sections"])
+    assert path.read_bytes() == saved
 
     Project(root).member("rep_b").run_analysis()
     assert narrative.load(Project(root)) == {}
-    assert not path.exists()
+    assert path.is_file() and path.read_bytes() == saved
+
+    ## The next narrative written replaces the file whole.
+    again = narrative.generate(Project(root), provider=_FakeProvider())
+    assert narrative.load(Project(root)) == again
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
+    assert set(on_disk["sections"]) == {k for k in again if k != narrative.ACROSS_KEY}
 
 
 def test_project_report_with_narrative_uses_the_chosen_provider(hub, monkeypatch):

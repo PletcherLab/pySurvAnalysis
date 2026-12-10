@@ -556,7 +556,9 @@ def run_analysis(
     # ── Report and run summary ─────────────────────────────────────────────
     from . import report_builder
 
-    report_builder.write_experiment_report(result, output_dir)
+    ## The caller's own log, not `emit`: with none given, a PDF that fails
+    ## is still printed rather than passed over in silence.
+    report_builder.write_experiment_report(result, output_dir, log=log)
     _write_run_summary(result, output_dir)
 
     import matplotlib.pyplot as mpl_plt

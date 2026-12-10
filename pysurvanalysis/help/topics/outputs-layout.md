@@ -106,7 +106,7 @@ MyProject/
 └── cohort_b/
 ```
 
-The Project Report and the AI narrative are named after the Project's directory. The narrative's paragraphs are deleted from that file once the Focus they describe is re-analysed (see [The AI narrative](help:ai-narrative)). A Batch folder holds an optional `batch.yaml` — written when you choose a script in the Batch panel's picker — and no results of its own.
+The Project Report and the AI narrative are named after the Project's directory. The narrative's paragraphs go out of use once the Focus they describe is re-analysed (see [The AI narrative](help:ai-narrative)). A Batch folder holds an optional `batch.yaml` — written when you choose a script in the Batch panel's picker — and no results of its own.
 
 ## Renaming and deleting Focuses
 

@@ -14,9 +14,10 @@ The narrative is **a derivative of a run**, and is saved as one: every
 generation writes ``<project>/<project>_narrative.json``, each paragraph
 stamped with the Run Summary it was written from. Re-running a Focus's
 analysis rewrites that summary, so the paragraph no longer matches and is
-deleted the next time the file is read — and so is the across-Focuses
-paragraph, which was written from it. What :func:`load` returns is therefore
-never prose about numbers the folder no longer holds.
+left out when the file is read — and so is the across-Focuses paragraph,
+which was written from it. What :func:`load` returns is therefore never prose
+about numbers the folder no longer holds. Reading never changes the file;
+stale paragraphs go when :func:`generate` next saves a whole new one.
 """
 
 from __future__ import annotations
@@ -293,11 +294,14 @@ def load(project) -> dict[str, str]:
     """The saved narrative, as :func:`generate` returns it — current parts only.
 
     A paragraph whose Focus has been re-analysed since it was written no
-    longer matches its Run Summary and is **deleted** from the file, with the
-    across-Focuses paragraph, which was written from it; the file goes when
-    nothing is left. A paragraph whose Focus is merely Out of Date is kept on
-    disk but not returned — its run is intact, the config just no longer
+    longer matches its Run Summary and is left out, with the across-Focuses
+    paragraph, which was written from it. So is a paragraph whose Focus is
+    merely Out of Date — its run is intact, the config just no longer
     describes it, exactly as the report treats the results themselves.
+
+    A load never writes or deletes: the file is left as it is until the next
+    :func:`generate` that writes a paragraph saves a whole new one. A file
+    that cannot be read gives ``{}``.
     """
     path = narrative_path(project)
     if not path.is_file():
@@ -309,6 +313,7 @@ def load(project) -> dict[str, str]:
     sections = payload.get("sections") or {}
     members = {m.name: m for m in project.members()}
 
+    #: Paragraphs whose run is intact, current or merely Out of Date.
     kept: dict[str, dict] = {}
     current: dict[str, str] = {}
     for key, entry in sections.items():
@@ -321,7 +326,7 @@ def load(project) -> dict[str, str]:
             continue
         stamp = entry.get("run")
         if stamp is None or run_stamp(member, focus) != stamp:
-            continue                           # re-run since: deleted
+            continue                           # re-run since: stale
         kept[key] = entry
         status = member.focus_status(focus, check_blocked=False)
         if status.analyzed and not status.out_of_date:
@@ -333,14 +338,4 @@ def load(project) -> dict[str, str]:
         across = None
     if across is not None and set(current) >= set(across.get("runs") or {}):
         current[ACROSS_KEY] = str(across.get("text") or "")
-
-    if kept != sections or across != payload.get("across"):
-        if kept:
-            payload["sections"] = kept
-            if across is None:
-                payload.pop("across", None)
-            path.write_text(json.dumps(payload, indent=2, ensure_ascii=False),
-                            encoding="utf-8")
-        else:
-            path.unlink(missing_ok=True)
     return current
