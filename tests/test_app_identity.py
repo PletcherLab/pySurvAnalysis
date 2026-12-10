@@ -7,9 +7,13 @@ states the three once (``pysurvanalysis.APP_NAME``, ``APP_GLYPH``, ``APP_COLOR``
 same badge as its icon. These tests hold those together. The badge is not drawn inside
 any window: the Hub has no top bar (``test_ui.py`` pins that layout).
 
-The Windows half of :func:`apply_app_identity` (an AppUserModelID, so the taskbar
-shows the badge and not Python's icon) is only simulated here: nothing below runs
-on Windows unless the suite does.
+The badge, the icon and the Windows taskbar call are pyLabKit's
+(``labkit.ui.icons``; its ``tests/test_icons.py`` pins how they are drawn and
+how a refusing Windows is survived). What stays here is pySurv's: its name,
+glyph, colour and Windows id, and that every program takes the identity. The
+Windows half of :func:`configure_identity` (an AppUserModelID, so the taskbar
+shows the badge and not Python's icon) is only simulated here: nothing below
+runs on Windows unless the suite does.
 """
 
 from __future__ import annotations
@@ -63,7 +67,7 @@ def _mostly_white(image, x: int, y: int) -> bool:
 def test_the_badge_is_the_glyph_in_white_on_a_rounded_square_of_the_colour(qapp, size):
     from PyQt6.QtGui import QColor
 
-    from pysurvanalysis.ui import render_app_badge
+    from labkit.ui.icons import render_app_badge
 
     badge = render_app_badge(size)
     assert (badge.width(), badge.height()) == (size, size)
@@ -90,8 +94,7 @@ def test_the_badge_is_the_glyph_in_white_on_a_rounded_square_of_the_colour(qapp,
 
 
 def test_the_icon_holds_the_badge_at_every_size(qapp):
-    from pysurvanalysis.ui import app_icon
-    from pysurvanalysis.ui.icons import APP_ICON_SIZES
+    from labkit.ui.icons import APP_ICON_SIZES, app_icon
 
     icon = app_icon()
     assert not icon.isNull()
@@ -108,10 +111,10 @@ def test_the_hub_window_wears_the_badge(qapp):
     from PyQt6.QtGui import QColor, QIcon
 
     from pysurvanalysis.apps.hub import HubWindow
-    from pysurvanalysis.ui import apply_app_identity
+    from labkit.ui.icons import configure_identity
 
     qapp.setWindowIcon(QIcon())
-    apply_app_identity(qapp)
+    configure_identity(qapp)
     window = HubWindow()
     try:
         icon = window.windowIcon()
@@ -133,36 +136,16 @@ def test_every_program_that_opens_a_window_takes_the_identity():
     for module in (hub, qc_viewer, plot_editor, config_editor):
         lines = [line.strip() for line in inspect.getsource(module.main).splitlines()]
         made = next(i for i, line in enumerate(lines) if "QApplication(sys.argv" in line)
-        assert lines[made + 1] == "apply_app_identity(app)", module.__name__
+        assert lines[made + 1] == "configure_identity(app)", module.__name__
 
 
 # --------------------------------------------------------------------------- Windows, simulated
 
 
-def test_off_windows_the_taskbar_call_is_never_made(monkeypatch):
-    import ctypes
-
-    from pysurvanalysis.ui import icons
-
-    called = []
-
-    class _Shell32:
-        def SetCurrentProcessExplicitAppUserModelID(self, app_id):  # noqa: N802 (Windows API)
-            called.append(app_id)
-
-    class _Windll:
-        shell32 = _Shell32()
-
-    monkeypatch.setattr(ctypes, "windll", _Windll(), raising=False)
-    monkeypatch.setattr(sys, "platform", "linux")
-    icons._claim_windows_taskbar_entry()
-    assert called == []
-
-
 def test_on_windows_the_process_is_given_an_id_of_its_own(monkeypatch):
     import ctypes
 
-    from pysurvanalysis.ui import icons
+    from labkit.ui import icons
 
     called = []
 
@@ -175,40 +158,19 @@ def test_on_windows_the_process_is_given_an_id_of_its_own(monkeypatch):
 
     monkeypatch.setattr(ctypes, "windll", _Windll(), raising=False)
     monkeypatch.setattr(sys, "platform", "win32")
-    icons._claim_windows_taskbar_entry()
+    icons.set_windows_app_id()
     assert called == ["PletcherLab.pySurv"]
-
-
-def test_a_failing_taskbar_call_never_stops_the_app(monkeypatch):
-    import ctypes
-
-    from pysurvanalysis.ui import icons
-
-    class _Shell32:
-        def SetCurrentProcessExplicitAppUserModelID(self, app_id):  # noqa: N802 (Windows API)
-            raise OSError("shell32 said no")
-
-    class _Windll:
-        shell32 = _Shell32()
-
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(ctypes, "windll", _Windll(), raising=False)
-    icons._claim_windows_taskbar_entry()
-
-    ## Nor does a ctypes with no windll at all.
-    monkeypatch.delattr(ctypes, "windll")
-    icons._claim_windows_taskbar_entry()
 
 
 def test_a_pdf_report_names_the_app_by_its_official_name(tmp_path):
     """The PDF's Author is pySurv. It had been PyTrackingAnalysis, copied with the file."""
-    from reportlab.platypus import Paragraph
+    from labkit.report import model as m
+    from labkit.report.render import render
 
     from pysurvanalysis import APP_NAME
-    from pysurvanalysis.report_pkg.backends.reportlab_backend import _Doc
 
     path = tmp_path / "report.pdf"
-    _Doc(str(path), "A report").build([Paragraph("text")])
+    render(m.Report(title="A report", blocks=[m.Paragraph("text")]), str(path))
     data = path.read_bytes()
     assert APP_NAME == "pySurv"
     assert b"/Author (pySurv)" in data

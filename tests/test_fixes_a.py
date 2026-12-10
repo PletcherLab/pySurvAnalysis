@@ -13,11 +13,11 @@ import warnings
 import numpy as np
 import pandas as pd
 import pytest
+from labkit.report import model as m
 
 from pysurvanalysis import exclusions, lifetable, pipeline, project_report, statistics
 from pysurvanalysis import report_builder as rb
 from pysurvanalysis.domain import SurvivalExperiment, config as cfgmod
-from pysurvanalysis.report_pkg import model as m
 
 from conftest import FACTORIAL, make_experiment_dir, write_dlife_workbook
 

@@ -1,7 +1,7 @@
 """Build report blocks from analysis results.
 
 This module is the only place that turns numbers into a document. It emits the
-backend-agnostic blocks of :mod:`pysurvanalysis.report_pkg.model`, so the PDF
+backend-agnostic blocks of :mod:`labkit.report.model`, so the PDF
 and the markdown are provably the same report — and an Experiment Type's
 ``report_sections()`` decides which sections appear and in what order.
 
@@ -20,8 +20,8 @@ from typing import Any
 
 import pandas as pd
 
-from .report_pkg import model as m
-from .report_pkg.render import render
+from labkit.report import model as m
+from labkit.report.render import render
 
 
 # ---------------------------------------------------------------------------

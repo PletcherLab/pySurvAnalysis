@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from labkit.ui.icons import icon
+from labkit.ui.theme import Category, category_color
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QFrame,
@@ -14,8 +16,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..help.window import with_help
-from ..ui import Category, icon
 from .actions import ACTIONS
 
 
@@ -103,8 +105,6 @@ class _StepCard(QFrame):
 
 
 def _color(cat: Category) -> str:
-    from ..ui.theme import category_color
-
     return category_color(cat)
 
 

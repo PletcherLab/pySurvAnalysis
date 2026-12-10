@@ -15,7 +15,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..ui import Category
+from labkit.ui.theme import Category
+
 from .spec import Action, ParamSpec, ProjectRunContext, RunContext
 
 

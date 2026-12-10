@@ -21,7 +21,7 @@ from PyQt6.QtCore import Qt  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from pysurvanalysis.domain import Project, config as cfgmod  # noqa: E402
-from pysurvanalysis.ui import apply_theme  # noqa: E402
+from labkit.ui.theme import apply_theme  # noqa: E402
 
 from conftest import FACTORIAL, make_experiment_dir, write_cohort  # noqa: E402
 

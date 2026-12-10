@@ -14,45 +14,38 @@ CSV format::
 
 Modeled on pyflic's ``base/exclusions.py``; the only difference is the
 absence of a ``dfm_id`` column — survival projects don't have DFMs.
+
+Reading and writing the file is pyLabKit's
+(:mod:`labkit.description.exclusions`), in this package's format
+(:data:`FORMAT`): its name and folder, the older root-level copy read while
+``qc/`` has none, its chamber normaliser (:func:`normalize_chamber`), CRLF
+line ends, the header kept when no row is left, and other groups' rows kept
+exactly as read. What a group means to a run, and how its chambers are listed,
+is this module's.
 """
 
 from __future__ import annotations
 
-import csv
-import io
 import math
 import numbers
 from pathlib import Path
 from typing import Any, Iterable
 
-_FILENAME = "remove_chambers.csv"
-_QC_SUBDIR = "qc"
-_FIELDNAMES = ["group", "chamber", "note"]
+from labkit.description import exclusions as _ex
+from labkit.description.exclusions import ExclusionsUnreadable
 
-
-def exclusions_path(experiment_dir: str | Path) -> Path:
-    """Where an Experiment Directory's exclusion file lives — and where every
-    write goes: ``qc/remove_chambers.csv``.
-
-    A pre-overhaul directory keeps its copy at the root. That copy is still
-    *read* while ``qc/`` has none (:func:`read_path`), and the first write
-    carries its groups over into ``qc/``, but nothing is ever written back to
-    the root — two live files would let the run and the QC Viewer disagree.
-    """
-    return Path(experiment_dir) / _QC_SUBDIR / _FILENAME
-
-
-def read_path(experiment_dir: str | Path) -> Path:
-    """The file reads come from: ``qc/remove_chambers.csv``, or the legacy
-    root-level copy when ``qc/`` has none yet."""
-    base = Path(experiment_dir)
-    qc = exclusions_path(base)
-    if qc.is_file():
-        return qc
-    legacy = base / _FILENAME
-    if legacy.is_file():
-        return legacy
-    return qc
+__all__ = [
+    "FORMAT",
+    "ExclusionsUnreadable",
+    "chambers_for_group",
+    "exclusions_path",
+    "list_groups",
+    "normalize_chamber",
+    "read_exclusions",
+    "read_notes",
+    "read_path",
+    "write_exclusions",
+]
 
 
 def normalize_chamber(value: Any) -> Any:
@@ -90,29 +83,45 @@ def _sort_key(chamber: Any) -> tuple:
             str(chamber))
 
 
-def _decode(raw: bytes) -> str:
-    """The file's text. utf-8-sig first: a spreadsheet's "CSV UTF-8" save
-    starts with a BOM, which would turn the `group` header into `\ufeffgroup`
-    and silently drop every row. Then cp1252 — Excel's plain "CSV (Comma
-    delimited)" on Windows — so one accented note does not make the whole
-    file unreadable, and latin-1 last, which decodes any byte."""
-    for encoding in ("utf-8-sig", "cp1252"):
-        try:
-            return raw.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("latin-1")
+#: ``qc/remove_chambers.csv``, as this package reads and writes it. The file
+#: reads come from is ``qc/``'s, or the pre-overhaul root-level copy while
+#: ``qc/`` has none; every write goes to ``qc/``, and the first carries the
+#: root copy's groups over, so two live files can never let the run and the
+#: QC Viewer disagree. A file that exists but cannot be read is never written
+#: over (:class:`ExclusionsUnreadable`): rewriting it from nothing would
+#: delete every other group.
+FORMAT = _ex.ExclusionFormat(
+    filename="remove_chambers.csv",
+    folder="qc",
+    key=("chamber",),
+    normalize={"chamber": normalize_chamber},
+    legacy=("remove_chambers.csv",),
+    unreadable=("{path} cannot be read ({error}) — its exclusions are unknown, "
+                "so nothing is analysed as if it excluded none."),
+)
 
 
-def _read_rows(path: Path) -> list[dict]:
-    text = _decode(path.read_bytes())
-    return [dict(row) for row in csv.DictReader(io.StringIO(text, newline=""))]
+def exclusions_path(experiment_dir: str | Path) -> Path:
+    """Where an Experiment Directory's exclusion file lives — and where every
+    write goes: ``qc/remove_chambers.csv``."""
+    return _ex.exclusions_path(experiment_dir, FORMAT)
 
 
-class ExclusionsUnreadable(ValueError):
-    """``remove_chambers.csv`` exists but cannot be read. A run refuses it:
-    analysing as if no chamber were excluded, under the group's name, would
-    be a wrong result that looks right."""
+def read_path(experiment_dir: str | Path) -> Path:
+    """The file reads come from: ``qc/remove_chambers.csv``, or the legacy
+    root-level copy when ``qc/`` has none yet."""
+    return _ex.read_path(experiment_dir, FORMAT)
+
+
+def _rows(project_dir: str | Path, *, strict: bool) -> tuple:
+    """The file's usable rows; none for no file, and for one that cannot be
+    read unless *strict*, which raises :class:`ExclusionsUnreadable`."""
+    try:
+        return _ex.read_file(project_dir, FORMAT).rows
+    except ExclusionsUnreadable:
+        if strict:
+            raise
+        return ()
 
 
 def read_exclusions(project_dir: str | Path, *, strict: bool = False) -> dict[str, list]:
@@ -123,26 +132,10 @@ def read_exclusions(project_dir: str | Path, *, strict: bool = False) -> dict[st
     :class:`ExclusionsUnreadable` naming the file when *strict* — what a run
     asks for. Chamber lists are sorted (numerically when possible).
     """
-    path = read_path(project_dir)
-    if not path.exists():
-        return {}
     result: dict[str, list] = {}
-    try:
-        rows = _read_rows(path)
-    except Exception as exc:  # noqa: BLE001
-        if strict:
-            raise ExclusionsUnreadable(
-                f"{path} cannot be read ({exc}) — its exclusions are unknown, "
-                f"so nothing is analysed as if it excluded none.") from None
-        return {}
-    for row in rows:
-        group = str(row.get("group", "") or "").strip()
-        if not group:
-            continue
-        chamber = normalize_chamber(row.get("chamber"))
-        if chamber is None:
-            continue
-        bucket = result.setdefault(group, [])
+    for row in _rows(project_dir, strict=strict):
+        chamber = row.key[0]
+        bucket = result.setdefault(row.group, [])
         if chamber not in bucket:
             bucket.append(chamber)
     for group in result:
@@ -152,39 +145,16 @@ def read_exclusions(project_dir: str | Path, *, strict: bool = False) -> dict[st
 
 def read_notes(project_dir: str | Path, group: str) -> dict:
     """``{chamber: note}`` for *group*'s rows that carry a note."""
-    path = read_path(project_dir)
-    if not path.exists():
-        return {}
-    try:
-        rows = _read_rows(path)
-    except Exception:  # noqa: BLE001
-        return {}
     notes: dict = {}
-    for row in rows:
-        if str(row.get("group", "") or "").strip() != group:
-            continue
-        chamber = normalize_chamber(row.get("chamber"))
-        note = str(row.get("note", "") or "").strip()
-        if chamber is not None and note:
-            notes[chamber] = note
+    for row in _rows(project_dir, strict=False):
+        if row.group == group and row.note:
+            notes[row.key[0]] = row.note
     return notes
 
 
 def list_groups(project_dir: str | Path) -> list[str]:
     """Return group names in the order they first appear in the CSV."""
-    path = read_path(project_dir)
-    if not path.exists():
-        return []
-    seen: list[str] = []
-    try:
-        rows = _read_rows(path)
-    except Exception:  # noqa: BLE001
-        return []
-    for row in rows:
-        group = str(row.get("group", "") or "").strip()
-        if group and group not in seen:
-            seen.append(group)
-    return seen
+    return list(dict.fromkeys(row.group for row in _rows(project_dir, strict=False)))
 
 
 def write_exclusions(
@@ -221,38 +191,12 @@ def write_exclusions(
     Path
         Absolute path to the written ``remove_chambers.csv``.
     """
-    path = exclusions_path(project_dir)
-    source = read_path(project_dir)
     given = {normalize_chamber(k): v for k, v in (notes or {}).items()}
-
-    ## Unreadable is not empty: rewriting from nothing would delete every
-    ## other group in the file, so a file that cannot be parsed stops the
-    ## write instead.
-    existing_rows: list[dict] = []
-    kept_notes: dict = {}
-    if source.exists():
-        for row in _read_rows(source):
-            if str(row.get("group", "") or "").strip() != group:
-                existing_rows.append(row)
-                continue
-            note = str(row.get("note", "") or "").strip()
-            chamber = normalize_chamber(row.get("chamber"))
-            if chamber is not None and note:
-                kept_notes[chamber] = note
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=_FIELDNAMES)
-        writer.writeheader()
-        for row in existing_rows:
-            writer.writerow({k: row.get(k, "") or "" for k in _FIELDNAMES})
-        for chamber in chambers:
-            key = normalize_chamber(chamber)
-            if key is None:
-                continue
-            note = given[key] if key in given else kept_notes.get(key, "")
-            writer.writerow({"group": group, "chamber": key, "note": note or ""})
-    return path.resolve()
+    rows = []
+    for chamber in chambers:
+        key = normalize_chamber(chamber)
+        rows.append((chamber, given[key]) if key in given else (chamber,))
+    return _ex.write_group(project_dir, FORMAT, group, rows, keep_notes=True).resolve()
 
 
 def chambers_for_group(project_dir: str | Path, group: str, *,

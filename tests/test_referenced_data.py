@@ -675,7 +675,7 @@ def test_v5_adr_0013_exists_and_amends_adr_0008():
 @pytest.fixture
 def ref_hub(managed, qapp):
     from pysurvanalysis.apps.hub import HubWindow
-    from pysurvanalysis.ui import apply_theme
+    from labkit.ui.theme import apply_theme
 
     apply_theme(qapp, "light")
     window = HubWindow(str(analysis_dir(managed)))

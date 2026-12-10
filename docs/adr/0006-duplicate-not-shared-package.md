@@ -1,5 +1,7 @@
 # Shared UI and scripting code is duplicated, with a drift manifest
 
+**Superseded in part, 2026-12-10:** for what pyLabKit holds, the Lab Hub's ADR-0012 replaces "copy, don't share". The shell the analysis apps share (the UI kit, the report block model, the tile strip, the worker, the manual's reader, the figure core, the About and Handover code and the rest that `MIRRORED.md` lists at its top) is the library `labkit` (`../pyLabKit`), imported, never copied. The dependency-floor conflict no longer stands in the way: the library requires only PyQt6 and PyYAML, and its optional pandas pin is the lowest the apps use. For code that is this app's own, ported from a sibling (the Script Editor, the Hub's body, `pubfigures.py`'s kinds and builders, the domain), this decision stands, and `MIRRORED.md` is its ledger.
+
 The generic layers this overhaul needs — `ui/` (theme, widgets, zoom, icons),
 `script_editor/`, the report block model, the tile strip, `pubfigures.py` —
 all exist in PyTrackingAnalysis. We copy them rather than extract a shared

@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from labkit.ui.icons import icon
+from labkit.ui.theme import Category, resolved_mode
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import (
@@ -41,8 +43,8 @@ from PyQt6.QtWidgets import (
 
 from ..domain import Project, ProjectError, config as cfgmod, layout as layout_mod
 from ..domain.batch import discover
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..help.window import HelpButton, install_f1, with_help
-from ..ui import Category, icon
 
 #: Roles on a tree row: which Project key, which member directory, and (for a
 #: Blocked Focus row) which Focus.
@@ -59,8 +61,6 @@ PROJECT_COLUMN_MAX_WIDTH = 280
 def blocked_color() -> QColor:
     """Red that stays legible on both themes — the light theme's red is
     unreadable on the dark surface and vice versa."""
-    from ..ui.theme import resolved_mode
-
     return QColor("#f87171") if resolved_mode() == "dark" else QColor("#b91c1c")
 
 

@@ -329,17 +329,6 @@ def test_the_palette_cycle_is_the_fallback_and_explicit_colours_win():
         "a": "#111111", "b": "#ff0000", "c": "#111111"}
 
 
-def test_font_family_resolves_to_something_installed():
-    """The exported SVG must name a font the machine really rendered with,
-    not one matplotlib silently substituted."""
-    resolved = pf.resolve_font_family("A Font Nobody Has")
-    assert resolved and "A Font Nobody Has" not in resolved
-
-    from matplotlib import font_manager
-    installed = {f.name for f in font_manager.fontManager.ttflist}
-    assert set(resolved) <= installed or resolved == ["DejaVu Sans"]
-
-
 def test_every_theme_renders_including_matplotlib(lifetables):
     """theme_matplotlib is the one plotnine theme built from an rc dict, not
     (base_size, base_family); passing those was a TypeError the moment the

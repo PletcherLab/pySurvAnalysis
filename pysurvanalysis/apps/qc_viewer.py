@@ -22,7 +22,7 @@ matplotlib.use("QtAgg")  # noqa: E402
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 
-from ..gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -50,12 +50,15 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from labkit.ui import settings as ui_settings
+from labkit.ui.icons import configure_identity, icon
+from labkit.ui.theme import Category, apply_saved_theme, resolved_mode
+from labkit.ui.widgets import ActionButton, TopBar
+
 from .. import APP_NAME, data_loader, exclusions, lifetable, plotting
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..exclusions import normalize_chamber
 from ..help.window import HelpButton, install_f1
-from ..ui import (ActionButton, Category, TopBar, apply_app_identity, apply_theme,
-                  icon, resolved_mode)
-from ..ui import settings as ui_settings
 
 #: Line colours: kept, excluded, and kept-but-below-the-minimum-N.
 _KEPT, _EXCLUDED, _SMALL = "#1f77b4", "#dc2626", "#d97706"
@@ -705,8 +708,8 @@ class QcViewerWindow(QMainWindow):
 
 def main() -> None:
     app = QApplication.instance() or QApplication(sys.argv)
-    apply_app_identity(app)
-    apply_theme(app, ui_settings.get("theme", "auto"))
+    configure_identity(app)
+    apply_saved_theme(app)
     initial = sys.argv[1] if len(sys.argv) > 1 else None
     win = QcViewerWindow(initial)
     win.show()

@@ -123,10 +123,13 @@ usually with no test failing in this repository.
    - Identifiers never change for the name's sake: the repository, the commands, the Python
      package, file names, column names, record fields and keys.
 6. **Carry no copy of another Lab App.** Never add another lab app as a dependency, import
-   one, or vendor its code. The four analysis apps share one small module, `handover.py`,
-   and a few others. pyFLIC's `handover.py` is the original. Each of the four lists what it
-   copied, and from where, in `MIRRORED.md` (pyTrack's since 2026-12-10). Digest tests
-   (`tests/*_mirror.py`) pin some copies to their source. Keep the copies in step.
+   one, or vendor its code. The four analysis apps share their shell through pyLabKit
+   (`../pyLabKit`, package `labkit`), a library and not a Lab App (the Lab Hub's
+   ADR-0012): the Handover reader, `about`, the UI kit, help, reports, the AI providers,
+   the figure core and the description layer. Change shared code there, following its
+   `CLAUDE.md` and its own `docs/LAB_HUB_INTEGRATION.md`, never by copying it into an app.
+   What an app still copies is listed in its `MIRRORED.md`. Every label the shell shows is
+   passed in by the app, so the labels below stay this app's own words.
 7. **Treat the data contract with LabData as shared.** The files LabData reads from this
    app, and the files it writes for this app to read, are listed in the section for this
    app below and specified in `../labdata_project/specs/SOURCE_FORMATS.md`. Change their
@@ -237,7 +240,8 @@ Build none of these unasked, and avoid choices that would block them.
 | Window `about`, "pySurv — About Editor", `needs_folder = true` | `pysurv-config {folder} --person={person}` | Wizard step **Describe it in pySurv** |
 | Lookup `version` | `pysurvanalysis version --json` | The card's version; **Copy pySurv's version** for LabData's **Code version** |
 
-The Handover is read by `pysurvanalysis/handover.py`, a copy of pyFLIC's (`MIRRORED.md`).
+The Handover is read by pyLabKit's `labkit.handover`, which pySurv shares with the
+other analysis apps.
 
 ### What the Wizards rely on
 
@@ -298,5 +302,4 @@ and "The `about:` section").
 
 ### Integration tests in this repository
 
-`tests/test_handover.py`, `tests/test_handover_mirror.py`, `tests/test_about_editor.py`,
-`tests/test_about_mirror.py`, `tests/test_app_identity.py`.
+`tests/test_handover.py`, `tests/test_about_editor.py`, `tests/test_app_identity.py`.

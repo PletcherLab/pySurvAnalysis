@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from labkit.ui.icons import icon
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QLabel,
@@ -11,8 +12,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..help.window import with_help
-from ..ui import icon
 from .actions import Action
 
 

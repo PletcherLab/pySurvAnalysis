@@ -17,22 +17,19 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from ..gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
 sanitize_input_method_environment()
 use_agg_matplotlib()
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPixmap
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QFont, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QColorDialog,
     QComboBox,
-    QDoubleSpinBox,
-    QFontComboBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -46,13 +43,24 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from labkit.ui import plot_widgets
+from labkit.ui.icons import configure_identity, icon
+from labkit.ui.plot_widgets import no_wheel_combo, no_wheel_spin
+from labkit.ui.theme import Category, apply_saved_theme
+from labkit.ui.widgets import (
+    ActionButton,
+    Card,
+    NoWheelComboBox,
+    NoWheelDoubleSpinBox,
+    NoWheelFontComboBox,
+    TopBar,
+)
+
 from .. import APP_NAME
 from .. import pubfigures as pf
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..help.window import HelpButton, install_f1
 from ..domain import Project, SurvivalExperiment, is_project_dir
-from ..ui import (ActionButton, Card, Category, TopBar, apply_app_identity,
-                  apply_theme, icon)
-from ..ui import settings as ui_settings
 
 
 #: Bounds on the preview's render resolution. The floor keeps a figure legible
@@ -62,137 +70,35 @@ _PREVIEW_MIN_DPI = 96
 _PREVIEW_MAX_DPI = 400
 
 
-class ColorButton(QPushButton):
-    """A small swatch; clicking opens a colour dialog.
+#: The title of a swatch's colour dialog, in pySurv's words.
+COLOUR_DIALOG_TITLE = "Pick colour (alpha 0 = transparent)"
 
-    The dialog exposes the alpha channel because two of the values here are
-    legitimately not colours: full transparency stores ``"none"``
-    (matplotlib's transparent, which is how a hollow point is asked for), and
-    partial alpha stores an ``#rrggbbaa`` hex. Both render.
 
-    The third value, ``""`` — *auto_text*: the curve's colour, the theme's
-    fill — is not a colour the dialog can return, so once a swatch had been
-    picked there was no way back to it. A right-click offers it.
+class ColorButton(plot_widgets.ColorButton):
+    """A small swatch; clicking opens a colour dialog (pyLabKit's
+    ``labkit.ui.plot_widgets.ColorButton``, in pySurv's words).
+
+    ``""`` is *auto_text* — the curve's colour, the theme's fill — and a
+    right-click offers it back; ``"none"`` is transparent, how a hollow point
+    is asked for.
     """
-
-    changed = pyqtSignal()
 
     def __init__(self, color: str = "#4C72B0", parent=None,
                  auto_text: str = "auto", resettable: bool = True) -> None:
-        super().__init__(parent)
-        self.setFixedSize(44, 22)
-        self._auto_text = auto_text
-        self._color = ""
-        self.set_color(color)
-        self.clicked.connect(self._pick)
-        if resettable:
-            self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            self.customContextMenuRequested.connect(self._menu)
-
-    def reset(self) -> None:
-        """Back to *auto_text* — the value no colour pick can produce."""
-        if self._color != "":
-            self.set_color("")
-            self.changed.emit()
-
-    def _menu(self, pos) -> None:
-        from PyQt6.QtWidgets import QMenu
-
-        menu = QMenu(self)
-        action = menu.addAction(f"Use {self._auto_text}")
-        action.setEnabled(self._color != "")
-        action.triggered.connect(self.reset)
-        menu.exec(self.mapToGlobal(pos))
-
-    def color(self) -> str:
-        return self._color
-
-    def _qcolor(self) -> QColor:
-        value = self._color
-        if value in ("", "none"):
-            return QColor(0, 0, 0, 0)
-        if len(value) == 9:                      # matplotlib #rrggbbaa
-            return QColor(int(value[1:3], 16), int(value[3:5], 16),
-                          int(value[5:7], 16), int(value[7:9], 16))
-        return QColor(value)
-
-    def set_color(self, color: str) -> None:
-        self._color = str(color or "")
-        if self._color in ("", "none"):
-            self.setText(self._auto_text if self._color == "" else "none")
-            self.setStyleSheet(
-                "QPushButton { background: palette(base); color: palette(mid);"
-                " border: 1px dashed palette(mid); border-radius: 3px;"
-                " font-size: 7pt; }")
-            return
-        self.setText("")
-        c = self._qcolor()
-        self.setStyleSheet(
-            f"QPushButton {{ background: rgba({c.red()},{c.green()},"
-            f"{c.blue()},{c.alpha()}); border: 1px solid palette(mid); "
-            f"border-radius: 3px; }}")
-
-    def _pick(self) -> None:
-        ## A swatch with no colour opens opaque: the dialog carries its alpha
-        ## through a pick, so starting from auto/"none" (alpha 0) turned every
-        ## colour chosen into "none". Transparency stays one slider away.
-        initial = self._qcolor()
-        if self._color in ("", "none"):
-            initial.setAlpha(255)
-        ## Parented to the window, not this button: a widget's stylesheet
-        ## cascades to its children, and the swatch's QPushButton rule
-        ## repainted the dialog's OK/Cancel in the swatch colour (7pt grey on
-        ## an auto swatch — all but invisible).
-        chosen = QColorDialog.getColor(
-            initial, self.window(), "Pick colour (alpha 0 = transparent)",
-            QColorDialog.ColorDialogOption.ShowAlphaChannel)
-        if not chosen.isValid():
-            return
-        alpha = chosen.alpha()
-        if alpha == 0:
-            self.set_color("none")
-        elif alpha < 255:
-            self.set_color(f"#{chosen.red():02x}{chosen.green():02x}"
-                           f"{chosen.blue():02x}{alpha:02x}")
-        else:
-            self.set_color(chosen.name())
-        self.changed.emit()
+        super().__init__(color, parent, dialog_title=COLOUR_DIALOG_TITLE,
+                         auto_text=auto_text, resettable=resettable)
 
 
-## Wheel-transparent controls. Ignoring the wheel makes Qt bubble the event up
-## to the scroll area, so scrolling this long options panel never silently
-## edits whichever spinbox the cursor happened to be over.
-class _NoWheelSpin(QDoubleSpinBox):
-    def wheelEvent(self, event):  # noqa: N802 (Qt override)
-        event.ignore()
-
-
-class _NoWheelCombo(QComboBox):
-    def wheelEvent(self, event):  # noqa: N802 (Qt override)
-        event.ignore()
-
-
-class _NoWheelFontCombo(QFontComboBox):
-    def wheelEvent(self, event):  # noqa: N802 (Qt override)
-        event.ignore()
-
-
+## Wheel-transparent controls (pyLabKit's). Ignoring the wheel makes Qt bubble
+## the event up to the scroll area, so scrolling this long options panel never
+## silently edits whichever spinbox the cursor happened to be over.
 def _spin(lo: float, hi: float, step: float = 0.1, decimals: int = 1,
-          special: str | None = None) -> _NoWheelSpin:
-    box = _NoWheelSpin()
-    box.setRange(lo, hi)
-    box.setSingleStep(step)
-    box.setDecimals(decimals)
-    box.setMaximumWidth(90)
-    if special is not None:
-        box.setSpecialValueText(special)
-    return box
+          special: str | None = None) -> NoWheelDoubleSpinBox:
+    return no_wheel_spin(lo, hi, step, decimals, special=special, max_width=90)
 
 
-def _combo(items) -> _NoWheelCombo:
-    box = _NoWheelCombo()
-    box.addItems(list(items))
-    return box
+def _combo(items) -> NoWheelComboBox:
+    return no_wheel_combo(items, fit_contents=False)
 
 
 def _free_path(directory: Path, stem: str, suffix: str) -> Path:
@@ -477,7 +383,7 @@ class PlotEditorWindow(QMainWindow):
         self._theme_combo = _combo(pf.THEMES)
         form.addRow("Theme:", self._theme_combo)
 
-        self._font_combo = _NoWheelFontCombo()
+        self._font_combo = NoWheelFontComboBox()
         self._font_combo.setMaximumWidth(200)
         form.addRow("Font:", self._font_combo)
 
@@ -1180,8 +1086,8 @@ class PlotEditorWindow(QMainWindow):
 
 def main() -> None:
     app = QApplication(sys.argv)
-    apply_app_identity(app)
-    apply_theme(app, ui_settings.get("theme", "auto"))
+    configure_identity(app)
+    apply_saved_theme(app)
     if len(sys.argv) < 2:
         print("usage: pysurv-plots <experiment-directory>")
         sys.exit(2)

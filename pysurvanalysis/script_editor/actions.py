@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from labkit.ui.theme import Category
+
 from ..plotting import SMOOTHED_HAZARD_SIGMA
-from ..ui import Category
 from .spec import Action, ParamSpec, ProjectRunContext, RunContext  # noqa: F401
 
 

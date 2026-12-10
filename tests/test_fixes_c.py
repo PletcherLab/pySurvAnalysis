@@ -32,7 +32,7 @@ def qapp():
     pytest.importorskip("PyQt6")
     from PyQt6.QtWidgets import QApplication
 
-    from pysurvanalysis.ui import apply_theme
+    from labkit.ui.theme import apply_theme
 
     app = QApplication.instance() or QApplication([])
     apply_theme(app, "light")

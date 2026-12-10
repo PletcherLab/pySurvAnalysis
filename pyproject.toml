@@ -15,6 +15,7 @@ dependencies = [
     "pandas>=3.0.2",
     "plotnine>=0.15.0",
     "pyqt6>=6.10",
+    "pylabkit",
     "pyqtdarktheme>=2.1.0",
     "python-dotenv>=1.0.0",
     "pyyaml>=6.0",
@@ -39,6 +40,11 @@ fallback-version = "0.0.0"
 # again after a new commit or tag, so the package never goes on stating an old commit.
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+
+# The lab's shared shell (the window kit, the manual, the report, the AI providers and the
+# figures' core) is pyLabKit, beside this repository (ADR-0012 of the Lab Hub).
+[tool.uv.sources]
+pylabkit = { path = "../pyLabKit", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["pysurvanalysis"]

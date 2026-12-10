@@ -367,16 +367,6 @@ def test_the_editor_opens_on_the_headline_and_enables_what_a_figure_uses(qapp, t
         editor.close()
 
 
-def test_a_colour_swatch_can_return_to_auto(qapp):
-    from pysurvanalysis.apps.plot_editor import ColorButton
-
-    swatch = ColorButton("#000000", auto_text="curve")
-    fired: list[bool] = []
-    swatch.changed.connect(lambda: fired.append(True))
-    swatch.reset()
-    assert swatch.color() == "" and fired == [True]
-
-
 # ── 8. gridlines ───────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("grid,x_on,y_on", [("none", False, False),

@@ -10,7 +10,7 @@ Unknown keys ride through a write untouched, so a config edited by a future
 version of the app — or by hand — is never silently truncated.
 
 One top-level key is not the analysis's at all: ``about:``, what the
-recording is in a person's own words (ADR-0014, :mod:`pysurvanalysis.about`).
+recording is in a person's own words (ADR-0014, :mod:`labkit.about`).
 No analysis reads it, it is never inherited, and every writer here writes the
 section the file holds at that moment rather than the copy it loaded — a
 catalogue that files the recording may have rewritten it since. Only
@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-from .. import about as about_mod
+from labkit import about as about_mod
 
 CONFIG_FILENAME = "survival_config.yaml"
 PROJECT_FILENAME = "project.yaml"

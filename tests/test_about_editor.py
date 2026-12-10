@@ -25,7 +25,7 @@ DEFAULTS = {"organism": "Drosophila melanogaster", "age_at_start": "2-3 days old
 def with_defaults(about: dict) -> dict:
     """*about* as saved from a form opened on a file that gave no organism,
     age or protocol: the defaults, in the section's written order."""
-    from pysurvanalysis import about as about_mod
+    from labkit import about as about_mod
 
     return about_mod.clean_about({**DEFAULTS, **about})
 
@@ -755,7 +755,7 @@ def test_copy_config_from_gives_the_shared_about_only(hub, monkeypatch, tmp_path
 
 
 def about_shared_keys():
-    from pysurvanalysis import about as about_mod
+    from labkit import about as about_mod
 
     return about_mod.SHARED_KEYS
 

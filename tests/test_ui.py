@@ -18,7 +18,7 @@ from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt  # noqa: E402
 from PyQt6.QtGui import QMouseEvent  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
-from pysurvanalysis.ui import apply_theme  # noqa: E402
+from labkit.ui.theme import apply_theme  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -74,7 +74,7 @@ def test_the_strip_is_two_tiers(hub):
     ## Colour follows the sister app's tiles of the same name, so the two
     ## Hubs read alike: Batch blue, Project slate, Experiment red, and the
     ## sub-tiles their own categories.
-    from pysurvanalysis.ui import Category
+    from labkit.ui.theme import Category
 
     assert hub._tiles["batch"]._category is Category.LOAD
     assert hub._tiles["project"]._category is Category.NEUTRAL
@@ -456,7 +456,7 @@ def test_the_hub_has_no_top_bar_and_its_buttons_follow_the_clear_buttons(hub):
     from PyQt6.QtWidgets import QLabel
 
     from pysurvanalysis import APP_NAME
-    from pysurvanalysis.ui import TopBar
+    from labkit.ui.widgets import TopBar
 
     assert hub.findChildren(TopBar) == []
     assert hub._central.layout().itemAt(0).widget() is hub._strip
@@ -479,12 +479,12 @@ def test_the_hub_has_no_top_bar_and_its_buttons_follow_the_clear_buttons(hub):
 
 def test_help_in_the_output_row_is_a_question_mark_that_follows_the_open_panel(hub):
     from pysurvanalysis.help.window import close_help, help_window
-    from pysurvanalysis.ui.icons import _GLYPHS
+    from pysurvanalysis.ui import GLYPHS
 
     button = hub._btn_help
     assert button.text() == "" and not button.icon().isNull()
     assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
-    assert _GLYPHS["help"][0] == "fa5s.question-circle"
+    assert GLYPHS["help"][0] == "fa5s.question-circle"
     assert button.toolTip() == "Help"
     try:
         button.click()
@@ -510,7 +510,7 @@ def test_recent_in_the_output_row_keeps_its_menu(hub, monkeypatch):
 
 
 def test_the_theme_toggle_in_the_output_row_still_switches(hub, qapp):
-    from pysurvanalysis.ui import current_mode
+    from labkit.ui.theme import current_mode
 
     apply_theme(qapp, "light")
     try:
@@ -891,29 +891,6 @@ def test_unsuppressed_figures_still_become_tabs(hub):
     before = hub._plots.count()
     hub._on_figure("a curve", plt.figure())
     assert hub._plots.count() == before + 1
-
-
-def test_the_output_log_reassembles_a_streamed_line(qapp):
-    """`print` writes its text and its terminator separately, so a chunk is
-    not a line. Treating each chunk as one put a blank row after every printed
-    line and broke wide tables apart."""
-    from pysurvanalysis.ui import OutputLog
-
-    log = OutputLog()
-    log.append_stream("one")
-    log.append_stream("\n")
-    log.append_stream("two\nthree")
-    log.append_stream("\n")
-    assert log.toPlainText().splitlines() == ["one", "two", "three"]
-
-
-def test_a_finished_message_never_glues_onto_a_partial_line(qapp):
-    from pysurvanalysis.ui import OutputLog
-
-    log = OutputLog()
-    log.append_stream("half a line")
-    log.append_line("a complete message")
-    assert log.toPlainText().splitlines() == ["half a line", "a complete message"]
 
 
 def test_clearing_the_output_leaves_the_tab_in_place(hub):
@@ -1472,7 +1449,7 @@ def test_the_plot_editor_has_no_output_log(editor):
     and three one-line save confirmations. A 150px terminal for those was
     space taken from the figure, so the confirmations moved to the status bar.
     """
-    from pysurvanalysis.ui import OutputLog
+    from labkit.ui.widgets import OutputLog
 
     assert not editor.findChildren(OutputLog)
     assert not hasattr(editor, "_log")
@@ -1708,31 +1685,6 @@ def test_every_level_list_shows_four_rows(qapp, focus_member):
         window.close()
 
 
-def test_a_colour_picked_on_an_auto_swatch_is_kept(qapp, monkeypatch):
-    """The dialog carries its alpha through a pick, and an auto swatch opened
-    it at alpha 0 — so every colour chosen came back as "none". Parented to
-    the swatch, it also inherited the swatch's button stylesheet."""
-    from PyQt6.QtGui import QColor
-    from PyQt6.QtWidgets import QColorDialog, QWidget
-
-    from pysurvanalysis.apps.plot_editor import ColorButton
-
-    seen = {}
-
-    def _get_color(initial, parent, *_args):
-        seen["parent"] = parent
-        picked = QColor("#ff0000")
-        picked.setAlpha(initial.alpha())     # what the real dialog does
-        return picked
-
-    monkeypatch.setattr(QColorDialog, "getColor", staticmethod(_get_color))
-    host = QWidget()
-    swatch = ColorButton("", host)
-    swatch._pick()
-    assert swatch.color() == "#ff0000"
-    assert seen["parent"] is host
-
-
 def test_renaming_in_the_focus_window_moves_the_results(qapp, focus_member):
     from pysurvanalysis.apps.focus_window import FocusWindow
 
@@ -1913,22 +1865,3 @@ def test_an_old_report_without_markdown_falls_back_to_the_pdf(report_hub, monkey
     assert opened == [pdf]
     assert _tab_titles(hub) == before
     assert "no Markdown copy" in hub._log.toPlainText()
-
-
-def test_report_figures_resolve_beside_the_markdown(qapp, tmp_path):
-    from PyQt6.QtGui import QImage
-
-    from pysurvanalysis.ui import ZoomableMarkdownView
-
-    image = QImage(20, 10, QImage.Format.Format_RGB32)
-    image.fill(0xFF0000)
-    assert image.save(str(tmp_path / "fig.png"))
-    md = tmp_path / "report.md"
-    md.write_text("# T\n\n![alt](fig.png)\n", encoding="utf-8")
-    view = ZoomableMarkdownView(md)
-    from PyQt6.QtCore import QUrl
-    from PyQt6.QtGui import QTextDocument
-
-    loaded = view._browser.loadResource(
-        QTextDocument.ResourceType.ImageResource.value, QUrl("fig.png"))
-    assert loaded is not None and not loaded.isNull()

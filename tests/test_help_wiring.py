@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 from pysurvanalysis.help.manifest import TITLES  # noqa: E402
 from pysurvanalysis.help.window import HelpButton, close_help, help_window  # noqa: E402
-from pysurvanalysis.ui import apply_theme  # noqa: E402
+from labkit.ui.theme import apply_theme  # noqa: E402
 
 
 @pytest.fixture(scope="session")

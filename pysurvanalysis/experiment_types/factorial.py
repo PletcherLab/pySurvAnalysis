@@ -26,9 +26,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from labkit.ui.theme import Category
+
 from ..domain.focus import FACTORIAL_MODEL, FACTORIAL_PLOT, NotApplicable
 from ..script_editor.spec import Action, ParamSpec
-from ..ui import Category
 
 #: What the battery is called wherever a Not Applicable result names it.
 BATTERY = "Factorial Battery"

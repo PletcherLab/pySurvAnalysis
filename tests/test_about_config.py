@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from pysurvanalysis import about as about_mod
+from labkit import about as about_mod
 from pysurvanalysis.domain import Project, SurvivalExperiment, config as cfgmod, layout
 from pysurvanalysis.domain.focus import Focus
 from tests.conftest import write_dlife_workbook
@@ -567,17 +567,15 @@ def marked_about() -> dict:
 def test_no_report_and_no_ai_prompt_holds_the_about(tmp_path):
     from pysurvanalysis import project_report
     from pysurvanalysis.ai import narrative
-    from pysurvanalysis.ai.base import Provider
 
-    class Recording(Provider):
+    class Recording:
+        name = "fake"
+        model = "fake-1"
+
         def __init__(self):
-            super().__init__(name="fake", env_key="FAKE_KEY", models=("fake-1",))
             self.prompts: list[str] = []
 
-        def available(self) -> bool:
-            return True
-
-        def complete(self, system, prompt, max_tokens=1600):
+        def complete(self, system, prompt, **_settings):
             self.prompts.append(system + "\n" + prompt)
             return "A paragraph."
 

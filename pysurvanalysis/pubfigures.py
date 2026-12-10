@@ -17,18 +17,31 @@ The at-risk counts are a ``geom_text`` layer in a reserved band below the curves
 rather than a second axes (ADR-0004: the **At-Risk Band**), so a figure stays
 one grammar object and faceting, theming and vector export need no composition
 step.
+
+The parts every lab app's figures share are pyLabKit's (:mod:`labkit.figures`):
+reading and writing ``plot_specs.yaml`` (:class:`ProjectSpecs`), the forgiving
+reading of a style or spec (:class:`PlotStyle`, :class:`PlotSpec` extend its
+classes), the plot-kind registry, fonts, and saving a figure with editable
+text. The kinds, fields, builders and data here are pySurv's.
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
-from .domain import config as cfgmod
+from labkit import figures as _lf
+from labkit.figures import (  # noqa: F401 - part of this module's API
+    PlotKinds,
+    PlotSpecsError,
+    render_png_bytes,
+    resolve_font_family,
+    save_figure,
+)
 
 #: Brand-neutral, colour-blind-safe default cycle.
 DEFAULT_PALETTE = [
@@ -44,13 +57,17 @@ THEMES = ("theme_classic", "theme_bw", "theme_minimal", "theme_light", "theme_ma
 # ---------------------------------------------------------------------------
 
 @dataclass
-class PlotStyle:
+class PlotStyle(_lf.PlotStyle):
     """One figure's look, saved under that figure's own name.
 
     A look is shared only deliberately (*Copy style from…* in the Plot
     Editor): with every Spec referencing one ``default``, editing the
     mortality plot's line width restyled the KM curves too (ADR-0005, second
     amendment).
+
+    pyLabKit's base reads it forgivingly (:meth:`read`) and writes its keys in
+    :attr:`KEY_ORDER`, this class's own order. Its figures are drawn as
+    plotnine draws them (``ONE_FONT`` false): the theme names the font.
     """
 
     name: str = "default"
@@ -141,17 +158,21 @@ class PlotStyle:
     #: carry a journal's palette without naming every treatment in advance.
     palette_cycle: list[str] = field(default_factory=lambda: list(DEFAULT_PALETTE))
 
-    @classmethod
-    def from_dict(cls, name: str, data: dict | None) -> "PlotStyle":
-        known = {f.name for f in fields(cls)}
-        payload = {k: v for k, v in (data or {}).items() if k in known}
-        payload["name"] = name
-        return cls(**payload)
+    IDENTITY: ClassVar[str] = "name"
+    KEY_ORDER: ClassVar[tuple[str, ...]] = (
+        "width_mm", "height_mm", "theme", "panel_bg", "panel_border", "grid",
+        "font_family", "base_size", "title_pt", "axis_title_pt", "tick_pt",
+        "legend_pt", "strip_pt", "text_color", "line_width", "line_style",
+        "line_pt", "show_points", "point_at", "point_shape", "point_size",
+        "point_alpha", "point_stroke", "point_stroke_color", "point_fill",
+        "censor_ticks", "censor_size", "censor_shape", "censor_color", "ci_band",
+        "ci_alpha", "strip_style", "strip_bg", "legend_position", "risk_table",
+        "risk_table_times", "risk_row_height", "risk_font_size", "palette",
+        "palette_cycle")
+    ONE_FONT: ClassVar[bool] = False
 
-    def to_dict(self) -> dict:
-        out = asdict(self)
-        out.pop("name", None)
-        return out
+    def _settle(self) -> None:
+        """Nothing beyond the base's reading: the palette is a table here."""
 
     def colour_for(self, labels: list[str]) -> dict[str, str]:
         """Resolve every label to a colour, honouring explicit assignments."""
@@ -177,8 +198,9 @@ class PlotStyle:
 
 
 @dataclass
-class PlotSpec:
-    """One figure's content decisions, plus the Style it uses."""
+class PlotSpec(_lf.PlotSpec):
+    """One figure's content decisions, plus the Style it uses (read and
+    written as pyLabKit's base does, :meth:`read` filling ``plot_id``)."""
 
     plot_id: str = "km"
     style: str = "default"
@@ -205,17 +227,11 @@ class PlotSpec:
     #: Horizontal reference line, e.g. 0.5 for median survival.
     reference_line: float | None = None
 
-    @classmethod
-    def from_dict(cls, plot_id: str, data: dict | None) -> "PlotSpec":
-        known = {f.name for f in fields(cls)}
-        payload = {k: v for k, v in (data or {}).items() if k in known}
-        payload["plot_id"] = plot_id
-        return cls(**payload)
-
-    def to_dict(self) -> dict:
-        out = asdict(self)
-        out.pop("plot_id", None)
-        return out
+    IDENTITY: ClassVar[str] = "plot_id"
+    KEY_ORDER: ClassVar[tuple[str, ...]] = (
+        "style", "title", "x_label", "y_label", "treatments", "display_names",
+        "series_label", "facet_by", "facet_order", "x_limits", "y_limits",
+        "reference_line")
 
 
 BUILTIN_STYLE = PlotStyle()
@@ -255,7 +271,7 @@ def default_spec(plot_id: str = "km", time_label: str = "Age") -> PlotSpec:
 # ---------------------------------------------------------------------------
 
 @dataclass
-class ProjectSpecs:
+class ProjectSpecs(_lf.ProjectSpecs):
     """The parsed ``plot_specs.yaml``: the Style library, the default Style,
     and the per-plot Specs.
 
@@ -266,22 +282,15 @@ class ProjectSpecs:
     line across every member), and splitting them meant curating one figure
     per member by hand. Treatment order and naming are the Focus's, not the
     Spec's (ADR-0005, third amendment).
+
+    Reading and writing are pyLabKit's: each figure owns its style, and a
+    ``default`` style is always on file; a Spec saved under a retired id is
+    adopted under the one that replaced it (:data:`_SPEC_ALIASES`).
     """
 
-    default_style: str = "default"
-    styles: dict[str, PlotStyle] = field(default_factory=dict)
-    plots: dict[str, PlotSpec] = field(default_factory=dict)
-
-    def style_for(self, spec: PlotSpec) -> PlotStyle:
-        return (self.styles.get(spec.style)
-                or self.styles.get(self.default_style)
-                or BUILTIN_STYLE)
-
-    def ensure_default_style(self) -> None:
-        if not self.styles:
-            self.styles["default"] = PlotStyle()
-        if self.default_style not in self.styles:
-            self.default_style = next(iter(self.styles))
+    style_class: ClassVar[type[PlotStyle]] = PlotStyle
+    spec_class: ClassVar[type[PlotSpec]] = PlotSpec
+    rule: ClassVar[_lf.StyleRule] = replace(_lf.OWN_STYLES, keep_default=True)
 
 
 def specs_root(experiment) -> Path:
@@ -298,39 +307,22 @@ def specs_root(experiment) -> Path:
 
 
 def load_project_specs(root: str | Path | None) -> ProjectSpecs:
-    """Read a container's ``plot_specs.yaml``."""
-    if root is None:
-        specs = ProjectSpecs()
-        specs.ensure_default_style()
-        return specs
-    raw = cfgmod.read_yaml(Path(root) / cfgmod.SPECS_FILENAME)
-    specs = ProjectSpecs(
-        default_style=str(raw.get("default_style") or "default"),
-        styles={str(k): PlotStyle.from_dict(str(k), v)
-                for k, v in (raw.get("styles") or {}).items()
-                if isinstance(v, dict)},
-        plots={str(k): PlotSpec.from_dict(str(k), v)
-               for k, v in (raw.get("plots") or {}).items()
-               if isinstance(v, dict) and str(k) in PLOT_TYPES},
-    )
-    specs.plots = migrate_specs(specs.plots)
-    specs.ensure_default_style()
-    return specs
+    """Read a container's ``plot_specs.yaml``. One that cannot be read raises
+    :class:`PlotSpecsError` (a ``ValueError``) naming the file."""
+    return ProjectSpecs.load(root)
 
 
 def save_project_specs(root: str | Path, specs: ProjectSpecs) -> Path:
     """Write both halves back to the container's ``plot_specs.yaml``.
 
     Unknown top-level keys are preserved, the way a config write is: this file
-    is hand-editable and a future version may add to it.
+    is hand-editable and a future version may add to it. Those the file holds
+    now are kept when *specs* was not read from it, and a file that cannot be
+    read is never written over (:class:`PlotSpecsError`).
     """
-    specs.ensure_default_style()
-    path = Path(root) / cfgmod.SPECS_FILENAME
-    data = cfgmod.read_yaml(path)
-    data["default_style"] = specs.default_style
-    data["styles"] = {k: v.to_dict() for k, v in specs.styles.items()}
-    data["plots"] = {k: v.to_dict() for k, v in specs.plots.items()}
-    return cfgmod.write_yaml(path, data)
+    on_disk = ProjectSpecs.load(root).extra
+    specs.extra = {**on_disk, **specs.extra}
+    return specs.save(root).resolve()
 
 
 def adopt_legacy_member_specs(experiment) -> ProjectSpecs:
@@ -425,7 +417,7 @@ def effective_spec(spec: PlotSpec, focus, available: list[str] | None = None) ->
         have = set(available)
         order = [t for t in order if t in have]
     narrowed = [t for t in order if t in set(spec.treatments or [])]
-    out = PlotSpec.from_dict(spec.plot_id, spec.to_dict())
+    out = PlotSpec.read(spec.plot_id, spec.to_dict())
     out.treatments = narrowed or order
     out.display_names = {**(spec.display_names or {}), **(focus.display_names or {})}
     return out
@@ -445,7 +437,7 @@ def effective_style(style: PlotStyle, focus, spec: PlotSpec | None = None) -> Pl
     for key, colour in focus.colours.items():
         palette[key] = colour
         palette[names.get(key, key)] = colour
-    out = PlotStyle.from_dict(style.name, style.to_dict())
+    out = PlotStyle.read(style.name, style.to_dict())
     out.palette = palette
     return out
 
@@ -578,7 +570,7 @@ _KM_FEATURES = frozenset({_CI, _CENSOR, _RISK, _POINTS})
 #: breaks, and a median reference line by default.
 _PROBABILITY_AXES = ("km_lx", "cum_death")
 
-PLOT_KINDS: dict[str, PlotKind] = {
+PLOT_KINDS_BY_ID: dict[str, PlotKind] = {
     "km_curves": PlotKind("lifetables", "step", "km_lx", "Survival probability",
                           origin=(0.0, 1.0), ci=("km_ci_lo", "km_ci_hi"),
                           supports=_KM_FEATURES),
@@ -623,10 +615,6 @@ PLOT_KINDS: dict[str, PlotKind] = {
                                      supports=frozenset({_MARKERS})),
 }
 
-#: Plot ids the publication renderer can draw — the whole Plot Set of every
-#: Experiment Type, so anything the Plots panel offers can also be curated.
-PLOT_TYPES: tuple[str, ...] = tuple(PLOT_KINDS)
-
 #: Saved Specs whose id no longer exists, and what they become.
 #:
 #: ``km_risk_table`` was a second name for ``km_curves``. On the matplotlib
@@ -635,6 +623,14 @@ PLOT_TYPES: tuple[str, ...] = tuple(PLOT_KINDS)
 #: the two rendered byte-identical output and differed in nothing but a name.
 #: The Spec's content decisions are still wanted; only its id was a duplicate.
 _SPEC_ALIASES = {"km_risk_table": "km_curves"}
+
+#: Every kind, by plot id, with the retired ids folded onto their successors.
+PLOT_KINDS: PlotKinds[PlotKind] = PlotKinds(PLOT_KINDS_BY_ID, aliases=_SPEC_ALIASES)
+ProjectSpecs.kinds = PLOT_KINDS
+
+#: Plot ids the publication renderer can draw — the whole Plot Set of every
+#: Experiment Type, so anything the Plots panel offers can also be curated.
+PLOT_TYPES: tuple[str, ...] = tuple(PLOT_KINDS)
 
 
 # ---------------------------------------------------------------------------
@@ -1178,29 +1174,6 @@ def _build_interaction(data: pd.DataFrame, spec: PlotSpec, style: PlotStyle,
             + _theme_for(style))
 
 
-_INSTALLED_FAMILIES: set[str] | None = None
-
-
-def resolve_font_family(preferred: str) -> list[str]:
-    """*preferred* filtered to what is installed, with sane sans fallbacks.
-
-    Two reasons, both about the file that comes out: matplotlib stops
-    emitting findfont warnings for a family nobody has, and the exported SVG
-    names a font the machine really rendered with rather than one it
-    silently substituted.
-    """
-    global _INSTALLED_FAMILIES
-    if _INSTALLED_FAMILIES is None:
-        from matplotlib import font_manager
-
-        _INSTALLED_FAMILIES = {f.name for f in font_manager.fontManager.ttflist}
-    candidates = [preferred, "Helvetica", "Arial", "Liberation Sans",
-                  "DejaVu Sans"]
-    available = [c for c in dict.fromkeys(candidates)
-                 if c and c in _INSTALLED_FAMILIES]
-    return available or ["DejaVu Sans"]
-
-
 def _point_layer_xy(points: pd.DataFrame, style: PlotStyle, series_col: str,
                     x: str = "time", y: str = "value"):
     """:func:`_point_layer` over an arbitrary pair of columns — the forest and
@@ -1264,7 +1237,7 @@ def _theme_for(style: PlotStyle):
     import plotnine as p9
 
     base = getattr(p9, style.theme, p9.theme_classic)
-    families = resolve_font_family(style.font_family)
+    families = _lf.font_families(style)
     ink = style.text_color or "#000000"
     lw = max(0.0, float(style.line_pt))
 
@@ -1498,34 +1471,6 @@ def _load_lifetables(experiment, focus=None) -> pd.DataFrame:
 
     data, _ = experiment.load(focus=focus)
     return lifetable.compute_lifetables(data)
-
-
-def save_figure(g, path: str | Path, style: PlotStyle, dpi: int = 300) -> Path:
-    """Write a vector figure with editable text (SVG/PDF) or a raster PNG."""
-    import matplotlib as mpl
-
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fmt = target.suffix.lstrip(".").lower() or "svg"
-    # Editable text is the whole point of a publication figure: without this
-    # SVG text is exported as paths and no illustrator can retype a label.
-    with mpl.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42}):
-        g.save(str(target), width=style.width_mm, height=style.height_mm,
-               units="mm", dpi=dpi, verbose=False)
-    return target
-
-
-def render_png_bytes(g, style: PlotStyle, dpi: int = 110) -> bytes:
-    """Rasterise for the Plot Editor's live preview."""
-    import io
-
-    import matplotlib as mpl
-
-    buf = io.BytesIO()
-    with mpl.rc_context({"svg.fonttype": "none"}):
-        g.save(buf, format="png", width=style.width_mm, height=style.height_mm,
-               units="mm", dpi=dpi, verbose=False)
-    return buf.getvalue()
 
 
 def render_all(experiment, fmt: str = "svg", log=None, focus=None) -> list[Path]:

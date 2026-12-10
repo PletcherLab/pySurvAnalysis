@@ -18,12 +18,14 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 
-from ..gui_env import sanitize_input_method_environment
+from labkit.gui_env import sanitize_input_method_environment
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
 sanitize_input_method_environment()
 
+from labkit.ui.theme import Category
+from labkit.ui.widgets import ActionButton, TopBar
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QComboBox,
@@ -45,11 +47,10 @@ from PyQt6.QtWidgets import (
 import yaml
 
 from .. import APP_NAME
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..domain import config as cfgmod
 from ..domain import is_experiment_dir, is_project_dir
 from ..help.window import HelpButton, install_f1
-from ..ui import ActionButton, Category, TopBar, icon, resolved_mode
-from ..ui import settings as ui_settings
 from . import project_actions
 from .actions import POOL, registry_for, validate_steps
 from .canvas import Canvas

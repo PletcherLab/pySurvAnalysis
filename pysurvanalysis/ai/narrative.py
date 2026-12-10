@@ -18,6 +18,11 @@ left out when the file is read — and so is the across-Focuses paragraph,
 which was written from it. What :func:`load` returns is therefore never prose
 about numbers the folder no longer holds. Reading never changes the file;
 stale paragraphs go when :func:`generate` next saves a whole new one.
+
+The providers are pyLabKit's (:mod:`labkit.ai`): the keys, read from the
+environment or a ``.env``, the requests and their failures. Each is made here
+cheap and low-effort (1600 tokens, Anthropic's ``effort`` low). The prompts,
+the digests and the narrative file are this module's.
 """
 
 from __future__ import annotations
@@ -28,7 +33,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .base import ProviderError, load_dotenv_if_present
+from labkit import ai as labai
+from labkit.ai import ProviderError
 
 ACROSS_KEY = "__across__"
 
@@ -42,28 +48,37 @@ SYSTEM = (
 )
 
 
-def available_providers() -> list:
-    from .anthropic_provider import AnthropicProvider
-    from .openai_provider import OpenAIProvider
+#: What each provider is made with: a paragraph of prose needs no more, and
+#: summarising numbers that are already computed needs no deep reasoning.
+MAX_TOKENS = 1600
+EFFORT = "low"
 
-    load_dotenv_if_present()
-    return [p for p in (AnthropicProvider(), OpenAIProvider()) if p.available()]
+
+def available_providers() -> list:
+    """The providers whose API key is present (classes, each with a ``name``)."""
+    return labai.available_providers()
+
+
+def _known(name: str) -> None:
+    """Raise :class:`ProviderError` unless *name* is a provider's."""
+    try:
+        labai.provider_class(name)
+    except ProviderError:
+        raise ProviderError(f"unknown AI provider {name!r}") from None
 
 
 def get_provider(name: str | None = None):
-    """The named provider, or the first configured one (``None`` if none are)."""
-    from .anthropic_provider import AnthropicProvider
-    from .openai_provider import OpenAIProvider
+    """The named provider, or the first configured one (``None`` if none are).
 
-    load_dotenv_if_present()
+    An unknown name is a :class:`ProviderError`; so is a named provider whose
+    key is missing.
+    """
     if name:
-        provider = {"anthropic": AnthropicProvider,
-                    "openai": OpenAIProvider}.get(str(name).lower())
-        if provider is None:
-            raise ProviderError(f"unknown AI provider {name!r}")
-        return provider()
-    configured = available_providers()
-    return configured[0] if configured else None
+        _known(name)
+        return labai.get_provider(name, max_tokens=MAX_TOKENS, effort=EFFORT)
+    if not labai.available_providers():
+        return None
+    return labai.get_provider(None, max_tokens=MAX_TOKENS, effort=EFFORT)
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +213,14 @@ def generate(project, provider: Any = None, log=None,
 
     emit = log or (lambda _m: None)
     if provider is None or isinstance(provider, str):
-        provider = get_provider(provider if isinstance(provider, str) else None)
+        name = provider if isinstance(provider, str) else None
+        if name:
+            _known(name)  # a typo is an error, as it always was
+        try:
+            provider = get_provider(name)
+        except ProviderError as exc:
+            emit(f"AI narrative skipped: {exc}")
+            return {}
     if provider is None:
         emit("No AI provider configured (set ANTHROPIC_API_KEY or OPENAI_API_KEY "
              "in your environment or a .env file) — skipping the narrative.")

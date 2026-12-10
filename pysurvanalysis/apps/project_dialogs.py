@@ -19,6 +19,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from labkit.ui.icons import icon
+from labkit.ui.theme import Category
+from labkit.ui.widgets import ActionButton
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
@@ -44,6 +47,7 @@ from PyQt6.QtWidgets import (
 )
 
 from .. import APP_NAME
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..domain import (
     Project,
     ProjectError,
@@ -54,7 +58,6 @@ from ..domain import (
 )
 from ..experiment_types import available_types, get_type
 from ..help.window import HelpButton, install_f1, with_help
-from ..ui import ActionButton, Category, icon
 
 #: ``defaults:`` keys this dialog owns. Anything else in the section rides
 #: through an edit untouched — the same promise ``config.py`` makes about

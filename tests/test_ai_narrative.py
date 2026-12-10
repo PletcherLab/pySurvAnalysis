@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from pysurvanalysis.ai import narrative
-from pysurvanalysis.ai.base import Provider, ProviderError
+from pysurvanalysis.ai import ProviderError
 from pysurvanalysis.project_report import section_key
 
 from conftest import FACTORIAL
@@ -14,18 +14,18 @@ A = section_key("rep_a", FACTORIAL)
 B = section_key("rep_b", FACTORIAL)
 
 
-class FakeProvider(Provider):
-    """Records what it was asked; returns a deterministic paragraph."""
+class FakeProvider:
+    """Records what it was asked; returns a deterministic paragraph. Shaped as
+    a ``labkit.ai`` provider is used here: a name, a model and ``complete``."""
+
+    name = "fake"
+    model = "fake-1"
 
     def __init__(self, fail: bool = False):
-        super().__init__(name="fake", env_key="FAKE_KEY", models=("fake-1",))
         self.calls: list[tuple[str, str]] = []
         self.fail = fail
 
-    def available(self) -> bool:
-        return True
-
-    def complete(self, system: str, prompt: str, max_tokens: int = 1600) -> str:
+    def complete(self, system: str, prompt: str, **_settings) -> str:
         if self.fail:
             raise ProviderError("provider is down")
         self.calls.append((system, prompt))

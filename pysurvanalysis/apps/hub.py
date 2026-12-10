@@ -29,9 +29,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from labkit.handover import take_person, titled
+
 from .. import APP_NAME
-from ..gui_env import sanitize_input_method_environment, use_agg_matplotlib
-from ..handover import take_person, titled
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -64,6 +65,15 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from labkit.ui import excepthook, tiles
+from labkit.ui import settings as ui_settings
+from labkit.ui.icons import configure_identity, icon
+from labkit.ui.theme import Category, apply_saved_theme, toggle_theme
+from labkit.ui.tiles import ClickAwayFilter, StatusPanel, TilePanel
+from labkit.ui.widgets import ActionButton, Card, OutputLog, PlotDock
+from labkit.worker import TaskWorker, shutdown_worker
+
+from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..help import analysis_topic, plot_topic
 from ..help.window import HelpButton, install_f1, show_help, with_help
 from ..domain import (
@@ -78,21 +88,18 @@ from ..domain import (
     layout as layout_mod,
 )
 from ..script_editor.project_actions import DEFAULT_PROJECT_SCRIPT_NAME
-from ..ui import (
-    ActionButton,
-    Card,
-    Category,
-    OutputLog,
-    PlotDock,
-    apply_app_identity,
-    apply_theme,
-    current_mode,
-    icon,
-)
-from ..ui import settings as ui_settings
-from ._hub_tiles import ClickAwayFilter, StatusPanel, StatusTile, TilePanel
+from ..ui import DOCK_LABELS
 from .batch_preflight import BatchPreflightDialog, blocked_color
-from .common import TaskWorker, shutdown_worker
+
+
+class StatusTile(tiles.StatusTile):
+    """A tile of the Hub's strip (pyLabKit's ``labkit.ui.tiles.StatusTile``).
+
+    pySurv's tiles take the width Qt's own hint gives them inside their range,
+    rather than asking for the top of it."""
+
+    PREFER_FULL_WIDTH = False
+
 
 PANEL_WIDTH = 540
 
@@ -168,7 +175,7 @@ class HubWindow(QMainWindow):
                  person: str | None = None) -> None:
         super().__init__()
         #: Who the window was opened for, when a launcher said
-        #: (pysurvanalysis.handover). Kept for as long as it is open.
+        #: (labkit.handover). Kept for as long as it is open.
         self.person: str | None = person
         self.setWindowTitle(titled(f"{APP_NAME} — Analysis Hub", person))
         self.resize(1360, 900)
@@ -229,8 +236,10 @@ class HubWindow(QMainWindow):
         self._strip = strip
 
         # The log is the dock's first tab; figures open beside it.
-        self._log = OutputLog()
-        self._plots = PlotDock(self._log)
+        self._log = OutputLog(wrap=False)
+        ## A report opens with the report icon; a figure keeps the plots icon.
+        self._plots = PlotDock(self._log, labels=DOCK_LABELS, widget_icon="report",
+                               figure_icon="plots")
         self._report_relay = _ReportRelay(self)
         self._report_relay.ready.connect(
             lambda path, title: self.open_report(Path(path), title))
@@ -1517,17 +1526,6 @@ class HubWindow(QMainWindow):
                      self._project_scripts_card):
             card.set_dimmed(self._project is None)
 
-    def _restyle_cards(self) -> None:
-        """Repaint every card for the current theme — card surfaces are theme
-        colours too, dimmed ones especially."""
-        for panel in self._panels.values():
-            for card in panel.cards():
-                ## A panel may hold a plain widget among its cards (the
-                ## Experiment panel's sub-tile grid), with nothing to restyle.
-                ## Calling restyle() on it raised, on every theme toggle.
-                if isinstance(card, Card):
-                    card.restyle()
-
     def _refresh_tables(self) -> None:
         self._filling_batch_table = True
         try:
@@ -2002,7 +2000,10 @@ class HubWindow(QMainWindow):
         ## so the answer cannot leak from one task to the next.
         self._worker_is_batch = batch
         self._log.append_line(f"▶ {name}")
-        worker = TaskWorker(name, fn)
+        ## A task may return figures, each a tab in the dock; a failure's
+        ## traceback goes to the log, and the line under it says so.
+        worker = TaskWorker(name, fn, figures=True,
+                            failure_text="{task} failed — see log above for details.")
         ## append_STREAM: log_text carries raw stdout chunks, and `print`
         ## writes its text and its terminator separately. Treating each chunk
         ## as a finished line put a blank row after every printed line and
@@ -2053,7 +2054,7 @@ class HubWindow(QMainWindow):
         nothing and says so in the log. A *stale* report is titled
         "(out of date)": shown, not rewritten.
         """
-        from ..ui import ZoomableMarkdownView
+        from labkit.ui.zoom import ZoomableMarkdownView
 
         path = Path(path)
         if not path.is_file():
@@ -2819,7 +2820,7 @@ class HubWindow(QMainWindow):
         ## to this member's factors and levels when its data file can be read.
         ## Its title, purpose, notes and run: describe that recording alone.
         ## A config with neither key is still copied byte for byte.
-        from .. import about as about_mod
+        from labkit import about as about_mod
 
         shared, described = None, False
         if about_mod.ABOUT_KEY in config:
@@ -3366,15 +3367,16 @@ class HubWindow(QMainWindow):
         return text if ok else None
 
     def _toggle_theme(self) -> None:
-        mode = "light" if current_mode() == "dark" else "dark"
-        apply_theme(QApplication.instance(), mode)
-        ui_settings.set_value("theme", mode)
+        ## Every card in the window repaints with the theme; the strip and the
+        ## panels after them.
+        toggle_theme(window=self, then=self._restyle_chrome)
+
+    def _restyle_chrome(self) -> None:
         for tile in self._tiles.values():
             tile.restyle()
         self._status_panel.restyle()
         for panel in self._panels.values():
             panel.restyle()
-        self._restyle_cards()
 
 
 class _ReportRelay(QObject):
@@ -3385,20 +3387,13 @@ class _ReportRelay(QObject):
     ready = pyqtSignal(str, str)
 
 
-class _ExceptionRelay(QObject):
-    """Carries an uncaught exception's text to the Hub's log.
-
-    A signal, because ``sys.excepthook`` runs in whatever thread raised: the
-    relay lives in the GUI thread, so an emit from elsewhere is queued there
-    rather than touching a widget off-thread.
-    """
-
-    raised = pyqtSignal(str)
+#: The heading above an uncaught exception's traceback in the Output tab.
+UNEXPECTED_ERROR = "✘ Unexpected error — the action was abandoned, the Hub carries on:"
 
 
 def install_excepthook(window: HubWindow) -> None:
     """Log uncaught exceptions — to stderr and the Hub's Output tab — instead
-    of losing the app to them.
+    of losing the app to them (pyLabKit's ``labkit.ui.excepthook``).
 
     PyQt6 treats an exception escaping a slot as fatal and aborts the process
     when ``sys.excepthook`` is the default, so one unexpected error in a
@@ -3406,35 +3401,14 @@ def install_excepthook(window: HubWindow) -> None:
     every open window down with it. The handler that raised is abandoned; the
     Hub stays up, and the traceback is in the log for the bug report.
     """
-    import traceback
-
-    relay = _ExceptionRelay(window)
-    relay.raised.connect(window._log.append_line)
-
-    def _hook(exc_type, exc, tb) -> None:
-        if issubclass(exc_type, KeyboardInterrupt):
-            sys.__excepthook__(exc_type, exc, tb)
-            return
-        text = "".join(traceback.format_exception(exc_type, exc, tb)).rstrip()
-        try:
-            stream = sys.__stderr__ or sys.stderr
-            stream.write(text + "\n")
-            stream.flush()
-        except Exception:  # noqa: BLE001 - no console (pythonw) is fine
-            pass
-        try:
-            relay.raised.emit("✘ Unexpected error — the action was abandoned, "
-                              "the Hub carries on:\n" + text)
-        except RuntimeError:                      # the window is already gone
-            pass
-
-    sys.excepthook = _hook
+    excepthook.install_excepthook(window._log.append_line, owner=window,
+                                  message=UNEXPECTED_ERROR)
 
 
 def main() -> None:
     app = QApplication(sys.argv)
-    apply_app_identity(app)
-    apply_theme(app, ui_settings.get("theme", "auto"))
+    configure_identity(app)
+    apply_saved_theme(app)
     person, rest = take_person(sys.argv[1:])
     initial = rest[0] if rest else None
     window = HubWindow(initial, person=person)

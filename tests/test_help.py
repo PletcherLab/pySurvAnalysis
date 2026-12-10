@@ -30,9 +30,9 @@ def test_no_page_is_outside_the_contents():
 
 
 def test_every_link_between_pages_lands():
-    broken = [(topic, target) for topic in TITLES for target in pages.links_in(topic)
-              if target not in TITLES]
-    assert not broken
+    """pyLabKit's check of the manual: every listed page there under its title, and
+    every link and anchor inside one landing."""
+    assert pages.MANUAL.pages.check() == []
 
 
 def test_every_analysis_and_figure_has_a_page():
@@ -66,9 +66,8 @@ def test_every_topic_the_code_names_exists():
 
 
 def test_search_finds_by_title_first():
-    found = pages.search("hazard ratios")
-    assert found[0] == "analysis-hazard-ratios"
-    assert pages.search("") == pages.ordered_topics()
+    found = pages.MANUAL.pages.search("hazard ratios")
+    assert found[0].topic_id == "analysis-hazard-ratios"
 
 
 # ── the window and the Hub's buttons ───────────────────────────────────────
@@ -94,9 +93,9 @@ def test_links_navigate_and_back_returns(manual):
     from pysurvanalysis.help.window import show_help
 
     window = show_help("analysis-hazard-ratios")
-    window._browser.anchorClicked.emit(QUrl("help:focus"))
+    window.browser.anchorClicked.emit(QUrl("help:focus"))
     assert window.current == "focus"
-    window._step(-1)
+    window.go_back()
     assert window.current == "analysis-hazard-ratios"
     assert show_help("no-such-topic").current == "overview"
 

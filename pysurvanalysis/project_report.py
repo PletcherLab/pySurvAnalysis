@@ -29,11 +29,11 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from labkit.report import model as m
+from labkit.report.render import render
 
 from . import report_builder as rb
 from .domain.focus import FocusOutputs
-from .report_pkg import model as m
-from .report_pkg.render import render
 
 
 def section_key(member_name: str, focus_name: str) -> str:

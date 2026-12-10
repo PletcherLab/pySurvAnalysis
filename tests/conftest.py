@@ -2,6 +2,11 @@
 
 Everything here is written on the fly and small, so the structural suite runs
 in seconds and never depends on a workbook that might move.
+
+The shell's fixtures come from pyLabKit's plugin (``labkit.testing``): Qt
+offscreen and pyplot on Agg, one session ``qapp``, each test's own config
+folder (so the Hub's recent list never reaches the user's ``ui.json``), no AI
+keys, and the excepthook put back.
 """
 
 from __future__ import annotations
@@ -13,6 +18,8 @@ import pandas as pd
 import pytest
 
 from pysurvanalysis.domain import Project, config as cfgmod
+
+pytest_plugins = ["labkit.testing"]
 
 
 def write_cohort(path, *, factors=None, n_per_cell=25, seed=0):
@@ -88,36 +95,6 @@ def write_dlife_workbook(path, *, chambers=4, censuses=6, sample_size=20,
                 sheet.cell(row=row, column=col, value=label)
         book.save(path)
     return Path(path)
-
-
-@pytest.fixture(autouse=True)
-def _isolated_ui_settings(tmp_path_factory, monkeypatch):
-    """Point the persisted UI preferences (``ui.json``) at a folder of the
-    test's own. The Hub adds every Project it selects to the recent list, so
-    without this the suite wrote its temporary folders into the user's real
-    ``~/.config/pysurvanalysis/ui.json``."""
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg")))
-
-
-@pytest.fixture(scope="session")
-def qapp():
-    """One QApplication for the whole session. One that a fixture creates and
-    then drops is destroyed while its windows still exist, which aborts the
-    interpreter — invisibly in the full suite, where another module's
-    session-wide application is already alive, but whenever a file runs
-    alone."""
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    pytest.importorskip("PyQt6")
-    from PyQt6.QtWidgets import QApplication
-
-    app = QApplication.instance() or QApplication([])
-    _KEEP_ALIVE.append(app)     # never collected, whoever made it
-    return app
-
-
-_KEEP_ALIVE: list = []
 
 
 #: The 2×2 Focus most fixtures declare.

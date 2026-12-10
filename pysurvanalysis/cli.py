@@ -106,17 +106,9 @@ def _cmd_config(args: argparse.Namespace) -> int:
 
 
 def _cmd_version(args: argparse.Namespace) -> int:
-    from pysurvanalysis import __version__
+    from labkit.version import print_version
 
-    if args.json:
-        import json
-
-        from pysurvanalysis.handover import version_answer
-
-        print(json.dumps(version_answer(APP_NAME, __version__, Path(__file__).parent)))
-    else:
-        print(__version__)
-    return 0
+    return print_version(args.json)
 
 
 def _load_experiment(path: Path):
