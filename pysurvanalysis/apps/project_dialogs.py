@@ -57,6 +57,7 @@ from ..domain import (
     is_project_dir,
     layout as layout_mod,
 )
+from ..domain.project import refuse_unportable_folder
 from ..experiment_types import available_types, get_type
 from ..help.window import HelpButton, install_f1, with_help
 
@@ -379,6 +380,13 @@ class ProjectInfoDialog(QDialog):
                     self, self.windowTitle(),
                     f"{target.name} is already a Project.\n\nOpen it, then use "
                     f"'Project design…' to change its project.yaml.")
+                return None
+        else:
+            ## A folder typed here that is not on disk yet is made here.
+            try:
+                refuse_unportable_folder(target)
+            except ProjectError as exc:
+                QMessageBox.warning(self, self.windowTitle(), str(exc))
                 return None
 
         ## A project.yaml written beside a survival_config.yaml makes a Project

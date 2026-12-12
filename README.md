@@ -130,10 +130,16 @@ On Windows and a Mac:
 
 - **Close a file in Excel before pySurv writes it.** Windows will not let it
   write a results table or `qc/remove_chambers.csv` that Excel has open. A run
-  that finds one open stops before writing anything and names the file.
-- **Names must work everywhere.** A new member's folder name may not hold
-  `< > : " / \ | ? *`, and two Focuses whose names differ only in capitals are
-  refused: Windows and a Mac would give them one results folder.
+  that finds one open stops before writing anything and names the file, and a
+  task that fails says why on its `✘` line in the log.
+- **Names must work everywhere.** A new member, Project folder or Focus may not
+  be given a name Windows cannot make: one holding `< > : " / \ | ? *`, ending
+  in a dot or a space, or a device name such as `Con` or `Nul`. Two Focuses
+  whose names differ only in capitals are refused too: Windows and a Mac would
+  give them one results folder. A folder already on disk is taken as it is.
+- **Result tables open in Excel as written.** The CSV tables a run writes are
+  UTF-8 with a Byte Order Mark, so Excel shows `25°C` and `χ²` correctly, and
+  every text file pySurv writes ends its lines the same way on every computer.
 
 ## Use
 

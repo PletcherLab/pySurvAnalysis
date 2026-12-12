@@ -91,7 +91,7 @@ Choose another member of the Project. Every one of its Focuses is checked agains
 
 ## Save and Cancel
 
-**Save** first takes the selected Focus exactly as the window shows it, then checks the whole set. Any problem is shown in a *Cannot save* message and the window stays open. Problems include a Focus with no factors, a factor ticked with no level ticked, a level listed twice, a `reference:` naming a level the factor does not keep, two Focuses with the same name or output folder, and a reserved name (`plots`, `statistics`, `data_output`). If any Focus still names a factor or level the data file does not contain, Save asks *Save blocked Focuses?*, listing them; Cancel keeps the window open so you can drop them. If all is well it:
+**Save** first takes the selected Focus exactly as the window shows it, then checks the whole set. Any problem is shown in a *Cannot save* message and the window stays open. Problems include a Focus with no factors, a factor ticked with no level ticked, a level listed twice, a `reference:` naming a level the factor does not keep, two Focuses with the same name or output folder, a reserved name (`plots`, `statistics`, `data_output`), and a new name Windows keeps for a device (`Con`, `Nul`, `Com1`, …). If any Focus still names a factor or level the data file does not contain, Save asks *Save blocked Focuses?*, listing them; Cancel keeps the window open so you can drop them. If all is well it:
 
 1. moves the results of every renamed Focus to its new folder,
 2. writes the complete `focuses:` block to `survival_config.yaml` (removing an old pre-Focus `factors:` block if there was one), and

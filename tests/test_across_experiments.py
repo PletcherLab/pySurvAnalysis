@@ -194,6 +194,8 @@ def test_on_it_tests_the_shared_focus_and_writes_three_files(project):
     assert out.folder == project.analysis_dir
     saved = json.loads(out.record.read_text(encoding="utf-8"))
     assert saved["experiment_factor"] is True
+    ## UTF-8 with a Byte Order Mark, so Excel reads χ² (2026-12-12).
+    assert out.tests.read_bytes().startswith(b"\xef\xbb\xbf")
     tests = pd.read_csv(out.tests)
     assert list(tests.columns) == list(across.TEST_COLUMNS)
     assert list(tests["test"]) == [across.LOGRANK, across.COX, across.INTERACTION]

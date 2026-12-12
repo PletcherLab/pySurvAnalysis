@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 
 import pytest
+from labkit import worker as labkit_worker
 
 from pysurvanalysis import data_loader, exclusions
 from pysurvanalysis.domain import Project, SurvivalExperiment, config as cfgmod, layout
@@ -16,6 +17,7 @@ from pysurvanalysis.domain import focus as focusmod
 from pysurvanalysis.domain.experiment import ExperimentError
 from pysurvanalysis.domain.focus import Focus
 from pysurvanalysis.domain.project import ProjectError
+from pysurvanalysis.pipeline import ResultsInUse
 from tests.conftest import FACTORIAL, make_experiment_dir, write_dlife_workbook
 
 IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -61,7 +63,8 @@ def test_a_utf8_csv_with_a_byte_order_mark_still_reads_as_utf8(tmp_path):
 # ── A result file open in Excel ───────────────────────────────────────────
 
 @pytest.mark.skipif(IS_ROOT, reason="root writes a read-only file")
-def test_a_result_open_in_excel_stops_the_run_before_anything_is_written(tmp_path):
+def test_a_result_open_in_excel_stops_the_run_before_anything_is_written(
+        tmp_path, monkeypatch):
     """Windows will not let a file Excel has open be written. The run found
     out at that table: the ones before it new, the rest and the Run Summary
     the last run's. A read-only file stands in for Excel's lock here."""
@@ -73,13 +76,17 @@ def test_a_result_open_in_excel_stops_the_run_before_anything_is_written(tmp_pat
     before = {p: p.stat().st_mtime_ns for p in outs.root.rglob("*") if p.is_file()}
     locked.chmod(0o444)
     try:
-        with pytest.raises(PermissionError) as err:
+        with pytest.raises(ResultsInUse) as err:
             experiment.run_analysis()
     finally:
         locked.chmod(0o644)
     message = str(err.value)
     assert locked.name in message and "Excel" in message
     assert message.startswith("Nothing was written")
+    ## The Hub's failure line keeps these words on Windows too: they name
+    ## every file, where Windows' own for a PermissionError name one at most.
+    monkeypatch.setattr(labkit_worker, "_OPEN_FILES_ARE_LOCKED", True)
+    assert labkit_worker.failure_reason(err.value) == message
     after = {p: p.stat().st_mtime_ns for p in outs.root.rglob("*") if p.is_file()}
     assert after == before
 
@@ -199,9 +206,9 @@ def test_a_workbook_named_with_a_colon_is_refused_before_anything_is_copied(
     named "Females/20x" in the Finder is ``Females:20x.xlsx`` on disk."""
     project = Project.create(tmp_path / "proj", name="P")
     book = write_dlife_workbook(tmp_path / "Females:20x.xlsx")
-    with pytest.raises(ProjectError, match="Windows does not allow :"):
+    with pytest.raises(ProjectError, match='holds ":", which Windows does not allow'):
         project.reference_data_file(book)
-    with pytest.raises(ProjectError, match="Windows does not allow :"):
+    with pytest.raises(ProjectError, match='holds ":", which Windows does not allow'):
         project.adopt_data_file(book)
     assert sorted(p.name for p in project.directory.iterdir()) == ["project.yaml"]
 
@@ -293,3 +300,161 @@ def test_a_workbook_open_in_excel_is_not_moved_into_a_member(tmp_path, monkeypat
     assert not book.exists()
     assert (project.directory / "cohort_a" / "data" / "cohort_a.xlsx").is_file()
 
+
+
+# ── The decisions of 2026-12-12 ───────────────────────────────────────────
+#
+# Scott okayed them from the review: result tables Excel opens correctly, the
+# same line ends on every system, and no new name Windows cannot make.
+
+def test_result_tables_open_in_excel_and_end_lines_alike_everywhere(
+        tmp_path, monkeypatch):
+    """Excel opens a CSV without a Byte Order Mark in the PC's own encoding:
+    ``25°C`` read ``25Â°C``. pandas ended each line in ``os.linesep``, so the
+    same run gave other bytes on Windows (here it is made to)."""
+    import codecs
+
+    from pysurvanalysis import pubfigures
+    from pysurvanalysis.project_report import SavedAnalysis
+
+    monkeypatch.setattr(os, "linesep", "\r\n")
+    directory = make_experiment_dir(
+        tmp_path / "bom", factors={"Temp": ["25°C", "18°C"], "Treatment": ["ctrl", "drug"]})
+    experiment = SurvivalExperiment(directory)
+    experiment.run_analysis()
+    outs = experiment.outputs(FACTORIAL)
+    tables = sorted(outs.data_dir.glob("*.csv")) + sorted(outs.stats_dir.glob("*.csv"))
+    assert len(tables) > 8
+    for table in tables:
+        raw = table.read_bytes()
+        assert raw.startswith(codecs.BOM_UTF8), table.name
+        assert b"\r\n" not in raw, table.name
+    for text in (outs.summary.read_bytes(), (directory / "survival_config.yaml").read_bytes()):
+        assert b"\r\n" not in text
+    ## Every reader here takes the mark off.
+    frame = pubfigures._saved(experiment, experiment.focus(FACTORIAL), "data", "lifetables")
+    assert not frame.columns[0].startswith("﻿")
+    assert "25°C" in "".join(map(str, frame.to_numpy().ravel()))
+    stats = SavedAnalysis._csv(None, outs.stats("survival_quantiles"))
+    assert len(stats) and not stats.columns[0].startswith("﻿")
+    ## An exclusions file is an input, not a result: it keeps its own form.
+    exclusions.write_exclusions(directory, "strict", [1])
+    assert not exclusions.exclusions_path(directory).read_bytes().startswith(codecs.BOM_UTF8)
+
+
+def _text_writes_without_newline() -> list[str]:
+    """Every ``write_text`` or text ``open`` for writing in the package that
+    leaves the line end to the system, and every table not written through
+    :func:`focus.write_table`."""
+    import ast
+    from pathlib import Path
+
+    import pysurvanalysis
+
+    found = []
+    root = Path(pysurvanalysis.__file__).parent
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else \
+                getattr(func, "id", "")
+            keywords = {k.arg for k in node.keywords}
+            where = f"{path.relative_to(root)}:{node.lineno}"
+            if name == "write_text" and "newline" not in keywords:
+                found.append(where)
+            elif name == "open":
+                ## open(path, mode) or path.open(mode)
+                at = 0 if isinstance(func, ast.Attribute) else 1
+                given = node.args[at:at + 1] + [k.value for k in node.keywords
+                                                 if k.arg == "mode"]
+                mode = next((a.value for a in given
+                             if isinstance(a, ast.Constant) and isinstance(a.value, str)), "r")
+                if any(c in mode for c in "wax") and "b" not in mode \
+                        and "newline" not in keywords:
+                    found.append(where)
+            elif name == "to_csv" and path.name != "focus.py":
+                found.append(where)
+    return found
+
+
+def test_every_text_file_is_written_with_the_same_line_ends():
+    """Windows ends a written line in ``\\r\\n`` unless told otherwise: a
+    config saved there differed, byte for byte, from the same one saved on a
+    Mac, and a diff or a checksum saw every line change."""
+    assert _text_writes_without_newline() == []
+
+
+@pytest.mark.parametrize("name", ["Con", "nul", "COM1", "lpt9.x"])
+def test_a_new_focus_named_for_a_windows_device_is_refused(tmp_path, name):
+    """``Con`` made ``analysis/Con/`` on a Mac or on Linux, a folder Windows
+    keeps for a device: the experiment would not open there."""
+    directory = make_experiment_dir(tmp_path / "dev")
+    experiment = SurvivalExperiment(directory)
+    [focus] = experiment.focuses()
+    with pytest.raises(ExperimentError, match="for a device"):
+        experiment.save_focuses([focus, Focus(name, dict(focus.factors))])
+    with pytest.raises(ExperimentError, match="for a device"):
+        experiment.rename_focus(FACTORIAL, name)
+    experiment.run_analysis()
+    before = sorted(p.name for p in experiment.analysis_dir.iterdir())
+    with pytest.raises(ExperimentError, match="every computer"):
+        experiment.apply_focus_edits([focus.copy(name=name)], {FACTORIAL: name})
+    ## Nothing moved, nothing saved.
+    assert sorted(p.name for p in experiment.analysis_dir.iterdir()) == before
+    assert [f.name for f in SurvivalExperiment(directory).focuses()] == [FACTORIAL]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows cannot make the folder")
+def test_a_device_named_focus_already_on_disk_or_in_the_file_stays(tmp_path):
+    """Only a name given now is refused: results already in such a folder are
+    kept, and a Focus the file already declares does not stop other edits."""
+    directory = make_experiment_dir(tmp_path / "kept", focus="CON")
+    experiment = SurvivalExperiment(directory)
+    [con] = experiment.focuses()
+    other = Focus("Other", dict(con.factors))
+    experiment.save_focuses([con, other])                 # declared already
+    experiment.delete_focus("Other")
+    ## Its run would make the folder, so it says why instead.
+    with pytest.raises(ValueError, match="for a device"):
+        experiment.run_analysis()
+    assert not (experiment.analysis_dir / "CON").exists()
+    fresh = SurvivalExperiment(make_experiment_dir(tmp_path / "fresh"))
+    (fresh.analysis_dir / "con").mkdir(parents=True)
+    fresh.rename_focus(FACTORIAL, "con")                  # its folder is there
+    assert [f.name for f in fresh.focuses()] == ["con"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows cannot make the folder")
+@pytest.mark.parametrize("name", ["a:b", "CON", "trailing."])
+def test_a_new_project_folder_must_be_one_windows_can_make(tmp_path, name):
+    with pytest.raises(ProjectError, match="every computer"):
+        Project.create(tmp_path / name / "inner", name="P")
+    assert list(tmp_path.iterdir()) == []
+    (tmp_path / name).mkdir()
+    Project.create(tmp_path / name / "inner", name="P")    # on disk: taken as it is
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows cannot make the file")
+def test_a_workbook_windows_cannot_name_is_not_copied_into_a_member(
+        qapp, tmp_path, monkeypatch):
+    """*Add data file…* copied the workbook under its own name: one named
+    ``Females/20x`` in a Mac's Finder is ``Females:20x.xlsx``."""
+    from pysurvanalysis.apps import hub as hub_mod
+
+    project = Project.create(tmp_path / "proj", name="P")
+    member = project.add_member("m1")
+    book = write_dlife_workbook(tmp_path / "Females:20x.xlsx")
+    monkeypatch.setattr(hub_mod.QFileDialog, "getOpenFileName",
+                        lambda *a, **k: (str(book), ""))
+    hub = hub_mod.HubWindow(str(project.directory))
+    warnings: list[str] = []
+    monkeypatch.setattr(hub, "_warn", warnings.append)
+    try:
+        hub._add_member_data_file("m1", member.directory)
+    finally:
+        hub.close()
+    assert warnings and "every computer" in warnings[0]
+    assert not (member.directory / "data" / book.name).exists()

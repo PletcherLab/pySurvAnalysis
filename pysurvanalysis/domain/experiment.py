@@ -483,6 +483,7 @@ class SurvivalExperiment:
         if len(set(slugs)) != len(slugs):
             raise ExperimentError("Two Focuses would write to the same output "
                                   "directory; rename one.")
+        self._refuse_unportable(focuses)
         config = self._config_on_disk()
         config["focuses"] = focusmod.focuses_to_config(focuses)
         config.pop("factors", None)
@@ -491,6 +492,21 @@ class SurvivalExperiment:
         path = cfgmod.save_config(self.directory, config)
         self._reload_config()
         return path
+
+    def _refuse_unportable(self, focuses: list[Focus]) -> None:
+        """Refuse a Focus named now whose results folder Windows cannot make
+        (:func:`focus.folder_problem`). A Focus the config already declares is
+        not named now, and stays as it is."""
+        try:
+            declared = {f.name for f in self.declared_focuses()}
+        except ValueError:
+            declared = set()
+        for focus in focuses:
+            if focus.name in declared:
+                continue
+            problem = focusmod.folder_problem(focus, self.focus_dir(focus))
+            if problem:
+                raise ExperimentError(problem)
 
     def materialize_focuses(self) -> bool:
         """Write the Focuses this experiment *implicitly* has into its config.
@@ -537,6 +553,8 @@ class SurvivalExperiment:
                for f in focuses if f.name != old):
             raise ExperimentError(f"Another Focus already writes to "
                                   f"analysis/{renamed.slug}/.")
+        ## Before anything moves: the results would land in that folder.
+        self._refuse_unportable([renamed])
         old_dir, new_dir = self.focus_dir(target), self.focus_dir(renamed)
         ## Compared as text: a Windows path equals itself in other capitals,
         ## and `males` → `Males` must still rename the folder and its files.
@@ -561,6 +579,7 @@ class SurvivalExperiment:
         that already exist.
         """
         by_name = {f.name: f for f in focuses}
+        self._refuse_unportable(list(focuses))      # before anything moves
         moves = []
         for old, new in (renames or {}).items():
             if old == new or new not in by_name:
@@ -654,7 +673,7 @@ class SurvivalExperiment:
             for old_name, new_name in moved_assets.items():
                 updated = updated.replace(f"]({old_name}/", f"]({new_name}/")
             if updated != text:
-                report.write_text(updated, encoding="utf-8")
+                report.write_text(updated, encoding="utf-8", newline="\n")
         summary = self.outputs(focus).summary
         if summary.is_file():
             try:
@@ -669,7 +688,7 @@ class SurvivalExperiment:
                     if Path(v).stem.endswith(suffix) else v)
                 for k, v in figures.items()}
             summary.write_text(json.dumps(payload, indent=2, default=str),
-                               encoding="utf-8")
+                               encoding="utf-8", newline="\n")
 
     def result_dirs(self) -> list[Path]:
         """Subdirectories of ``analysis/`` that hold a Focus's results."""

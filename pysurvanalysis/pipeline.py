@@ -30,6 +30,13 @@ from . import data_loader, lifetable, plotting, statistics
 UNTICKED = "unticked in the Hub (`omit:` in survival_config.yaml)"
 
 
+class ResultsInUse(OSError):
+    """A result file this run would replace cannot be written: on Windows, a
+    table open in Excel. Its message names every such file and what to do.
+    Not a ``PermissionError``: on Windows the Hub's failure line puts its own
+    words in place of a ``PermissionError``'s, which name one file at most."""
+
+
 class AnalysisResult:
     """Container for all analysis outputs."""
 
@@ -356,9 +363,12 @@ def run_analysis(
     # ── Output directory ───────────────────────────────────────────────────
     # Every run writes into its Focus's own directory, every file carrying the
     # Focus's name; direct mode keeps the legacy <stem>_results/ parent.
+    own_folder = output_dir is None or experiment is not None
     if output_dir is None:
         output_dir = (experiment.focus_dir(focus) if experiment is not None
                       else input_path.parent / f"{input_path.stem}_results" / focus.slug)
+    if own_folder:
+        _refuse_unportable_folder(focus, output_dir)
     outs = fm.FocusOutputs.at(output_dir, focus).ensure()
     output_dir = outs.root
     _refuse_locked_outputs(outs)
@@ -509,34 +519,34 @@ def run_analysis(
             _not_applicable(BATTERY, exc.reason)
 
     # ── Save tabular outputs ───────────────────────────────────────────────
-    lifetables.to_csv(outs.data("lifetables"), index=False)
-    individual_data.to_csv(outs.data("individual_data"), index=False)
-    summary.to_csv(outs.data("summary"), index=False)
-    median_surv.to_csv(outs.data("median_survival"), index=False)
-    mean_surv.to_csv(outs.data("mean_survival"), index=False)
+    fm.write_table(lifetables, outs.data("lifetables"))
+    fm.write_table(individual_data, outs.data("individual_data"))
+    fm.write_table(summary, outs.data("summary"))
+    fm.write_table(median_surv, outs.data("median_survival"))
+    fm.write_table(mean_surv, outs.data("mean_survival"))
     for key, frame in (lifespan_stats or {}).items():
         if hasattr(frame, "to_csv") and len(frame):
-            frame.to_csv(outs.stats(f"lifespan_{key}"), index=False)
+            fm.write_table(frame, outs.stats(f"lifespan_{key}"))
     for i, model in enumerate(result.cox_analyses, 1):
         coefs = model.get("coefficients")
         if coefs is not None and hasattr(coefs, "to_csv") and len(coefs):
-            coefs.to_csv(outs.stats(f"factorial_{i:02d}_coefficients"), index=False)
+            fm.write_table(coefs, outs.stats(f"factorial_{i:02d}_coefficients"))
         ph = model.get("ph_test")
         if ph is not None and hasattr(ph, "to_csv") and len(ph):
-            ph.to_csv(outs.stats(f"factorial_{i:02d}_ph_test"), index=False)
-    surv_quantiles.to_csv(outs.stats("survival_quantiles"), index=False)
+            fm.write_table(ph, outs.stats(f"factorial_{i:02d}_ph_test"))
+    fm.write_table(surv_quantiles, outs.stats("survival_quantiles"))
     if len(pairwise_lr) > 0:
-        pairwise_lr.to_csv(outs.stats("logrank_pairwise"), index=False)
+        fm.write_table(pairwise_lr, outs.stats("logrank_pairwise"))
     if len(pairwise_gw) > 0:
-        pairwise_gw.to_csv(outs.stats("gehan_wilcoxon_pairwise"), index=False)
+        fm.write_table(pairwise_gw, outs.stats("gehan_wilcoxon_pairwise"))
     if len(hazard_ratios) > 0:
-        hazard_ratios.to_csv(outs.stats("hazard_ratios"), index=False)
+        fm.write_table(hazard_ratios, outs.stats("hazard_ratios"))
     ## One row per treatment × model, the ones not fitted included; an earlier
     ## run's table goes when this run fitted none, so it never reads as current.
     aic_table = statistics.parametric_table(parametric_models)
     aic_path = outs.stats("parametric_aic")
     if len(aic_table):
-        aic_table.to_csv(aic_path, index=False)
+        fm.write_table(aic_table, aic_path)
     else:
         try:
             aic_path.unlink(missing_ok=True)
@@ -600,6 +610,7 @@ def render_plots(experiment, focus=None, log=None) -> list[tuple[str, Any]]:
     shape = fm.focus_shape(focus, data)
     omit_plots, omit_analyses = experiment.omitted("plots"), experiment.omitted("analyses")
 
+    _refuse_unportable_folder(focus, experiment.focus_dir(focus))
     outs = experiment.outputs(focus).ensure()
     result = AnalysisResult(
         input_file=experiment.data_file(), output_dir=outs.root,
@@ -779,6 +790,17 @@ def _draw_defined_plots(result: AnalysisResult, defined_plots, populated, *,
     return drawn
 
 
+def _refuse_unportable_folder(focus, folder: Path) -> None:
+    """Refuse to make a Focus's results folder Windows cannot make. A Focus
+    typed into the YAML by hand is named nowhere else, so this is where its
+    name is first checked (:func:`focus.folder_problem`)."""
+    from .domain import focus as fm
+
+    problem = fm.folder_problem(focus, folder)
+    if problem:
+        raise ValueError(problem)
+
+
 def _refuse_locked_outputs(outs) -> None:
     """Stop before anything is written when a result file this run would
     replace cannot be written: on Windows, a table open in Excel, which locks
@@ -808,7 +830,7 @@ def _refuse_locked_outputs(outs) -> None:
             locked.append(path)
     if locked:
         them = "it" if len(locked) == 1 else "them"
-        raise PermissionError(
+        raise ResultsInUse(
             f"Nothing was written: {', '.join(p.name for p in locked)} in "
             f"{outs.root} cannot be written over. Close {them} in Excel, or "
             f"whichever program has {them} open, and run again.")
@@ -1004,4 +1026,5 @@ def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
     }
     target = result.outputs.summary if result.outputs is not None \
         else Path(output_dir) / "run_summary.json"
-    target.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    target.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8",
+                      newline="\n")

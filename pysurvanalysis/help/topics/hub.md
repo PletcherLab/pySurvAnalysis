@@ -41,7 +41,7 @@ Cards whose controls have nothing to act on yet are **dimmed**, but stay usable.
 
 Below the strip is a tabbed dock:
 
-- **Output**, the first tab, which cannot be closed: the log of everything the Hub does. A task starts with a `▶ <name>` line, streams its progress, and ends with `✔` (completed) or `✘` (failed, with the error above it). Lines beginning `!` are warnings, and most are also shown in a message box.
+- **Output**, the first tab, which cannot be closed: the log of everything the Hub does. A task starts with a `▶ <name>` line, streams its progress, and ends with `✔` (completed) or `✘` (failed). A failed task's line says why, as `✘ <task> failed: <reason> — see the log above for details.`, with the error's full details above it. Lines beginning `!` are warnings, and most are also shown in a message box.
 - **Figure tabs**: each figure a task produces opens as its own tab (a zoomable image). Figure tabs can be closed individually and dragged to reorder.
 - At the top right, **Clear plot tabs** closes every figure tab and returns to Output, and **Clear output** erases the log.
 

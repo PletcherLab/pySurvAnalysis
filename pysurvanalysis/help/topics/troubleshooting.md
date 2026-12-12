@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page collects the messages pySurv shows, grouped by where you meet them, each with its cause and fix. In the Hub, a warning appears in a message box and is copied to the output log with a leading `!`. A task that fails in the background (Run analysis, a script, a Batch Run) is logged with a leading `✘`. Text in angle brackets, like `<name>`, stands for your own folder, file, Focus or factor names.
+This page collects the messages pySurv shows, grouped by where you meet them, each with its cause and fix. In the Hub, a warning appears in a message box and is copied to the output log with a leading `!`. A task that fails in the background (Run analysis, a script, a Batch Run) is logged with a leading `✘`, as `✘ <task> failed: <reason> — see the log above for details.`; the reason is the message, and the lines above it hold the details. Text in angle brackets, like `<name>`, stands for your own folder, file, Focus or factor names.
 
 ## Finding the data file
 
@@ -121,6 +121,9 @@ The Focus cannot run as declared, and nothing was written. The reasons say which
 
 See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
 
+**`Focus '<F>' cannot write its results to a folder named <F>: Windows keeps the name <F> for a device, and an experiment must open on every computer. Choose another name for the Focus.`**
+A Focus's results go in `analysis/<focus>/`, and Windows cannot make a folder called `Con`, `Prn`, `Aux`, `Nul`, `Com1`–`Com9` or `Lpt1`–`Lpt9`, in any capitals. Pick another name in the Focus window. The run says the same of such a Focus typed into the YAML by hand, before it writes anything. A folder already on disk is taken as it is.
+
 **`<experiment>: no Focus could be resolved — is the data file readable?`**
 The config declares no Focus, and the data file could not be read to build Unfiltered. Fix the data file first.
 
@@ -218,8 +221,14 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 
 **`Every directory in '<project>' already has a survival_config.yaml. …`** Nothing to initialize. Use *Create experiment…* for a new member.
 
-**`'<name>' cannot be a member's folder name: Windows does not allow : in a folder name, and a Project must open on every computer. …`**
-A new member's folder must be one Windows can hold, because a Project made on a Mac or on Linux is opened on Windows too. Windows does not allow `< > : " / \ | ? *` in a folder name, drops a space or a dot at its end, and keeps the names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices. Choose another name. When the name comes from a workbook (*Add experiment…*, *Reference data file…*), rename the workbook first: a Mac shows a `:` in a file name as `/`, so a workbook called `Females/20x` in the Finder is `Females:20x.xlsx`. A folder already on disk is taken as it is.
+**`'<name>' cannot be a member's folder name: it holds ":", which Windows does not allow in a name, and a Project must open on every computer. …`**
+A new member's folder must be one Windows can make, because a Project made on a Mac or on Linux is opened on Windows too. Windows does not allow `< > : " / \ | ? *` in a name, drops a space or a dot at its end, and keeps the names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices (*Windows keeps the name … for a device*). Choose another name. When the name comes from a workbook (*Add experiment…*, *Reference data file…*), rename the workbook first: a Mac shows a `:` in a file name as `/`, so a workbook called `Females/20x` in the Finder is `Females:20x.xlsx`. A folder already on disk is taken as it is.
+
+**`'<name>' cannot be a new folder's name: … and a Project must open on every computer. Choose another name.`**
+*Create project…* makes the folder you typed, and it must be one Windows can make, for the same reasons. A folder already on disk is taken as it is.
+
+**`'<file>' cannot be copied into the Project: … Rename the file and add it again.`**
+*Add data file…* copies the workbook into the member's `data/` under its own name, which Windows must be able to open. Rename it (on a Mac, a name shown with a `/`), then add it again.
 
 **`<folder> has no data/ subdirectory.`** / **`No .xlsx file in <folder>/data.`** *Add directory…* expects an experiment folder with a workbook in `data/`.
 
@@ -234,6 +243,9 @@ A new member's folder must be one Windows can hold, because a Project made on a 
 ## A file open in Excel
 
 Windows will not let a program write a file that Excel, or a PDF reader, has open. Close the file and try again.
+
+**`✘ <task> failed: <file> could not be written: it may be open in another program, such as Excel. Close it and run again. — see the log above for details.`** (Windows)
+A task stopped at a file it could not write. Close that file in Excel, or whichever program has it open, and run the task again.
 
 **`Nothing was written: <files> in <folder> cannot be written over. Close them in Excel, or whichever program has them open, and run again.`**
 A result of this Focus (a table in `data_output/` or `statistics/`, a figure, or its Run Summary) is open in another program, or is read-only. The run stops before it writes anything, so the folder still holds the last run's results, all of a piece. Close the file and run again.

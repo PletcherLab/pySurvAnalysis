@@ -27,20 +27,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
+from labkit.names import name_problem
+
 from . import config as cfgmod
 from .experiment import SurvivalExperiment, is_data_file
 
 
 class ProjectError(RuntimeError):
     """A problem that prevents a Project being loaded or run."""
-
-
-#: What a folder name on Windows may not hold. A Project made on a Mac or on
-#: Linux is opened on Windows too, from the Lab Data Store or a share.
-_NOT_ON_WINDOWS = frozenset('<>:"/\\|?*') | {chr(c) for c in range(32)}
-_WINDOWS_DEVICES = frozenset({"CON", "PRN", "AUX", "NUL",
-                              *(f"COM{i}" for i in range(1, 10)),
-                              *(f"LPT{i}" for i in range(1, 10))})
 
 
 #: Windows cannot move a file another program has open (:func:`_refuse_if_open`).
@@ -65,17 +59,21 @@ def _refuse_if_open(path: Path) -> None:
             f"nothing was moved.") from None
 
 
-def _not_on_windows(name: str) -> str:
-    """Why Windows cannot hold a folder called *name*, or ``""``."""
-    bad = sorted({c for c in name if c in _NOT_ON_WINDOWS})
-    if bad:
-        shown = " ".join(repr(c) if ord(c) < 32 else c for c in bad)
-        return f"Windows does not allow {shown} in a folder name"
-    if name != name.rstrip(" ."):
-        return "Windows drops a space or a dot at the end of a folder name"
-    if name.split(".")[0].rstrip(" ").upper() in _WINDOWS_DEVICES:
-        return f"Windows keeps the name {name.split('.')[0]} for a device"
-    return ""
+def refuse_unportable_folder(directory: str | Path) -> None:
+    """Refuse to make *directory* when a folder it would add is one Windows
+    cannot make: a Project made on a Mac or on Linux is opened on Windows too
+    (Scott, 2026-12-12). Folders already on disk are taken as they are."""
+    d = Path(directory)
+    new: list[str] = []
+    while not os.path.lexists(d) and d != d.parent:
+        new.append(d.name)
+        d = d.parent
+    for name in reversed(new):
+        why = name_problem(name)
+        if why:
+            raise ProjectError(
+                f"{name!r} cannot be a new folder's name: {why}, and a Project "
+                f"must open on every computer. Choose another name.")
 
 
 class ProjectConfigError(ProjectError, ValueError):
@@ -331,7 +329,9 @@ class Project:
                 f"{name!r} is not a member name — it must be a single folder "
                 f"name inside the project.")
         directory = self.directory / name
-        why = _not_on_windows(name)
+        ## A Project made on a Mac or on Linux is opened on Windows too, from
+        ## the Lab Data Store or a share (Scott, 2026-12-12).
+        why = name_problem(name)
         if why and not os.path.lexists(directory):
             raise ProjectError(
                 f"{name!r} cannot be a member's folder name: {why}, and a "
@@ -527,6 +527,7 @@ class Project:
         from ..experiment_types import get_type
 
         d = Path(directory).resolve()
+        refuse_unportable_folder(d)
         d.mkdir(parents=True, exist_ok=True)
         path = d / cfgmod.PROJECT_FILENAME
         if path.is_file() and not overwrite:

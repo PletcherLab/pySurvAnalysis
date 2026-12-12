@@ -182,7 +182,7 @@ def write_yaml(path: str | Path, data: dict) -> Path:
     """Write a YAML mapping, preserving key order."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("w", encoding="utf-8") as fh:
+    with p.open("w", encoding="utf-8", newline="\n") as fh:
         yaml.safe_dump(data, fh, sort_keys=False, indent=2,
                        default_flow_style=False, allow_unicode=True)
     return p.resolve()

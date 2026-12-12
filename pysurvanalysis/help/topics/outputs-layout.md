@@ -2,7 +2,7 @@
 
 Every analysis is run under a **Focus**, and everything it produces goes into that Focus's own folder, `analysis/<focus>/`, with the Focus's name at the end of every file name. Two Focuses of the same experiment never overwrite each other. A figure copied out of its folder still says which slice of the data it shows. Nothing is written outside the experiment directory except the Project-level files described at the end.
 
-`<focus>` below is the Focus name made safe for file names: any run of characters other than letters, digits, `.`, `_` and `-` becomes `_`. A Focus called `Crowding 20 v 40` writes to `analysis/Crowding_20_v_40/`. The default Focus writes to `analysis/Unfiltered/`.
+`<focus>` below is the Focus name made safe for file names: any run of characters other than letters, digits, `.`, `_` and `-` becomes `_`. A Focus called `Crowding 20 v 40` writes to `analysis/Crowding_20_v_40/`. The default Focus writes to `analysis/Unfiltered/`. A new Focus cannot be named for a Windows device (`Con`, `Nul`, `Com1` and the like): Windows cannot make that folder, and an experiment must open on every computer. A folder already on disk is taken as it is.
 
 ## An Experiment Directory
 
@@ -59,6 +59,8 @@ analysis/Crowding20v40/
 | `defined_<plot name>_<focus>.png` | A [Defined Plot](help:defined-plots) drawn under this Focus |
 
 Only figures that were drawn are present. A figure that is Left Out, Not Applicable, or not offered to this Focus has no file, and a copy left by an earlier run is deleted. The same goes for a Defined Plot's figure that this run did not draw.
+
+Every CSV table below, and the Project's tables across experiments, is written as UTF-8 with a Byte Order Mark, so Excel shows `25°C` or `χ²` as written, with the same line ends on every computer.
 
 ### data_output/ (CSV)
 
@@ -121,7 +123,7 @@ The Project Report and the AI narrative are named after the Project's directory.
 ## Pitfalls
 
 - **Re-running replaces.** A new run of a Focus overwrites that Focus's previous files. Copy a folder elsewhere if you want to keep an earlier version.
-- **Open files.** If a figure is open in another program when a run tries to delete or overwrite it, the old file can be left in place.
+- **Open files.** On Windows, a run that finds one of its tables, figures or Run Summary open in another program (Excel, say) stops before it writes anything and names the file; close it and run again. A figure open elsewhere when a run deletes it as left out can be left in place.
 - **Moving the data file** does not move results. Results live under `analysis/`, not next to the data file.
 
 ## See also

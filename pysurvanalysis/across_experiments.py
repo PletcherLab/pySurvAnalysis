@@ -476,13 +476,14 @@ def write(project, record: dict) -> dict[str, Path]:
     """
     out = Outputs.of(project)
     out.folder.mkdir(parents=True, exist_ok=True)
-    out.record.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+    out.record.write_text(json.dumps(record, indent=2, default=str),
+                          encoding="utf-8", newline="\n")
     written = {"record": out.record}
     tests, ratios = tables(record)
     for key, frame, path in (("tests", tests, out.tests),
                              ("hazard_ratios", ratios, out.hazard_ratios)):
         if len(frame):
-            frame.to_csv(path, index=False)
+            focusmod.write_table(frame, path)
             written[key] = path
         elif path.is_file():
             path.unlink()

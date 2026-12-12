@@ -64,7 +64,10 @@ def test_a_task_that_fails_puts_its_traceback_in_the_log(qapp):
         _wait_for(hub, qapp)
         text = hub._log.toPlainText()
         assert "ValueError: the census is short" in text
-        assert "✘ draw failed — see log above for details." in text
+        ## The line says why (the review of 2026-12-12), so the person need
+        ## not read the traceback to know.
+        assert ("✘ draw failed: the census is short — see the log above for "
+                "details.") in text
     finally:
         hub.close()
 

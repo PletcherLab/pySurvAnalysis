@@ -229,8 +229,10 @@ The Hub opens with nothing selected unless a path is given: choose **Open projec
 
 pySurv works the same on Windows, macOS and Linux, and a Project written on one opens on the others. A few things differ:
 
-- **Close a file in Excel before pySurv writes it.** Windows will not let pySurv write a results table, a report's PDF or `qc/remove_chambers.csv` while Excel or a PDF reader has it open. A run that finds one of its tables or figures open stops before it writes anything and names the file; a report whose PDF is open is written as Markdown only; the Chamber QC viewer keeps your clicks and asks you to close the file and save again. See *A file open in Excel* in [Troubleshooting](#troubleshooting).
-- **Names that work everywhere.** Windows does not allow `< > : " / \ | ? *` in a folder name, so a new member's name may not hold them. Windows and a Mac do not tell capitals apart: two Focuses called `Males` and `males` would share one results folder, so pySurv refuses them.
+- **Close a file in Excel before pySurv writes it.** Windows will not let pySurv write a results table, a report's PDF or `qc/remove_chambers.csv` while Excel or a PDF reader has it open. A run that finds one of its tables or figures open stops before it writes anything and names the file, and a task that fails at a file says which one, on its `✘` line in the log; a report whose PDF is open is written as Markdown only; the Chamber QC viewer keeps your clicks and asks you to close the file and save again. See *A file open in Excel* in [Troubleshooting](#troubleshooting).
+- **Names that work everywhere.** A name you give to something new, on any computer, must be one Windows can make: Windows does not allow `< > : " / \ | ? *` in a name, drops a space or a dot at its end, and keeps `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices. So a new member, a new Project folder or a new Focus (whose results go in `analysis/<focus>/`) may not be called `Con`. A folder already on disk is taken as it is. Windows and a Mac do not tell capitals apart either: two Focuses called `Males` and `males` would share one results folder, so pySurv refuses them.
+- **Result tables open in Excel as written.** The CSV tables a run writes are UTF-8 with a Byte Order Mark, which tells Excel their encoding, so `25°C` or `χ²` reads correctly when you double-click one.
+- **The same file on every computer.** Every text file pySurv writes (a config, a Run Summary, a report's Markdown, a table) ends its lines the same way on Windows, macOS and Linux, so a file saved on one computer differs from the same file saved on another only where its content does.
 - **`data_file:` with forward slashes.** A backslash separates folders only on Windows; *Validate YAMLs* warns about one. pySurv itself always writes forward slashes.
 - **CSV files from Excel** are read whether saved as *CSV UTF-8* or as plain *CSV (Comma delimited)*.
 
@@ -445,7 +447,7 @@ Cards whose controls have nothing to act on yet are **dimmed**, but stay usable.
 
 Below the strip is a tabbed dock:
 
-- **Output**, the first tab, which cannot be closed: the log of everything the Hub does. A task starts with a `▶ <name>` line, streams its progress, and ends with `✔` (completed) or `✘` (failed, with the error above it). Lines beginning `!` are warnings, and most are also shown in a message box.
+- **Output**, the first tab, which cannot be closed: the log of everything the Hub does. A task starts with a `▶ <name>` line, streams its progress, and ends with `✔` (completed) or `✘` (failed). A failed task's line says why, as `✘ <task> failed: <reason> — see the log above for details.`, with the error's full details above it. Lines beginning `!` are warnings, and most are also shown in a message box.
 - **Figure tabs**: each figure a task produces opens as its own tab (a zoomable image). Figure tabs can be closed individually and dragged to reorder.
 - At the top right, **Clear plot tabs** closes every figure tab and returns to Output, and **Clear output** erases the log.
 
@@ -475,7 +477,7 @@ During a Batch Run the **Suppress plot tabs during batch runs** box on the Batch
 
 Every analysis is run under a **Focus**, and everything it produces goes into that Focus's own folder, `analysis/<focus>/`, with the Focus's name at the end of every file name. Two Focuses of the same experiment never overwrite each other. A figure copied out of its folder still says which slice of the data it shows. Nothing is written outside the experiment directory except the Project-level files described at the end.
 
-`<focus>` below is the Focus name made safe for file names: any run of characters other than letters, digits, `.`, `_` and `-` becomes `_`. A Focus called `Crowding 20 v 40` writes to `analysis/Crowding_20_v_40/`. The default Focus writes to `analysis/Unfiltered/`.
+`<focus>` below is the Focus name made safe for file names: any run of characters other than letters, digits, `.`, `_` and `-` becomes `_`. A Focus called `Crowding 20 v 40` writes to `analysis/Crowding_20_v_40/`. The default Focus writes to `analysis/Unfiltered/`. A new Focus cannot be named for a Windows device (`Con`, `Nul`, `Com1` and the like): Windows cannot make that folder, and an experiment must open on every computer. A folder already on disk is taken as it is.
 
 ### An Experiment Directory
 
@@ -532,6 +534,8 @@ analysis/Crowding20v40/
 | `defined_<plot name>_<focus>.png` | A [Defined Plot](#defined-plots) drawn under this Focus |
 
 Only figures that were drawn are present. A figure that is Left Out, Not Applicable, or not offered to this Focus has no file, and a copy left by an earlier run is deleted. The same goes for a Defined Plot's figure that this run did not draw.
+
+Every CSV table below, and the Project's tables across experiments, is written as UTF-8 with a Byte Order Mark, so Excel shows `25°C` or `χ²` as written, with the same line ends on every computer.
 
 #### data_output/ (CSV)
 
@@ -594,7 +598,7 @@ The Project Report and the AI narrative are named after the Project's directory.
 ### Pitfalls
 
 - **Re-running replaces.** A new run of a Focus overwrites that Focus's previous files. Copy a folder elsewhere if you want to keep an earlier version.
-- **Open files.** If a figure is open in another program when a run tries to delete or overwrite it, the old file can be left in place.
+- **Open files.** On Windows, a run that finds one of its tables, figures or Run Summary open in another program (Excel, say) stops before it writes anything and names the file; close it and run again. A figure open elsewhere when a run deletes it as left out can be left in place.
 - **Moving the data file** does not move results. Results live under `analysis/`, not next to the data file.
 
 ### See also
@@ -2388,7 +2392,7 @@ A config written before Focuses existed that still has a top-level `factors:` bl
 
 The Focus name is shown exactly as typed. Folder and file names use a file-system-safe version of it: any run of characters other than letters, digits, `.`, `_` and `-` becomes `_`. A Focus called `Crowding 20v40` writes to `analysis/Crowding_20v40/`, and its files end in `_Crowding_20v40` (for example `plots/kaplan_meier_Crowding_20v40.png` and `run_summary_Crowding_20v40.json`). See [Where results are written](#outputs-layout).
 
-Two Focuses in one experiment cannot share a name or reduce to the same folder name. A Focus also cannot be named `plots`, `statistics` or `data_output`, because those names are reserved for results from before Focuses existed.
+Two Focuses in one experiment cannot share a name or reduce to the same folder name. A Focus also cannot be named `plots`, `statistics` or `data_output`, because those names are reserved for results from before Focuses existed. A new Focus cannot be named for a Windows device (`Con`, `Nul`, `Com1`, …): Windows cannot make its results folder, and an experiment must open on every computer.
 
 ### The Active Focus
 
@@ -2510,7 +2514,7 @@ Choose another member of the Project. Every one of its Focuses is checked agains
 
 ### Save and Cancel
 
-**Save** first takes the selected Focus exactly as the window shows it, then checks the whole set. Any problem is shown in a *Cannot save* message and the window stays open. Problems include a Focus with no factors, a factor ticked with no level ticked, a level listed twice, a `reference:` naming a level the factor does not keep, two Focuses with the same name or output folder, and a reserved name (`plots`, `statistics`, `data_output`). If any Focus still names a factor or level the data file does not contain, Save asks *Save blocked Focuses?*, listing them; Cancel keeps the window open so you can drop them. If all is well it:
+**Save** first takes the selected Focus exactly as the window shows it, then checks the whole set. Any problem is shown in a *Cannot save* message and the window stays open. Problems include a Focus with no factors, a factor ticked with no level ticked, a level listed twice, a `reference:` naming a level the factor does not keep, two Focuses with the same name or output folder, a reserved name (`plots`, `statistics`, `data_output`), and a new name Windows keeps for a device (`Con`, `Nul`, `Com1`, …). If any Focus still names a factor or level the data file does not contain, Save asks *Save blocked Focuses?*, listing them; Cancel keeps the window open so you can drop them. If all is well it:
 
 1. moves the results of every renamed Focus to its new folder,
 2. writes the complete `focuses:` block to `survival_config.yaml` (removing an old pre-Focus `factors:` block if there was one), and
@@ -6616,7 +6620,7 @@ uv run pysurvanalysis batch Projects/
 
 ## Troubleshooting
 
-This page collects the messages pySurv shows, grouped by where you meet them, each with its cause and fix. In the Hub, a warning appears in a message box and is copied to the output log with a leading `!`. A task that fails in the background (Run analysis, a script, a Batch Run) is logged with a leading `✘`. Text in angle brackets, like `<name>`, stands for your own folder, file, Focus or factor names.
+This page collects the messages pySurv shows, grouped by where you meet them, each with its cause and fix. In the Hub, a warning appears in a message box and is copied to the output log with a leading `!`. A task that fails in the background (Run analysis, a script, a Batch Run) is logged with a leading `✘`, as `✘ <task> failed: <reason> — see the log above for details.`; the reason is the message, and the lines above it hold the details. Text in angle brackets, like `<name>`, stands for your own folder, file, Focus or factor names.
 
 ### Finding the data file
 
@@ -6737,6 +6741,9 @@ The Focus cannot run as declared, and nothing was written. The reasons say which
 
 See [Analysed, Out of Date, Blocked and Orphaned results](#focus-status).
 
+**`Focus '<F>' cannot write its results to a folder named <F>: Windows keeps the name <F> for a device, and an experiment must open on every computer. Choose another name for the Focus.`**
+A Focus's results go in `analysis/<focus>/`, and Windows cannot make a folder called `Con`, `Prn`, `Aux`, `Nul`, `Com1`–`Com9` or `Lpt1`–`Lpt9`, in any capitals. Pick another name in the Focus window. The run says the same of such a Focus typed into the YAML by hand, before it writes anything. A folder already on disk is taken as it is.
+
 **`<experiment>: no Focus could be resolved — is the data file readable?`**
 The config declares no Focus, and the data file could not be read to build Unfiltered. Fix the data file first.
 
@@ -6834,8 +6841,14 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 
 **`Every directory in '<project>' already has a survival_config.yaml. …`** Nothing to initialize. Use *Create experiment…* for a new member.
 
-**`'<name>' cannot be a member's folder name: Windows does not allow : in a folder name, and a Project must open on every computer. …`**
-A new member's folder must be one Windows can hold, because a Project made on a Mac or on Linux is opened on Windows too. Windows does not allow `< > : " / \ | ? *` in a folder name, drops a space or a dot at its end, and keeps the names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices. Choose another name. When the name comes from a workbook (*Add experiment…*, *Reference data file…*), rename the workbook first: a Mac shows a `:` in a file name as `/`, so a workbook called `Females/20x` in the Finder is `Females:20x.xlsx`. A folder already on disk is taken as it is.
+**`'<name>' cannot be a member's folder name: it holds ":", which Windows does not allow in a name, and a Project must open on every computer. …`**
+A new member's folder must be one Windows can make, because a Project made on a Mac or on Linux is opened on Windows too. Windows does not allow `< > : " / \ | ? *` in a name, drops a space or a dot at its end, and keeps the names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices (*Windows keeps the name … for a device*). Choose another name. When the name comes from a workbook (*Add experiment…*, *Reference data file…*), rename the workbook first: a Mac shows a `:` in a file name as `/`, so a workbook called `Females/20x` in the Finder is `Females:20x.xlsx`. A folder already on disk is taken as it is.
+
+**`'<name>' cannot be a new folder's name: … and a Project must open on every computer. Choose another name.`**
+*Create project…* makes the folder you typed, and it must be one Windows can make, for the same reasons. A folder already on disk is taken as it is.
+
+**`'<file>' cannot be copied into the Project: … Rename the file and add it again.`**
+*Add data file…* copies the workbook into the member's `data/` under its own name, which Windows must be able to open. Rename it (on a Mac, a name shown with a `/`), then add it again.
 
 **`<folder> has no data/ subdirectory.`** / **`No .xlsx file in <folder>/data.`** *Add directory…* expects an experiment folder with a workbook in `data/`.
 
@@ -6850,6 +6863,9 @@ A new member's folder must be one Windows can hold, because a Project made on a 
 ### A file open in Excel
 
 Windows will not let a program write a file that Excel, or a PDF reader, has open. Close the file and try again.
+
+**`✘ <task> failed: <file> could not be written: it may be open in another program, such as Excel. Close it and run again. — see the log above for details.`** (Windows)
+A task stopped at a file it could not write. Close that file in Excel, or whichever program has it open, and run the task again.
 
 **`Nothing was written: <files> in <folder> cannot be written over. Close them in Excel, or whichever program has them open, and run again.`**
 A result of this Focus (a table in `data_output/` or `statistics/`, a figure, or its Run Summary) is open in another program, or is read-only. The run stops before it writes anything, so the folder still holds the last run's results, all of a piece. Close the file and run again.

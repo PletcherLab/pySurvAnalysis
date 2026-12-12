@@ -61,7 +61,7 @@ A config written before Focuses existed that still has a top-level `factors:` bl
 
 The Focus name is shown exactly as typed. Folder and file names use a file-system-safe version of it: any run of characters other than letters, digits, `.`, `_` and `-` becomes `_`. A Focus called `Crowding 20v40` writes to `analysis/Crowding_20v40/`, and its files end in `_Crowding_20v40` (for example `plots/kaplan_meier_Crowding_20v40.png` and `run_summary_Crowding_20v40.json`). See [Where results are written](help:outputs-layout).
 
-Two Focuses in one experiment cannot share a name or reduce to the same folder name. A Focus also cannot be named `plots`, `statistics` or `data_output`, because those names are reserved for results from before Focuses existed.
+Two Focuses in one experiment cannot share a name or reduce to the same folder name. A Focus also cannot be named `plots`, `statistics` or `data_output`, because those names are reserved for results from before Focuses existed. A new Focus cannot be named for a Windows device (`Con`, `Nul`, `Com1`, …): Windows cannot make its results folder, and an experiment must open on every computer.
 
 ## The Active Focus
 

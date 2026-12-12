@@ -471,7 +471,8 @@ def _record_not_applicable(experiment, focus, items: list[tuple[str, str]]) -> N
         if (action, reason) not in seen:
             recorded.append({"action": action, "reason": reason})
             seen.add((action, reason))
-    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8",
+                    newline="\n")
 
 
 def run_experiment_script(experiment, steps, log=None, figure=None,

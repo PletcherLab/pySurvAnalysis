@@ -308,7 +308,7 @@ def _save(project, out: dict[str, str], sources: dict, provider) -> Path:
                              "runs": {k: sources[k][2] for k in sources}}
     path = narrative_path(project)
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False),
-                    encoding="utf-8")
+                    encoding="utf-8", newline="\n")
     return path
 
 

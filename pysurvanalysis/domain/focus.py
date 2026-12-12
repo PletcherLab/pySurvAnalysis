@@ -37,10 +37,13 @@ from __future__ import annotations
 import copy
 import difflib
 import itertools
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
+
+from labkit.names import name_problem
 
 #: The Focus every config without a ``focuses:`` block has. Named for what it
 #: is rather than ``All``, which would collide with "run under all Focuses".
@@ -273,6 +276,24 @@ def slugify(name: str) -> str:
     """
     slug = _SLUG_BAD.sub("_", str(name).strip()).strip("._")
     return slug or "focus"
+
+
+def folder_problem(focus: "Focus", folder: str | Path) -> str:
+    """Why *focus*'s results cannot go in *folder*, a folder not made yet, as
+    a sentence; ``""`` when they can.
+
+    The slug keeps only letters, digits, ``.``, ``_`` and ``-``, but a Focus
+    called ``Con`` still makes ``analysis/Con/``, which Windows keeps for a
+    device: an experiment made on a Mac or on Linux is opened on Windows too,
+    so a new folder must be one Windows can make (Scott, 2026-12-12). A folder
+    already on disk is taken as it is.
+    """
+    why = name_problem(focus.slug)
+    if not why or os.path.lexists(folder):
+        return ""
+    return (f"Focus {focus.name!r} cannot write its results to a folder named "
+            f"{focus.slug}: {why}, and an experiment must open on every "
+            f"computer. Choose another name for the Focus.")
 
 
 @dataclass
@@ -987,6 +1008,21 @@ def output_name(stem: str, focus: Focus | str, suffix: str) -> str:
 
 def summary_filename(focus: Focus | str) -> str:
     return output_name("run_summary", focus, ".json")
+
+
+#: The encoding of every result table: UTF-8 with a Byte Order Mark. Excel
+#: opens a CSV without one in the PC's own encoding, so ``25°C`` or ``τ``
+#: showed as ``25Â°C`` (Scott, 2026-12-12). pandas, and LabData, skip the mark.
+TABLE_ENCODING = "utf-8-sig"
+
+
+def write_table(frame, path: str | Path) -> Path:
+    """Write a result table people open — ``data_output/``, ``statistics/``,
+    the Project's tests across experiments — as UTF-8 with a Byte Order Mark,
+    with ``\\n`` line ends on every system. Never an input pySurv reads back
+    (``remove_chambers.csv`` is not a result)."""
+    frame.to_csv(path, index=False, encoding=TABLE_ENCODING, lineterminator="\n")
+    return Path(path)
 
 
 class FocusOutputs:

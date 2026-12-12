@@ -65,6 +65,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from labkit.names import name_problem
 from labkit.ui import excepthook, tiles
 from labkit.ui import settings as ui_settings
 from labkit.ui.icons import configure_identity, icon
@@ -2036,9 +2037,11 @@ class HubWindow(QMainWindow):
         self._worker_is_batch = batch
         self._log.append_line(f"▶ {name}")
         ## A task may return figures, each a tab in the dock; a failure's
-        ## traceback goes to the log, and the line under it says so.
-        worker = TaskWorker(name, fn, figures=True,
-                            failure_text="{task} failed — see log above for details.")
+        ## traceback goes to the log, and the line under it says why, in one
+        ## line (on Windows, a file open in Excel is named, with what to do).
+        worker = TaskWorker(
+            name, fn, figures=True,
+            failure_text="{task} failed: {reason} — see the log above for details.")
         ## append_STREAM: log_text carries raw stdout chunks, and `print`
         ## writes its text and its terminator separately. Treating each chunk
         ## as a finished line put a blank row after every printed line and
@@ -2810,6 +2813,14 @@ class HubWindow(QMainWindow):
             return
         if target.exists():
             self._warn(f"{target} already exists — nothing was copied.")
+            return
+        why = name_problem(source.name)
+        if why:
+            ## A Mac shows a ":" in a file name as "/": "Females/20x" in the
+            ## Finder is Females:20x.xlsx, which Windows cannot open.
+            self._warn(f"'{source.name}' cannot be copied into the Project: "
+                       f"{why}, and a Project must open on every computer. "
+                       f"Rename the file and add it again.")
             return
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
