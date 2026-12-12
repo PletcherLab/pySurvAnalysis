@@ -471,8 +471,8 @@ class QcViewerWindow(QMainWindow):
         choice = self._ask_unsaved()
         if choice == "cancel":
             return False
-        if choice == "save":
-            self._write(self._group)
+        if choice == "save" and self._try_write(self._group) is None:
+            return False                    # not saved: keep the clicks, stay
         return True
 
     def _on_group_changed(self, index: int) -> None:
@@ -673,6 +673,24 @@ class QcViewerWindow(QMainWindow):
         self.exclusionsSaved.emit(group)
         return path
 
+    def _try_write(self, group: str) -> Path | None:
+        """:meth:`_write`, or None with the reason shown and the clicks kept.
+
+        On Windows a ``remove_chambers.csv`` open in Excel cannot be written.
+        That was an exception escaping a slot: a viewer started on its own
+        closed, and the chambers clicked were lost with it.
+        """
+        try:
+            return self._write(group)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(
+                self, "Exclusions not saved",
+                f"Could not save group '{group}' to "
+                f"{exclusions.exclusions_path(self._project_dir)}:\n{exc}\n\n"
+                f"If that file is open in Excel or another program, close it "
+                f"and save again. The chambers you clicked are kept.")
+            return None
+
     def _save_exclusions(self) -> None:
         if self._project_dir is None:
             return
@@ -684,7 +702,9 @@ class QcViewerWindow(QMainWindow):
         if not ok or not group.strip():
             return
         group = group.strip()
-        path = self._write(group)
+        path = self._try_write(group)
+        if path is None:
+            return
         QMessageBox.information(
             self, "Saved",
             f"Saved {len(self._excluded)} chamber(s) to {path.name} (group '{group}').",

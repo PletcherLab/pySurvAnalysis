@@ -30,6 +30,7 @@ Without a subcommand, launches the Hub.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -275,7 +276,26 @@ def _cmd_upgrade(args: argparse.Namespace) -> int:
     return 0
 
 
+def _utf8_output() -> None:
+    """Print UTF-8 when the output is not already.
+
+    Windows writes a file or a pipe in its ANSI code page (Windows-1252),
+    which has no ``→`` or ``─``: ``pysurvanalysis run … > log.txt`` stopped
+    with a UnicodeEncodeError at the first one the log printed. A console, and
+    Linux and macOS, are UTF-8 already, and an encoding the person chose with
+    ``PYTHONIOENCODING`` is left alone.
+    """
+    if os.environ.get("PYTHONIOENCODING"):
+        return
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower()
+        if encoding.replace("-", "").replace("_", "") != "utf8" \
+                and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main() -> None:
+    _utf8_output()
     parser = argparse.ArgumentParser(
         prog="pysurvanalysis",
         description=f"{APP_NAME} — survival analysis pipeline + apps",

@@ -34,7 +34,7 @@ The intro line at the top names the data file the factors come from. Below it th
 
 ## Name
 
-The **Name:** field renames the selected Focus. The list updates as you type. If you clear the field, the Focus keeps its previous name. Renaming here is safe. When you save, the Focus's results folder `analysis/<old>/` is moved to `analysis/<new>/` and the name suffix of every file in it is renamed, so nothing becomes orphaned. The save is refused if the new folder already exists (`analysis/<new>/ already exists; delete or adopt it before renaming…`).
+The **Name:** field renames the selected Focus. The list updates as you type. If you clear the field, the Focus keeps its previous name. Renaming here is safe. When you save, the Focus's results folder `analysis/<old>/` is moved to `analysis/<new>/` and the name suffix of every file in it is renamed, so nothing becomes orphaned. The save is refused if the new folder already exists (`analysis/<new>/ already exists; delete or adopt it before renaming…`). A rename that changes only capitals (`males` to `Males`) renames the folder and its files too, on Windows and a Mac as on Linux.
 
 ## The factor boxes
 

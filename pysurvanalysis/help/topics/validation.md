@@ -40,7 +40,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `focuses:` must be a mapping of Focus name → {factors: …}. `` | Each Focus is a name followed by an indented body. |
 | `A Focus has an empty name.` | Give it a name. |
 | `Focus '…' would write to analysis/<slug>/, which is reserved for pre-Focus results; rename it.` | `plots`, `statistics` and `data_output` cannot be Focus names. |
-| `Focus '…' and Focus '…' would write to the same output directory (<slug>); rename one.` | Two names that differ only in characters replaced in folder names (spaces, slashes, etc.) clash. Rename one. |
+| `Focus '…' and Focus '…' would write to the same output directory (<slug>); rename one.` | Two names that differ only in characters replaced in folder names (spaces, slashes, etc.), or only in capitals, clash: Windows and a Mac do not tell `Males` from `males`. Rename one. |
 | `` Focus '…' must be a mapping with a `factors:` key. `` | Add a `factors:` block. |
 | `` Focus '…' names no factors — give `factors:` at least one factor with its levels. `` | List at least one factor. |
 | `Focus '…': factor '…' lists no levels.` | Give the factor at least one level. |

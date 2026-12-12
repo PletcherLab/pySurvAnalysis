@@ -5,7 +5,7 @@ This page collects the messages pySurv shows, grouped by where you meet them, ea
 ## Finding the data file
 
 **`<name>: no .xlsx/.csv/.tsv found in <folder> or its data/ subdirectory.`**
-The experiment folder has no data file. Put the workbook or CSV in the folder's `data/` subfolder or at its root. (Excel lock files starting `~$` and `remove_chambers.csv` are ignored.)
+The experiment folder has no data file. Put the workbook or CSV in the folder's `data/` subfolder or at its root. (Excel lock files starting `~$`, the `._` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are ignored.)
 
 **`<name>: 2 data files in data (a.xlsx, b.xlsx). Name one with` `data_file:` `in survival_config.yaml.`**
 More than one candidate file was found, and the app never guesses. Add `data_file: data/a.xlsx` to the config, or move the extra file out. `data/` is searched before the folder root. The Batch preflight shows the same problem as "N data files in data/ (…) — which is the experiment?".
@@ -99,7 +99,7 @@ The `reference:` must name a level the Focus keeps, for a factor it names. See [
 A Focus cannot be named `plots`, `statistics` or `data_output`.
 
 **`Focus '<A>' and Focus '<B>' would write to the same output directory (<slug>); rename one.`**
-Two names that differ only in spaces or punctuation produce the same folder name. Rename one.
+Two names that differ only in spaces, punctuation or capitals produce the same folder name: Windows and a Mac do not tell `analysis/Males/` from `analysis/males/`. Rename one.
 
 **`project.yaml:` `defaults: focuses:` `is ignored — a member never inherits Focuses.`**
 Focuses belong to each member. Remove the block and use *Copy Focuses from…* in the [Focus window](help:focus-window).
@@ -218,6 +218,9 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 
 **`Every directory in '<project>' already has a survival_config.yaml. …`** Nothing to initialize. Use *Create experiment…* for a new member.
 
+**`'<name>' cannot be a member's folder name: Windows does not allow : in a folder name, and a Project must open on every computer. …`**
+A new member's folder must be one Windows can hold, because a Project made on a Mac or on Linux is opened on Windows too. Windows does not allow `< > : " / \ | ? *` in a folder name, drops a space or a dot at its end, and keeps the names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices. Choose another name. When the name comes from a workbook (*Add experiment…*, *Reference data file…*), rename the workbook first: a Mac shows a `:` in a file name as `/`, so a workbook called `Females/20x` in the Finder is `Females:20x.xlsx`. A folder already on disk is taken as it is.
+
 **`<folder> has no data/ subdirectory.`** / **`No .xlsx file in <folder>/data.`** *Add directory…* expects an experiment folder with a workbook in `data/`.
 
 **`Create or select a Project first — a member's defaults are inherited from its project.yaml.`** Member actions need a Project selected.
@@ -227,6 +230,29 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 **`A task is already running.`** Wait for the current task to finish (watch the log).
 
 **`Load an experiment first.`** Double-click a member in the Project panel's members table, or select a standalone experiment folder.
+
+## A file open in Excel
+
+Windows will not let a program write a file that Excel, or a PDF reader, has open. Close the file and try again.
+
+**`Nothing was written: <files> in <folder> cannot be written over. Close them in Excel, or whichever program has them open, and run again.`**
+A result of this Focus (a table in `data_output/` or `statistics/`, a figure, or its Run Summary) is open in another program, or is read-only. The run stops before it writes anything, so the folder still holds the last run's results, all of a piece. Close the file and run again.
+
+**`analysis/<old>/ could not be renamed to analysis/<new>/ (…). Close any of its files open in Excel or another program, and try again.`**
+Renaming a Focus moves its results folder, and Windows will not rename a folder while one of its files is open. The folder is left as it was. Close the file and save the Focuses again.
+
+**`<file> cannot be moved (…). Close it in Excel, or whichever program has it open, and add it again; nothing was moved.`**
+*Add experiment…* moves a workbook that lies loose in the Project into the new member's `data/`, and Windows will not move a workbook Excel has open. Close it and add it again.
+
+**`Exclusions not saved`** (Chamber QC viewer)
+`qc/remove_chambers.csv` could not be written, usually because it is open in Excel. The chambers you clicked are kept, and the viewer stays open. Close the file and save again.
+
+**`The PDF report … could not be written (…); writing the Markdown only.`** (log)
+The report's PDF is open in a PDF reader. The Markdown report is written; close the PDF and run the report again.
+
+## Still stuck? Ask Claude
+
+Press **Chat with Claude…** at the top of the Lab Hub, choose the folder you are working in, and tell Claude what you were doing and the message you saw, word for word. Claude can read your folder and the lab's help and guides, explain what the message means and what to do next, and do the work with you. It asks before it saves anything, and it never changes anything already filed or writes in the Lab Data Store. A Chat needs Claude Code on the computer, signed in to your own Claude account (see the Lab Hub's help, *Chat with Claude*). If it does not help, ask the person who looks after the lab's software.
 
 ## See also
 

@@ -221,7 +221,7 @@ def _discover_csv(path: Path, opts: dict) -> DiscoveredDesign:
 
     if fmt == "long":
         sep = "\t" if path.suffix.lower() == ".tsv" else ","
-        raw = pd.read_csv(path, sep=sep)
+        raw = data_loader.read_csv(path, sep=sep)
         factor_cols = opts.get("factor_cols") or [
             c for c in raw.columns if c not in {time_col, event_col}]
         if time_col in raw.columns and event_col in raw.columns:
@@ -527,10 +527,14 @@ def validate_focus_block(config: dict) -> list[str]:
         if slug.lower() in RESERVED_SLUGS:
             problems.append(f"{label} would write to analysis/{slug}/, which is "
                             f"reserved for pre-Focus results; rename it.")
-        if slug in slugs:
-            problems.append(f"{label} and Focus {slugs[slug]!r} would write to the "
-                            f"same output directory ({slug}); rename one.")
-        slugs[slug] = str(name)
+        ## Compared without case: on Windows and macOS `analysis/Males/` and
+        ## `analysis/males/` are one folder, and the two Focuses' files in it
+        ## would overwrite each other.
+        if slug.casefold() in slugs:
+            problems.append(f"{label} and Focus {slugs[slug.casefold()]!r} would "
+                            f"write to the same output directory ({slug}); "
+                            f"rename one.")
+        slugs[slug.casefold()] = str(name)
         if not isinstance(body, dict):
             problems.append(f"{label} must be a mapping with a `factors:` key.")
             continue

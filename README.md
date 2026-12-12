@@ -50,8 +50,9 @@ about it. Without an outside `data_file:`, nothing changes
 
 A recording's folder can say what the recording is, in the person's own words,
 in an optional `about:` section of its `survival_config.yaml`: a title, why it
-was run, who ran it, the flies, the protocol, and what each level of each
-factor means. `pysurv-config` edits it for one folder, even one that holds
+was run, who ran it, the flies and their genotype, the protocol, and what each
+level of each factor means. Opened from the Lab Hub, the **Genotype** box offers
+the lab's list of genotypes; otherwise you type the name. `pysurv-config` edits it for one folder, even one that holds
 only a DLife workbook and no config yet, and shows the workbook's design
 beside it. It writes `about:` and nothing else:
 
@@ -98,9 +99,41 @@ for Focuses.
 
 ## Install
 
+In the lab, the Lab Hub builds and starts pySurv from its card. The full setup
+of a computer is in the Lab Hub's user guide, chapter 2, "Setting up a
+computer" (`PletcherLabHub/docs/user-guide/2-running-the-lab-hub.md`). In short:
+
+- Install **git** and **[uv](https://docs.astral.sh/uv/)**, and have a GitHub
+  account with access to the lab's private repositories (the Lab Hub,
+  pyLabKit, pyEggs, pyConEx and LabData are private).
+- Clone this repository into a **Software Folder** beside **pyLabKit**, the
+  library the analysis apps share. Its folder must be named exactly `pyLabKit`:
+  `pyproject.toml` finds it at `../pyLabKit`.
+- Keep the Software Folder out of any online, synced folder (OneDrive, iCloud
+  Drive, including a Mac's synced Desktop and Documents, Dropbox, Google Drive):
+  syncing makes building and running the apps slow, and can lock or half-sync
+  files. Use `C:\LabSoftware` on Windows, and `~/LabSoftware` on a Mac.
+
+The same commands work in PowerShell on Windows and in Terminal on a Mac or
+Linux:
+
 ```bash
+cd C:\LabSoftware        # on a Mac or Linux: cd ~/LabSoftware
+git clone -b alpha_trial https://github.com/spletcher1/pyLabKit.git
+git clone -b alpha_trial https://github.com/spletcher1/pySurvAnalysis.git
+cd pySurvAnalysis
 uv sync
+uv run pysurv            # the Hub
 ```
+
+On Windows and a Mac:
+
+- **Close a file in Excel before pySurv writes it.** Windows will not let it
+  write a results table or `qc/remove_chambers.csv` that Excel has open. A run
+  that finds one open stops before writing anything and names the file.
+- **Names must work everywhere.** A new member's folder name may not hold
+  `< > : " / \ | ? *`, and two Focuses whose names differ only in capitals are
+  refused: Windows and a Mac would give them one results folder.
 
 ## Use
 
@@ -228,6 +261,19 @@ never disagree. Every report names its Focus and describes the slice. An opt-in
 AI narrative adds a paragraph per Focus plus a labelled, explicitly qualitative
 across-Focuses paragraph — it summarizes the saved numbers and never computes
 its own.
+
+## Stuck?
+
+Ask Claude. Press **Chat with Claude…** at the top of the Lab Hub, choose the
+folder you are working in, and tell Claude what you were doing and the message
+you saw, word for word. Claude can read your folder and the lab's help and
+guides, explain what the message means and what to do next, and do the work
+with you. It asks before it saves anything, and it never changes anything
+already filed or writes in the Lab Data Store. A Chat needs Claude Code on the
+computer, signed in to your own Claude account (see the Lab Hub's help, Chat
+with Claude). If it does not help, ask the person who looks after the lab's
+software. The in-app manual (**F1**) has a Troubleshooting page listing every
+message.
 
 ## Tests
 

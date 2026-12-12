@@ -178,7 +178,9 @@ pySurv is a Python application with a Qt interface. It runs on Windows, macOS an
 
 ### Installing
 
-1. Install uv once, if you do not have it:
+In the lab, the Lab Hub normally does this for you: it fetches pySurv, builds its environment and starts it from its card. The full setup of a computer (what to install, signing in to GitHub, every repository) is in the Lab Hub's user guide, chapter 2, *Setting up a computer* (`PletcherLabHub/docs/user-guide/2-running-the-lab-hub.md`). In short:
+
+1. Install **git** (on Windows, Git for Windows from git-scm.com; on a Mac, type `xcode-select --install` in Terminal) and **uv**, then open a new PowerShell or Terminal window so it finds them:
 
 ```
 ## Windows (PowerShell)
@@ -188,13 +190,19 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-2. Get the code and create the environment. From the folder you want it in:
+2. Have a **GitHub account with access to the lab's private repositories**: the Lab Hub, pyLabKit, pyEggs, pyConEx and LabData are private. Ask the person who looks after the lab's software.
+
+3. Make a **Software Folder** on the computer's own disk, and clone pySurv into it beside **pyLabKit**, the library the lab's analysis apps share. The library's folder must be named exactly `pyLabKit`: pySurv finds it at `../pyLabKit`. The commands are the same in PowerShell on Windows and in Terminal on a Mac or Linux:
 
 ```
-git clone https://github.com/PletcherLab/pySurvAnalysis
+cd C:\LabSoftware            # on a Mac or Linux: cd ~/LabSoftware
+git clone -b alpha_trial https://github.com/spletcher1/pyLabKit.git
+git clone -b alpha_trial https://github.com/spletcher1/pySurvAnalysis.git
 cd pySurvAnalysis
 uv sync
 ```
+
+Keep the Software Folder out of any online, synced folder, such as OneDrive, iCloud Drive (including a Mac's Desktop and Documents when they are synced), Dropbox or Google Drive: syncing makes building and running the apps slow, and can lock or half-sync files. Use `C:\LabSoftware` on Windows, and a folder `LabSoftware` in your home folder on a Mac.
 
 `uv sync` creates a `.venv` folder inside the repository and installs everything the app needs: lifelines (Kaplan-Meier, log-rank, Cox models), statsmodels (the RMST regressions), scipy, numpy and pandas, matplotlib and plotnine (figures), openpyxl (DLife workbooks), reportlab (PDF reports), PyQt6 with its theme and icon packages, PyYAML, and the anthropic and openai client libraries used only by the optional [AI narrative](#ai-narrative).
 
@@ -216,6 +224,15 @@ From the repository folder:
 | `uv run python main.py` | The Hub (the same program, through the script in the repository) |
 
 The Hub opens with nothing selected unless a path is given: choose **Open project…** on the Project panel, or **Recent** to the right of the output area's clear buttons. Everything else — analysis, figures, reports, scripts, batches — is done from the Hub. The same work can also be run without the interface; see [Command-line use](#command-line).
+
+### On Windows and a Mac
+
+pySurv works the same on Windows, macOS and Linux, and a Project written on one opens on the others. A few things differ:
+
+- **Close a file in Excel before pySurv writes it.** Windows will not let pySurv write a results table, a report's PDF or `qc/remove_chambers.csv` while Excel or a PDF reader has it open. A run that finds one of its tables or figures open stops before it writes anything and names the file; a report whose PDF is open is written as Markdown only; the Chamber QC viewer keeps your clicks and asks you to close the file and save again. See *A file open in Excel* in [Troubleshooting](#troubleshooting).
+- **Names that work everywhere.** Windows does not allow `< > : " / \ | ? *` in a folder name, so a new member's name may not hold them. Windows and a Mac do not tell capitals apart: two Focuses called `Males` and `males` would share one results folder, so pySurv refuses them.
+- **`data_file:` with forward slashes.** A backslash separates folders only on Windows; *Validate YAMLs* warns about one. pySurv itself always writes forward slashes.
+- **CSV files from Excel** are read whether saved as *CSV UTF-8* or as plain *CSV (Comma delimited)*.
 
 ### The manual
 
@@ -610,7 +627,7 @@ Each Experiment Directory has exactly one data file. The app looks for it in thi
 2. Otherwise, any `.xlsx`, `.csv` or `.tsv` in the `data/` subdirectory.
 3. Otherwise, any such file at the directory root.
 
-The search stops at the first place that holds anything. A `data/` folder that exists but cannot be listed (permissions) stops it too: the member is blocked as `unreadable`, and a file at the root is never read in its place. If that place holds **more than one** candidate, the app refuses to guess and the member is *Blocked* until you name one with `data_file:` (the **Set data file…** button in the Project panel's *Experiment configs…* dialog writes this key for you). Excel lock files (`~$…`) and `remove_chambers.csv` are never treated as data.
+The search stops at the first place that holds anything. A `data/` folder that exists but cannot be listed (permissions) stops it too: the member is blocked as `unreadable`, and a file at the root is never read in its place. If that place holds **more than one** candidate, the app refuses to guess and the member is *Blocked* until you name one with `data_file:` (the **Set data file…** button in the Project panel's *Experiment configs…* dialog writes this key for you). Excel lock files (`~$…`), the `._…` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are never treated as data.
 
 ### The DLife workbook (.xlsx)
 
@@ -660,7 +677,7 @@ There is one column per plot. **Row 1** holds the plot's name. From **row 6** do
 
 ### CSV/TSV, long format
 
-One row per individual. `.csv` is comma-separated and `.tsv` is tab-separated.
+One row per individual. `.csv` is comma-separated and `.tsv` is tab-separated. A file is read as UTF-8, with or without a Byte Order Mark (Excel's *CSV UTF-8*), or else as Windows-1252, which Excel on a Windows PC uses for plain *CSV (Comma delimited)*, so a level such as `25°C` reads either way. The same holds for the wide layout below.
 
 ```
 Age,Event,Sex,Genotype
@@ -1560,7 +1577,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `focuses:` must be a mapping of Focus name → {factors: …}. `` | Each Focus is a name followed by an indented body. |
 | `A Focus has an empty name.` | Give it a name. |
 | `Focus '…' would write to analysis/<slug>/, which is reserved for pre-Focus results; rename it.` | `plots`, `statistics` and `data_output` cannot be Focus names. |
-| `Focus '…' and Focus '…' would write to the same output directory (<slug>); rename one.` | Two names that differ only in characters replaced in folder names (spaces, slashes, etc.) clash. Rename one. |
+| `Focus '…' and Focus '…' would write to the same output directory (<slug>); rename one.` | Two names that differ only in characters replaced in folder names (spaces, slashes, etc.), or only in capitals, clash: Windows and a Mac do not tell `Males` from `males`. Rename one. |
 | `` Focus '…' must be a mapping with a `factors:` key. `` | Add a `factors:` block. |
 | `` Focus '…' names no factors — give `factors:` at least one factor with its levels. `` | List at least one factor. |
 | `Focus '…': factor '…' lists no levels.` | Give the factor at least one level. |
@@ -2436,7 +2453,7 @@ The intro line at the top names the data file the factors come from. Below it th
 
 ### Name
 
-The **Name:** field renames the selected Focus. The list updates as you type. If you clear the field, the Focus keeps its previous name. Renaming here is safe. When you save, the Focus's results folder `analysis/<old>/` is moved to `analysis/<new>/` and the name suffix of every file in it is renamed, so nothing becomes orphaned. The save is refused if the new folder already exists (`analysis/<new>/ already exists; delete or adopt it before renaming…`).
+The **Name:** field renames the selected Focus. The list updates as you type. If you clear the field, the Focus keeps its previous name. Renaming here is safe. When you save, the Focus's results folder `analysis/<old>/` is moved to `analysis/<new>/` and the name suffix of every file in it is renamed, so nothing becomes orphaned. The save is refused if the new folder already exists (`analysis/<new>/ already exists; delete or adopt it before renaming…`). A rename that changes only capitals (`males` to `Males`) renames the folder and its files too, on Windows and a Mac as on Linux.
 
 ### The factor boxes
 
@@ -6604,7 +6621,7 @@ This page collects the messages pySurv shows, grouped by where you meet them, ea
 ### Finding the data file
 
 **`<name>: no .xlsx/.csv/.tsv found in <folder> or its data/ subdirectory.`**
-The experiment folder has no data file. Put the workbook or CSV in the folder's `data/` subfolder or at its root. (Excel lock files starting `~$` and `remove_chambers.csv` are ignored.)
+The experiment folder has no data file. Put the workbook or CSV in the folder's `data/` subfolder or at its root. (Excel lock files starting `~$`, the `._` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are ignored.)
 
 **`<name>: 2 data files in data (a.xlsx, b.xlsx). Name one with` `data_file:` `in survival_config.yaml.`**
 More than one candidate file was found, and the app never guesses. Add `data_file: data/a.xlsx` to the config, or move the extra file out. `data/` is searched before the folder root. The Batch preflight shows the same problem as "N data files in data/ (…) — which is the experiment?".
@@ -6698,7 +6715,7 @@ The `reference:` must name a level the Focus keeps, for a factor it names. See [
 A Focus cannot be named `plots`, `statistics` or `data_output`.
 
 **`Focus '<A>' and Focus '<B>' would write to the same output directory (<slug>); rename one.`**
-Two names that differ only in spaces or punctuation produce the same folder name. Rename one.
+Two names that differ only in spaces, punctuation or capitals produce the same folder name: Windows and a Mac do not tell `analysis/Males/` from `analysis/males/`. Rename one.
 
 **`project.yaml:` `defaults: focuses:` `is ignored — a member never inherits Focuses.`**
 Focuses belong to each member. Remove the block and use *Copy Focuses from…* in the [Focus window](#focus-window).
@@ -6817,6 +6834,9 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 
 **`Every directory in '<project>' already has a survival_config.yaml. …`** Nothing to initialize. Use *Create experiment…* for a new member.
 
+**`'<name>' cannot be a member's folder name: Windows does not allow : in a folder name, and a Project must open on every computer. …`**
+A new member's folder must be one Windows can hold, because a Project made on a Mac or on Linux is opened on Windows too. Windows does not allow `< > : " / \ | ? *` in a folder name, drops a space or a dot at its end, and keeps the names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9` for devices. Choose another name. When the name comes from a workbook (*Add experiment…*, *Reference data file…*), rename the workbook first: a Mac shows a `:` in a file name as `/`, so a workbook called `Females/20x` in the Finder is `Females:20x.xlsx`. A folder already on disk is taken as it is.
+
 **`<folder> has no data/ subdirectory.`** / **`No .xlsx file in <folder>/data.`** *Add directory…* expects an experiment folder with a workbook in `data/`.
 
 **`Create or select a Project first — a member's defaults are inherited from its project.yaml.`** Member actions need a Project selected.
@@ -6826,6 +6846,29 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 **`A task is already running.`** Wait for the current task to finish (watch the log).
 
 **`Load an experiment first.`** Double-click a member in the Project panel's members table, or select a standalone experiment folder.
+
+### A file open in Excel
+
+Windows will not let a program write a file that Excel, or a PDF reader, has open. Close the file and try again.
+
+**`Nothing was written: <files> in <folder> cannot be written over. Close them in Excel, or whichever program has them open, and run again.`**
+A result of this Focus (a table in `data_output/` or `statistics/`, a figure, or its Run Summary) is open in another program, or is read-only. The run stops before it writes anything, so the folder still holds the last run's results, all of a piece. Close the file and run again.
+
+**`analysis/<old>/ could not be renamed to analysis/<new>/ (…). Close any of its files open in Excel or another program, and try again.`**
+Renaming a Focus moves its results folder, and Windows will not rename a folder while one of its files is open. The folder is left as it was. Close the file and save the Focuses again.
+
+**`<file> cannot be moved (…). Close it in Excel, or whichever program has it open, and add it again; nothing was moved.`**
+*Add experiment…* moves a workbook that lies loose in the Project into the new member's `data/`, and Windows will not move a workbook Excel has open. Close it and add it again.
+
+**`Exclusions not saved`** (Chamber QC viewer)
+`qc/remove_chambers.csv` could not be written, usually because it is open in Excel. The chambers you clicked are kept, and the viewer stays open. Close the file and save again.
+
+**`The PDF report … could not be written (…); writing the Markdown only.`** (log)
+The report's PDF is open in a PDF reader. The Markdown report is written; close the PDF and run the report again.
+
+### Still stuck? Ask Claude
+
+Press **Chat with Claude…** at the top of the Lab Hub, choose the folder you are working in, and tell Claude what you were doing and the message you saw, word for word. Claude can read your folder and the lab's help and guides, explain what the message means and what to do next, and do the work with you. It asks before it saves anything, and it never changes anything already filed or writes in the Lab Data Store. A Chat needs Claude Code on the computer, signed in to your own Claude account (see the Lab Hub's help, *Chat with Claude*). If it does not help, ask the person who looks after the lab's software.
 
 ### See also
 

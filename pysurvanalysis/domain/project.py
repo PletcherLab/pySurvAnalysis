@@ -35,6 +35,49 @@ class ProjectError(RuntimeError):
     """A problem that prevents a Project being loaded or run."""
 
 
+#: What a folder name on Windows may not hold. A Project made on a Mac or on
+#: Linux is opened on Windows too, from the Lab Data Store or a share.
+_NOT_ON_WINDOWS = frozenset('<>:"/\\|?*') | {chr(c) for c in range(32)}
+_WINDOWS_DEVICES = frozenset({"CON", "PRN", "AUX", "NUL",
+                              *(f"COM{i}" for i in range(1, 10)),
+                              *(f"LPT{i}" for i in range(1, 10))})
+
+
+#: Windows cannot move a file another program has open (:func:`_refuse_if_open`).
+_WINDOWS = os.name == "nt"
+
+
+def _refuse_if_open(path: Path) -> None:
+    """Refuse to move *path* while another program has it open.
+
+    On Windows a workbook open in Excel cannot be moved or deleted, and
+    ``shutil.move`` then copied it into the member and failed to delete the
+    original: two copies in the Project, and a member with no config. A file
+    Excel holds cannot be opened for writing either, which is the check.
+    """
+    try:
+        with open(path, "r+b"):
+            pass
+    except OSError as exc:
+        raise ProjectError(
+            f"{path.name} cannot be moved ({exc.strerror or exc}). Close it in "
+            f"Excel, or whichever program has it open, and add it again; "
+            f"nothing was moved.") from None
+
+
+def _not_on_windows(name: str) -> str:
+    """Why Windows cannot hold a folder called *name*, or ``""``."""
+    bad = sorted({c for c in name if c in _NOT_ON_WINDOWS})
+    if bad:
+        shown = " ".join(repr(c) if ord(c) < 32 else c for c in bad)
+        return f"Windows does not allow {shown} in a folder name"
+    if name != name.rstrip(" ."):
+        return "Windows drops a space or a dot at the end of a folder name"
+    if name.split(".")[0].rstrip(" ").upper() in _WINDOWS_DEVICES:
+        return f"Windows keeps the name {name.split('.')[0]} for a device"
+    return ""
+
+
 class ProjectConfigError(ProjectError, ValueError):
     """``project.yaml`` cannot be read — not valid YAML, or not a mapping.
 
@@ -279,13 +322,22 @@ class Project:
 
         *name* is joined onto the Project directory, so it must be a single
         folder name: a separator or a ``..`` in it would place the member —
-        and its ``data/`` — outside the Project entirely.
+        and its ``data/`` — outside the Project entirely. A folder not made
+        yet must also be one Windows can hold, or the Project would not open
+        there; a folder already on disk is taken as it is.
         """
         if not name or name != Path(name).name or name in (".", ".."):
             raise ProjectError(
                 f"{name!r} is not a member name — it must be a single folder "
                 f"name inside the project.")
-        return self.directory / name
+        directory = self.directory / name
+        why = _not_on_windows(name)
+        if why and not os.path.lexists(directory):
+            raise ProjectError(
+                f"{name!r} cannot be a member's folder name: {why}, and a "
+                f"Project must open on every computer. Choose another name"
+                f" (or rename the data file it is named after).")
+        return directory
 
     def members(self, reload: bool = False) -> list[SurvivalExperiment]:
         if self._members is None or reload:
@@ -609,6 +661,8 @@ class Project:
         elif dest.exists():
             raise ProjectError(f"{dest} already exists.")
         else:
+            if inside and _WINDOWS:
+                _refuse_if_open(src)
             target.parent.mkdir(parents=True)
             if inside:
                 shutil.move(str(src), str(target))

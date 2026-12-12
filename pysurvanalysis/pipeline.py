@@ -361,6 +361,7 @@ def run_analysis(
                       else input_path.parent / f"{input_path.stem}_results" / focus.slug)
     outs = fm.FocusOutputs.at(output_dir, focus).ensure()
     output_dir = outs.root
+    _refuse_locked_outputs(outs)
 
     not_applicable: list[dict] = []
 
@@ -776,6 +777,41 @@ def _draw_defined_plots(result: AnalysisResult, defined_plots, populated, *,
     if result.defined_plot_paths:
         emit(f"  {len(result.defined_plot_paths)} Defined Plot(s) drawn.")
     return drawn
+
+
+def _refuse_locked_outputs(outs) -> None:
+    """Stop before anything is written when a result file this run would
+    replace cannot be written: on Windows, a table open in Excel, which locks
+    the file it has open.
+
+    Found at the third table, the run left the first two new and the rest —
+    and the Run Summary — from the last run: a folder that read as current
+    and was not. Only this pipeline's own files are tried (``*_<focus>`` in
+    ``data_output/``, ``statistics/`` and ``plots/``, and the Run Summary),
+    each opened for writing and closed unchanged.
+    """
+    suffix = f"_{outs.slug}"
+    candidates = [outs.summary]
+    for folder in (outs.data_dir, outs.stats_dir, outs.plots_dir):
+        try:
+            candidates += [p for p in folder.iterdir() if p.stem.endswith(suffix)]
+        except OSError:
+            continue
+    locked = []
+    for path in sorted(candidates):
+        try:
+            if not path.is_file():
+                continue
+            with open(path, "r+b"):
+                pass
+        except OSError:
+            locked.append(path)
+    if locked:
+        them = "it" if len(locked) == 1 else "them"
+        raise PermissionError(
+            f"Nothing was written: {', '.join(p.name for p in locked)} in "
+            f"{outs.root} cannot be written over. Close {them} in Excel, or "
+            f"whichever program has {them} open, and run again.")
 
 
 def _drop_stale_outputs(result: AnalysisResult) -> None:

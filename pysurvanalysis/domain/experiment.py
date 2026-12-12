@@ -38,6 +38,10 @@ LEGACY_RESULT_NAMES = ("run_summary.json", "plots", "statistics", "data_output",
 def is_data_file(path: Path) -> bool:
     """True for a plausible input file (not a sidecar, not an Excel lock file).
 
+    Nor a Mac's ``._`` file: macOS writes ``._cohort.xlsx`` beside every
+    workbook it touches on a share or drive that cannot hold its metadata,
+    and Windows and Linux list it, which made one workbook two.
+
     ``os.path.isfile`` last, and tolerant: the Batch walk classifies
     directories it does not own, and a stat that raises would take down the
     whole scan over one unreadable file.
@@ -45,9 +49,18 @@ def is_data_file(path: Path) -> bool:
     return (
         path.suffix.lower() in DATA_SUFFIXES
         and path.name.lower() not in NON_DATA_NAMES
-        and not path.name.startswith("~$")
+        and not path.name.startswith(("~$", "._"))
         and os.path.isfile(path)
     )
+
+
+def _same_directory(a: Path, b: Path) -> bool:
+    """*a* and *b* name one folder. On Windows and macOS disks, which ignore
+    case, ``analysis/males`` and ``analysis/Males`` do."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
 
 
 #: sha256 digests keyed on (path, size, mtime). The Hub asks for a member's
@@ -465,7 +478,8 @@ class SurvivalExperiment:
         names = [f.name for f in focuses]
         if len(set(names)) != len(names):
             raise ExperimentError("Two Focuses share a name.")
-        slugs = [f.slug for f in focuses]
+        ## Without case: one folder on Windows and macOS (validate_focus_block).
+        slugs = [f.slug.casefold() for f in focuses]
         if len(set(slugs)) != len(slugs):
             raise ExperimentError("Two Focuses would write to the same output "
                                   "directory; rename one.")
@@ -519,12 +533,15 @@ class SurvivalExperiment:
         if target is None:
             raise ExperimentError(f"{self.name} has no Focus named {old!r}.")
         renamed = target.copy(name=new)
-        if any(f.slug == renamed.slug for f in focuses if f.name != old):
+        if any(f.slug.casefold() == renamed.slug.casefold()
+               for f in focuses if f.name != old):
             raise ExperimentError(f"Another Focus already writes to "
                                   f"analysis/{renamed.slug}/.")
         old_dir, new_dir = self.focus_dir(target), self.focus_dir(renamed)
-        if old_dir.is_dir() and old_dir != new_dir:
-            if new_dir.exists():
+        ## Compared as text: a Windows path equals itself in other capitals,
+        ## and `males` → `Males` must still rename the folder and its files.
+        if old_dir.is_dir() and str(old_dir) != str(new_dir):
+            if new_dir.exists() and not _same_directory(old_dir, new_dir):
                 raise ExperimentError(f"analysis/{renamed.slug}/ already exists; "
                                       f"delete or adopt it first.")
             self._move_results(old_dir, target.slug, renamed)
@@ -552,13 +569,14 @@ class SurvivalExperiment:
             if not source.is_dir():
                 continue
             target = by_name[new]
-            if self.focus_dir(target).exists() and self.focus_dir(target) != source:
+            if self.focus_dir(target).exists() and \
+                    not _same_directory(self.focus_dir(target), source):
                 raise ExperimentError(f"analysis/{target.slug}/ already exists; "
                                       f"delete or adopt it before renaming "
                                       f"{old!r} to {new!r}.")
             moves.append((source, focusmod.slugify(old), target))
         for source, old_slug, target in moves:
-            if source != self.focus_dir(target):
+            if str(source) != str(self.focus_dir(target)):    # as in rename_focus
                 self._move_results(source, old_slug, target)
         self.save_focuses(list(focuses))
         if self.active_focus in (renames or {}):
@@ -604,7 +622,18 @@ class SurvivalExperiment:
         import json
 
         dest = self.focus_dir(focus)
-        shutil.move(str(source), str(dest))
+        ## A rename, not shutil.move: both folders are in analysis/. On Windows
+        ## a folder holding a file open in Excel cannot be renamed, and
+        ## shutil.move then copied it and deleted what it could of the
+        ## original, leaving neither Focus's results whole.
+        try:
+            os.rename(source, dest)
+        except OSError as exc:
+            raise ExperimentError(
+                f"analysis/{source.name}/ could not be renamed to "
+                f"analysis/{dest.name}/ ({exc.strerror or exc}). Close any of "
+                f"its files open in Excel or another program, and try again."
+                ) from None
         suffix = f"_{old_slug}"
         assets = f"{suffix}_figures"
         moved_assets: dict[str, str] = {}
@@ -677,7 +706,8 @@ class SurvivalExperiment:
         if not source.is_dir():
             raise ExperimentError(f"analysis/{directory_name}/ does not exist.")
         focus = self.focus(focus_name)
-        if self.focus_dir(focus).exists():
+        if self.focus_dir(focus).exists() and \
+                not _same_directory(self.focus_dir(focus), source):
             raise ExperimentError(f"Focus {focus_name!r} already has results.")
         self._move_results(source, directory_name, focus)
 

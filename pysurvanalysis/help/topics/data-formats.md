@@ -12,7 +12,7 @@ Each Experiment Directory has exactly one data file. The app looks for it in thi
 2. Otherwise, any `.xlsx`, `.csv` or `.tsv` in the `data/` subdirectory.
 3. Otherwise, any such file at the directory root.
 
-The search stops at the first place that holds anything. A `data/` folder that exists but cannot be listed (permissions) stops it too: the member is blocked as `unreadable`, and a file at the root is never read in its place. If that place holds **more than one** candidate, the app refuses to guess and the member is *Blocked* until you name one with `data_file:` (the **Set data file…** button in the Project panel's *Experiment configs…* dialog writes this key for you). Excel lock files (`~$…`) and `remove_chambers.csv` are never treated as data.
+The search stops at the first place that holds anything. A `data/` folder that exists but cannot be listed (permissions) stops it too: the member is blocked as `unreadable`, and a file at the root is never read in its place. If that place holds **more than one** candidate, the app refuses to guess and the member is *Blocked* until you name one with `data_file:` (the **Set data file…** button in the Project panel's *Experiment configs…* dialog writes this key for you). Excel lock files (`~$…`), the `._…` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are never treated as data.
 
 ## The DLife workbook (.xlsx)
 
@@ -62,7 +62,7 @@ There is one column per plot. **Row 1** holds the plot's name. From **row 6** do
 
 ## CSV/TSV, long format
 
-One row per individual. `.csv` is comma-separated and `.tsv` is tab-separated.
+One row per individual. `.csv` is comma-separated and `.tsv` is tab-separated. A file is read as UTF-8, with or without a Byte Order Mark (Excel's *CSV UTF-8*), or else as Windows-1252, which Excel on a Windows PC uses for plain *CSV (Comma delimited)*, so a level such as `25°C` reads either way. The same holds for the wide layout below.
 
 ```
 Age,Event,Sex,Genotype

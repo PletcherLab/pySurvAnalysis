@@ -48,6 +48,18 @@ from typing import Union
 import pandas as pd
 
 
+def read_csv(path: Union[str, Path], **kwargs) -> pd.DataFrame:
+    """A CSV or TSV read by pandas: UTF-8, with or without a Byte Order Mark,
+    else Windows-1252 — what Excel on a Windows PC saves "CSV (Comma
+    delimited)" in, where one ``°`` or ``µ`` in a level used to stop the load
+    with a UnicodeDecodeError. The rule a config and the exclusions file are
+    read by."""
+    try:
+        return pd.read_csv(path, **kwargs)
+    except UnicodeDecodeError:
+        return pd.read_csv(path, encoding="cp1252", **kwargs)
+
+
 # ---------------------------------------------------------------------------
 # Excel helpers
 # ---------------------------------------------------------------------------
@@ -487,7 +499,7 @@ def load_csv_long(
     """
     path = Path(path)
     sep = "\t" if path.suffix.lower() == ".tsv" else ","
-    raw = pd.read_csv(path, sep=sep)
+    raw = read_csv(path, sep=sep)
 
     missing = [c for c in [time_col, event_col] if c not in raw.columns]
     if missing:
@@ -544,7 +556,7 @@ def load_csv_wide(
 
     path = Path(path)
     sep = "\t" if path.suffix.lower() == ".tsv" else ","
-    raw = pd.read_csv(path, sep=sep)
+    raw = read_csv(path, sep=sep)
 
     fa_name, fb_name = factor_names
 
@@ -598,7 +610,7 @@ def detect_csv_format(
     """
     path = Path(path)
     sep = "\t" if path.suffix.lower() == ".tsv" else ","
-    raw = pd.read_csv(path, sep=sep, nrows=5)
+    raw = read_csv(path, sep=sep, nrows=5)
     if time_col in raw.columns and event_col in raw.columns:
         return "long"
     return "wide"

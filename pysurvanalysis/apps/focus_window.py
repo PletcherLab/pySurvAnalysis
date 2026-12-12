@@ -395,9 +395,9 @@ class FocusWindow(QDialog):
             self._list.setCurrentRow(row)
 
     def _unique(self, stem: str) -> str:
-        taken = {f.slug for f in self._focuses}
+        taken = {f.slug.casefold() for f in self._focuses}   # one folder on Windows
         name, n = stem, 2
-        while focusmod.slugify(name) in taken:
+        while focusmod.slugify(name).casefold() in taken:
             name, n = f"{stem} {n}", n + 1
         return name
 
