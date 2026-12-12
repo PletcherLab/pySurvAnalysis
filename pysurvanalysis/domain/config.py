@@ -555,7 +555,9 @@ def _in_our_words(message: str) -> str:
 
 
 #: The closing words of a :func:`about_mod.meaning_spread` line. True of
-#: pyflic, which pools members' levels by name; false here (ADR-0001).
+#: pyflic, which pools members' levels by name; false here (ADR-0001). Its
+#: line for members of different genotypes closes with
+#: ``about_mod.POOLED_GENOTYPES``, left out here too.
 _POOLED = "; the pooled results treat them as one level"
 
 
@@ -572,8 +574,13 @@ def about_spread(abouts: dict[str, Any]) -> list[str]:
     except Exception as err:  # noqa: BLE001 — nothing in about: may stop a load
         return [f"{about_mod.ABOUT_KEY}: the members' descriptions could not be "
                 f"compared ({type(err).__name__}: {err})"]
-    return [line[:-len(_POOLED)] if line.endswith(_POOLED) else line
-            for line in lines]
+    out = []
+    for line in lines:
+        for pooled in (_POOLED, about_mod.POOLED_GENOTYPES):
+            if line.endswith(pooled):
+                line = line[:-len(pooled)]
+        out.append(line)
+    return out
 
 
 def scripts_of(config: dict, key: str = "scripts") -> list[dict]:

@@ -216,10 +216,12 @@ def test_the_about_editor_opened_for_nobody_is_as_it_always_was(
     assert window.about_form.experimenter.toolTip() == ""
     window.about_form.title.setText("Replicate 1, again")
     assert window.save()
-    ## No experimenter; the lab's usual values, as before.
+    ## No experimenter; the lab's usual values, as before. The design's Genotype factor
+    ## makes the lifespan mixed, with or without a person (the Lab Hub's GENOTYPE_PLAN).
     assert cfgmod.load_config(lifespan)["about"] == {
         "title": "Replicate 1, again", "organism": "Drosophila melanogaster",
-        "age_at_start": "2-3 days old", "protocol": {"name": "DLife Lifespan"}}
+        "genotype": "mixed", "age_at_start": "2-3 days old",
+        "protocol": {"name": "DLife Lifespan"}}
 
     ## With no folder either, no folder open, as before.
     monkeypatch.chdir(lifespan)

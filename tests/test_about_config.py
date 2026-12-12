@@ -39,6 +39,7 @@ def full_about() -> dict:
         "series": "diet-kd-2026",
         "organism": "Drosophila melanogaster",
         "sex": ["female"],
+        "genotype": "mixed",   # its Genotype factor says which (the Lab Hub's GENOTYPE_PLAN.md)
         "age_at_start": "2-3 days",
         "protocol": {"name": "DLife lifespan", "version": "4",
                      "link": "https://example.org/dlife"},

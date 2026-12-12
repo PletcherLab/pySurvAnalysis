@@ -17,9 +17,11 @@ from pysurvanalysis.domain import Project, config as cfgmod
 from tests.conftest import write_dlife_workbook
 from tests.test_about_config import full_about, make_member, snapshot
 
-#: What the About tab has typed in for a file that gives none of them.
-DEFAULTS = {"organism": "Drosophila melanogaster", "age_at_start": "2-3 days old",
-            "protocol": {"name": "DLife Lifespan"}}
+#: What the About tab has typed in for a file that gives none of them; and the
+#: genotype, mixed, since every workbook here has a Genotype factor of two
+#: levels (the Lab Hub's docs/GENOTYPE_PLAN.md, decision 7).
+DEFAULTS = {"organism": "Drosophila melanogaster", "genotype": "mixed",
+            "age_at_start": "2-3 days old", "protocol": {"name": "DLife Lifespan"}}
 
 
 def with_defaults(about: dict) -> dict:
@@ -128,7 +130,7 @@ def test_a_section_left_blank_is_not_written(editors, recording):
     window.about_form.experimenter.setText("tester")
     window.save()
     assert cfgmod.load_config(recording) == {"about": {
-        "experimenter": "tester", "organism": "Drosophila melanogaster",
+        "experimenter": "tester", "organism": "Drosophila melanogaster", "genotype": "mixed",
         "age_at_start": "2-3 days old", "protocol": {"name": "DLife Lifespan"}}}
 
 
@@ -145,7 +147,8 @@ def test_the_lab_defaults_are_typed_in_and_written_only_with_an_edit(editors, re
     form.age_at_start.setText("")                  # cleared: left out
     assert window.save()
     assert cfgmod.load_config(recording) == {"about": {
-        "organism": "Drosophila simulans", "protocol": {"name": "DLife Lifespan"}}}
+        "organism": "Drosophila simulans", "genotype": "mixed",
+        "protocol": {"name": "DLife Lifespan"}}}
 
 
 def test_sex_is_one_of_female_male_or_mixed(editors, recording):
@@ -241,6 +244,7 @@ def test_blanking_every_field_removes_the_section_and_nothing_else(editors, tmp_
     for edit in (form.title, form.organism, form.age_at_start,
                  form.protocol_edits["name"]):
         edit.setText("")
+    form.genotype.box.setEditText("")              # the Genotype factor's mixed
     assert window.save()
     after = cfgmod.load_config(member)
     assert "about" not in after
@@ -323,7 +327,9 @@ def test_a_folder_with_no_workbook_still_describes(editors, tmp_path):
     assert window.about_form.kinds() == {}
     window.about_form.title.setText("Planned")
     assert window.save()
-    assert cfgmod.load_config(folder) == {"about": with_defaults({"title": "Planned"})}
+    expected = with_defaults({"title": "Planned"})
+    expected.pop("genotype")                       # no workbook: no Genotype factor
+    assert cfgmod.load_config(folder) == {"about": expected}
 
 
 def test_a_config_that_cannot_be_read_is_never_written_over(editors, tmp_path):
@@ -428,7 +434,7 @@ def test_a_sex_or_protocol_the_form_has_no_field_for_is_kept(editors, tmp_path):
     window.save()
     assert cfgmod.load_config(member)["about"] == {
         "title": "T", "organism": "Drosophila melanogaster",
-        "sex": ["female", "mated"], "age_at_start": "2-3 days old",
+        "sex": ["female", "mated"], "genotype": "mixed", "age_at_start": "2-3 days old",
         "protocol": {"name": "P", "x": 1}, "x_lab": {"a": 1}}
 
 
@@ -520,7 +526,7 @@ def test_start_from_takes_the_shared_about_only(editors, tmp_path, recording):
     assert section == {
         "run": "R-mine", "title": "Mine", "purpose": "My own",
         **{k: full[k] for k in ("experimenter", "series", "organism", "sex",
-                                "age_at_start", "protocol")},
+                                "genotype", "age_at_start", "protocol")},
         "notes": "Mine too",
         "factors": full["factors"],
     }
@@ -600,7 +606,7 @@ def test_a_lifespan_that_names_no_experimenter_starts_with_the_persons_handle(
     about = cfgmod.load_config(member)["about"]
     assert about == with_defaults({"title": "Replicate 1", "experimenter": "ada",
                                    "notes": "Incubator 3."})
-    assert list(about) == ["title", "experimenter", "organism", "age_at_start",
+    assert list(about) == ["title", "experimenter", "organism", "genotype", "age_at_start",
                            "protocol", "notes"]
 
 
