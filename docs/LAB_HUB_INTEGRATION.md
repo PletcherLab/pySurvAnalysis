@@ -276,8 +276,9 @@ About…**, **Edit…**, **Excluded**, **Experiment**, **Experimenter**, **Exper
 directory…**,
 **Kind**, **New…**, **Output**, **Plots**, **Project**, **Project Defaults**, **Project
 report**, **Purpose**, **Question**, **Run analysis**, **Sample size**, **Save**,
-**Series**, **Start from another recording…**, **Title**, **Unfiltered**, **Validate
-YAMLs**, **pySurv — About Editor**.
+**Series**, **Start from another recording…**, **Test across experiments**, **Title**,
+**Treat each experiment as a factor**, **Unfiltered**, **Validate YAMLs**, **pySurv —
+About Editor**.
 
 ### The data contract with LabData
 
@@ -292,6 +293,14 @@ and "The `about:` section").
     settings, which stay the analysis's), `qc/remove_chambers.csv`, and the results
     (each member's `analysis/`, `qc/` and `figures/`, the Project's report and AI
     narrative).
+- **Tests across experiments** (2026-12-11, the Lab Hub's `docs/PROJECT_REPLICATES_PLAN.md`,
+  decision 11): `experiment_factor` at the top level of `project.yaml`, false when it is
+  absent, set by **Treat each experiment as a factor** in the dialog that **Initialize
+  existing directory…** opens. No curve is pooled. The Project action **Test across
+  experiments** (`test_across_experiments`, in the built-in `batch` scripts) writes
+  `across_experiments.json`, `across_experiments_tests.csv` and
+  `across_experiments_hazard_ratios.csv` in the Project's `analysis/`. Changing the option
+  leaves every member's results current.
 - **Written by LabData, read by pySurv:** in each member folder of an analysis, a small
   `survival_config.yaml` whose `data_file:` names the run's workbook where it is. No
   workbook is copied; the member holds no `about:`.
