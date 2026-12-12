@@ -19,6 +19,7 @@ The **Create/Load** card is the first card in the Project panel (click the **Pro
 - **Directory**: the Project folder. Type a path or use **Browse…**. In create mode a path that does not exist yet is created. Choosing a folder that is already a Project loads its values, and saving edits it.
 - **Project name**: written as `name:`. It defaults to the folder name. In initialize mode it is read-only and is always the folder's own name. The Project Report's file name always comes from the folder name, not from this field.
 - **Question**: the one question the members address. The Project Report's cover and the AI narrative both read it.
+- **Treat each experiment as a factor**: off by default. Ticked, the Project's experiments are tested together for each Focus they share — a log-rank test stratified by experiment and a Cox model with the experiment as strata — by **Test across experiments** on the Actions card, and the Project Report gains a section *Across experiments*. Curves stay one experiment at a time. It is written as `experiment_factor: true` at the top of `project.yaml`, not in the Project Defaults, so no member inherits it and no member's results go Out of Date. Ticking it on an existing Project also adds the step `test_across_experiments` to its `batch` script, before `project_report`, when the script does not have it. Unticked, a file that never had the key is left without it. See [Tests across experiments](help:across-experiments).
 - **Project Defaults — seeded into every new member**:
   - **Experiment type**: the one value every member must share. In initialize mode it is preset to the type of the first subfolder that already has a config.
   - **Global**: one field for each of the type's `global:` settings. For Standard Lifespan these are `time_unit` (default `days`), `time_label` (default `Age (days)`), the `assume_censored` checkbox (default on) and `min_n_per_chamber` (default `5`). A text field left empty is not written, so the type's default applies.
@@ -40,6 +41,7 @@ Under the buttons, the card describes the open Project: **name · Experiment Typ
 
 - *N directory(ies) with no config: …*: subfolders that are not members yet (see [The Experiments card — members](help:project-members));
 - *Question: …*;
+- *Experiment as a factor: on …*, when **Treat each experiment as a factor** is ticked;
 - *Divergence: …*: the data-source settings (time unit, censoring, exclusion group) on which members differ;
 - *N problem(s) — run Validate YAMLs.*
 
@@ -49,7 +51,7 @@ With nothing open it reads *No Project loaded*.
 
 With a Project open, the Output log lists:
 
-- *Project validation passed.* or *Project validation problems:* followed by each problem. Problems include a member whose Experiment Type differs from the Project's, each member's own config problems, and a `defaults:` that contains `focuses:` (ignored, because Focuses are never inherited) or a pre-Focus `factors:`;
+- *Project validation passed.* or *Project validation problems:* followed by each problem. Problems include a member whose Experiment Type differs from the Project's, each member's own config problems, a `defaults:` that contains `focuses:` (ignored, because Focuses are never inherited) or a pre-Focus `factors:`, and an `experiment_factor:` that is neither true nor false;
 - each divergence;
 - each **blocked** member folder: data but no config, a config but no data, or several candidate data files (ambiguous);
 - a final line: `[validate] N file(s) checked, N problem(s), N blocked member(s).`

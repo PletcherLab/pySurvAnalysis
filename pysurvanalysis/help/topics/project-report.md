@@ -1,6 +1,6 @@
 # The Project Report
 
-The Project Report binds the saved results of every Focus in every Member Experiment into one document. It **combines nothing**: each Focus keeps its own independent section, built from that Focus's own saved analysis, because a Project never pools data across members. A cover and a Focus Inventory give the reader a map of the whole Project, and a Divergence Note warns when members were processed under different data-source settings.
+The Project Report binds the saved results of every Focus in every Member Experiment into one document. It **combines nothing**: each Focus keeps its own independent section, built from that Focus's own saved analysis, because a Project never pools data across members. A cover and a Focus Inventory give the reader a map of the whole Project, and a Divergence Note warns when members were processed under different data-source settings. One section reads across members, and only when the Project asks for it: with **Treat each experiment as a factor** on, *Across experiments* shows the [tests across experiments](help:across-experiments), which compare treatments within each experiment and pool no curve.
 
 The report never analyses anything itself. A Focus that has not been analysed, is Blocked, or whose results are Out of Date gets a section saying so, not results.
 
@@ -42,7 +42,7 @@ One row per Focus of every member, in member order then the order the Focuses ar
 | State | `analysed`, `not analysed`, `out of date` or `blocked` |
 | Not applicable | the actions recorded as Not Applicable for that Focus |
 
-Rows not in the `analysed` state are highlighted. The caption reminds the reader that nothing is pooled across Focuses or members.
+Rows not in the `analysed` state are highlighted. The caption reminds the reader that nothing is pooled across Focuses or members. With **Treat each experiment as a factor** on, it says instead that no curve is pooled, and that the one statistic across experiments is in *Across experiments*.
 
 ### Divergence Note
 
@@ -50,7 +50,18 @@ Shown only when members differ in **data-source** settings — the censoring pol
 
 ### Across Focuses (optional)
 
-When the report is built with the AI narrative and more than one Focus was summarised, an **Across Focuses** paragraph follows, captioned *"Qualitative summary only — no statistic in this report combines Focuses or members."*
+When the report is built with the AI narrative and more than one Focus was summarised, an **Across Focuses** paragraph follows, captioned *"Qualitative summary only — no statistic in this report combines Focuses or members."* With **Treat each experiment as a factor** on, the caption reads *"Qualitative summary only — the one statistic across experiments is in Across experiments."*
+
+### Across experiments (optional)
+
+Only when the Project's `project.yaml` has `experiment_factor: true` (**Treat each experiment as a factor** in **Project design…**). It starts on a new page, before the per-Focus sections, with a paragraph saying what the tests do: the treatments of each Focus the experiments share are compared by a log-rank test stratified by experiment and by a Cox model with the experiment as strata, each experiment keeping its own baseline, while curves stay one experiment at a time. It is read from what **Test across experiments** saved in the Project's `analysis/` folder, never computed by the report:
+
+- **Not run yet** — the step has not run. Run it, then rebuild the report.
+- **Out of date** — an experiment's data file, Focus, Exclusion Group or censoring changed since the step ran, an experiment joined or left a tested Focus, an experiment left out could be used now, or a Focus became shared. No numbers are shown, and the reasons are listed.
+- **Nothing was tested** — with the reason: the Project holds one experiment, or no Focus is shared.
+- Otherwise, for each tested Focus (`Focus <name>`): a line naming the factors, the reference treatment, N, deaths and the number of experiments; **Experiments in the test** (Experiment, Treatments, N, Deaths); **Experiments left out**, with why, when any was; **Tests across experiments** (Log-rank, stratified by experiment; Cox model, experiment as strata; Treatment by experiment — each with χ², df and p, the last highlighted when p < 0.05); **Hazard ratios, experiment as strata** (Treatment, vs, Hazard ratio, 95% CI, p); and the warning when the treatment's effect differs between experiments. A table **Focuses not tested across experiments** lists the others, with the reason.
+
+With the option off there is no such section, and the report is as it was. See [Tests across experiments](help:across-experiments).
 
 ### One section per Focus
 
@@ -83,3 +94,4 @@ The per-Focus sections are rebuilt from what is saved on disk, so they show what
 - [Project actions — reports, figures, Plot Editor](help:project-actions)
 - [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status)
 - [project.yaml and Project Defaults](help:config-project)
+- [Tests across experiments](help:across-experiments)

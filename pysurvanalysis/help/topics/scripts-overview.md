@@ -46,7 +46,7 @@ experiment_scripts:
 ## The scripts every file starts with
 
 - Every `survival_config.yaml` is given an Experiment Script called **Standard analysis** (`run_in_focuses`, then `run_analysis`) the first time the file is written without a `scripts:` key.
-- Every `project.yaml` is given a Project Script called **batch**: `run_in_experiments` (script *Standard analysis*), `render_publication_figures`, `project_report`. A Batch Run executes this script in each Project unless another one is designated.
+- Every `project.yaml` is given a Project Script called **batch**: `run_in_experiments` (script *Standard analysis*), `render_publication_figures`, `test_across_experiments` (which does nothing unless the Project turns on [tests across experiments](help:across-experiments)), `project_report`. A Batch Run executes this script in each Project unless another one is designated.
 
 Both are written into the file, not hidden in code, so you can see and edit them. Once a `scripts:` block exists it is never re-seeded — an empty list is treated as a deliberate deletion. A Project whose `scripts:` list is empty does not run in a Batch Run.
 
@@ -55,8 +55,8 @@ The app also has a few **built-in** scripts that are available by name even when
 | Built-in | Level | Steps |
 |---|---|---|
 | Standard analysis | Experiment | `run_in_focuses`, `run_analysis` |
-| Standard pipeline | Project | `validate_project`, `run_in_experiments` (Standard analysis), `render_publication_figures`, `project_report` |
-| Report pipeline | Project | `run_in_experiments` (Standard analysis), `render_publication_figures`, `project_report` |
+| Standard pipeline | Project | `validate_project`, `run_in_experiments` (Standard analysis), `render_publication_figures`, `test_across_experiments`, `project_report` |
+| Report pipeline | Project | `run_in_experiments` (Standard analysis), `render_publication_figures`, `test_across_experiments`, `project_report` |
 
 When **Report pipeline** is run by name and no member has curated figure specs, its figure step is dropped before the run starts and the log says so.
 

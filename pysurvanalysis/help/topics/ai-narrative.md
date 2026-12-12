@@ -34,7 +34,7 @@ In scripts, use `project_report` with `with_narrative: true` (and an optional `p
 ## What it writes
 
 - **One paragraph per Focus** (at most about 120 words), for every Focus of every member whose saved results are current. Focuses that have not been analysed, or whose results are Out of Date, are not summarised. In the Project Report it appears at the top of that Focus's section.
-- **One "Across Focuses" paragraph** (at most about 100 words), written only when two or more Focuses were summarised. It is placed after the Focus Inventory under the heading *Across Focuses* and captioned *"Qualitative summary only — no statistic in this report combines Focuses or members."*
+- **One "Across Focuses" paragraph** (at most about 100 words), written only when two or more Focuses were summarised. It is placed after the Focus Inventory under the heading *Across Focuses* and captioned *"Qualitative summary only — no statistic in this report combines Focuses or members."* (With **Treat each experiment as a factor** on, the caption points to the report's *Across experiments* section instead.)
 
 Every build of a report with the narrative asks the provider again, and the text may differ between builds. The experiment (member) reports never include it.
 
@@ -75,7 +75,7 @@ Everything soft-fails. With no key configured the log says so and the report is 
 ## Reading it responsibly
 
 - Treat the narrative as a draft summary. Check every number in it against the tables in the same section.
-- The across-Focuses paragraph is qualitative only. No statistic in the app combines Focuses or members.
+- The across-Focuses paragraph is qualitative only. The narrative never reads the [tests across experiments](help:across-experiments), the one optional statistic across members.
 - A saved narrative describes the runs it was written from. After a re-run, write it again rather than reusing old text — the app no longer uses the paragraphs a re-run invalidated.
 
 ## See also

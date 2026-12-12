@@ -102,11 +102,15 @@ MyProject/
 ├── MyProject_report.md
 ├── MyProject_report_figures/
 ├── MyProject_narrative.json          the saved AI narrative, when one was written
+├── analysis/                         only with Treat each experiment as a factor on:
+│   ├── across_experiments.json           what Test across experiments did
+│   ├── across_experiments_tests.csv      its tests, one row each
+│   └── across_experiments_hazard_ratios.csv
 ├── cohort_a/                         a Member Experiment, laid out as above
 └── cohort_b/
 ```
 
-The Project Report and the AI narrative are named after the Project's directory. The narrative's paragraphs go out of use once the Focus they describe is re-analysed (see [The AI narrative](help:ai-narrative)). A Batch folder holds an optional `batch.yaml` — written when you choose a script in the Batch panel's picker — and no results of its own.
+The Project Report and the AI narrative are named after the Project's directory. The narrative's paragraphs go out of use once the Focus they describe is re-analysed (see [The AI narrative](help:ai-narrative)). The Project's `analysis/` folder is written only by **Test across experiments** (see [Tests across experiments](help:across-experiments)); it is never a member. A Batch folder holds an optional `batch.yaml` — written when you choose a script in the Batch panel's picker — and no results of its own.
 
 ## Renaming and deleting Focuses
 

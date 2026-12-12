@@ -660,11 +660,18 @@ class HubWindow(QMainWindow):
             "(or the loaded one); with several to choose from and none "
             "picked, it asks which.")
         plots_btn.clicked.connect(self._action_open_plot_editor)
+        ## The one statistic across experiments (ADR-0001 as amended
+        ## 2026-12-11): enabled only when the Project turns it on in Project
+        ## design…, which few Projects here do.
+        self._btn_across = ActionButton("Test across experiments",
+                                        Category.NEUTRAL, icon_name="analyze")
+        self._btn_across.clicked.connect(self._action_test_across_experiments)
         ## The two report buttons side by side, the editor below them: three
         ## across asked for more than the panel has, and it clips.
         grid.addWidget(report_btn, 0, 0)
         grid.addWidget(view_btn, 0, 1)
         grid.addWidget(plots_btn, 1, 0, 1, 2)
+        grid.addWidget(self._btn_across, 2, 0, 1, 2)
         for col in range(2):
             grid.setColumnStretch(col, 1)
         actions_card.add_body(grid)
@@ -1284,6 +1291,7 @@ class HubWindow(QMainWindow):
         whether the member actions have anything to inherit from, and the
         summary line describing what is loaded."""
         self._set_member_actions_enabled(self._project is not None)
+        self._refresh_across_button()
 
         ## Edit only, never "Create config…": writing a project.yaml into a
         ## directory that has none IS 'Initialize existing directory…', and
@@ -1310,6 +1318,9 @@ class HubWindow(QMainWindow):
                          + (" …" if len(pending) > 4 else ""))
         if project.question:
             parts.append(f"Question: {project.question}")
+        if project.experiment_factor:
+            parts.append("Experiment as a factor: on — Test across experiments "
+                         "compares the treatments the experiments share.")
         divergences = project.divergences()
         if divergences:
             ## Declared, never fatal: members address one question in
@@ -1325,6 +1336,30 @@ class HubWindow(QMainWindow):
                          f"{', '.join(duplicates)}")
         self._project_summary.setText("<br>".join(parts))
         self._project_summary.setToolTip(str(project.directory))
+
+    def _refresh_across_button(self) -> None:
+        """Test across experiments needs a Project that turns it on."""
+        from .. import across_experiments
+
+        button = getattr(self, "_btn_across", None)
+        if button is None:
+            return
+        if self._project is None:
+            button.setEnabled(False)
+            button.setToolTip("Select a Project first.")
+            return
+        on = self._project.experiment_factor
+        button.setEnabled(on)
+        if on:
+            button.setToolTip(
+                "For each Focus two or more experiments share: a log-rank test "
+                "stratified by experiment and a Cox model with the experiment "
+                "as strata, written to the Project's analysis/ folder and shown "
+                "in the Project report. Curves stay one experiment at a time.")
+        else:
+            button.setToolTip(
+                f"Off for this Project. Tick '{across_experiments.LABEL}' in "
+                "Project design… to test the treatments across experiments.")
 
     def _refresh_tiles(self) -> None:
         ## Batch and Project are never dimmed, whatever is selected: they are
@@ -2458,6 +2493,26 @@ class HubWindow(QMainWindow):
             return f"Project report: {written.get('pdf') or written.get('md')}"
 
         self._spawn("Project report", _job)
+
+    def _action_test_across_experiments(self) -> None:
+        """Run the test across experiments on the open Project — the button
+        twin of the ``test_across_experiments`` script step."""
+        if self._project is None:
+            self._warn("No Project selected.")
+            return
+        from .. import across_experiments
+
+        project = self._project
+
+        def _job():
+            record = across_experiments.run(project, log=print)
+            if record is None:
+                return f"{across_experiments.TITLE}: off for this Project."
+            tested = sum(1 for entry in record.get("focuses") or []
+                         if entry.get("tested"))
+            return f"{across_experiments.TITLE}: {tested} Focus(es) tested."
+
+        self._spawn(across_experiments.TITLE, _job)
 
     def _action_validate_project(self) -> None:
         """Check the Project's YAML and every member's, not just the loaded one.

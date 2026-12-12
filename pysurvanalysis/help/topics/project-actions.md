@@ -6,7 +6,7 @@ The **Actions** card is the third card in the Project panel. Its buttons act on 
 
 Builds the **Project Report** from each member's saved results and writes two files to the Project folder: `<project-folder>_report.pdf` and `<project-folder>_report.md`. If the PDF cannot be rendered, the Markdown is still written and the log says why.
 
-The report has a cover with the Project's question, a **Focus Inventory** listing every Focus of every member with its state, a **Divergence Note** when members' data-source settings (censoring, active Exclusion Group, time unit) differ, and then one independent section per Focus. A Focus that has never been analysed gets a "not analysed" section. An Out of Date Focus is named as such and its old numbers are not shown. Nothing is pooled across members or Focuses, and nothing is re-run. See [The Project Report](help:project-report).
+The report has a cover with the Project's question, a **Focus Inventory** listing every Focus of every member with its state, a **Divergence Note** when members' data-source settings (censoring, active Exclusion Group, time unit) differ, and then one independent section per Focus. A Focus that has never been analysed gets a "not analysed" section. An Out of Date Focus is named as such and its old numbers are not shown. Nothing is pooled across members or Focuses, and nothing is re-run. With **Treat each experiment as a factor** on, the report also shows the saved [tests across experiments](help:across-experiments). See [The Project Report](help:project-report).
 
 The button runs in the background, like every task. Watch the Output tab for `Wrote …` lines. With no Project open it warns *No Project selected.* The AI panel's **Project report with narrative** builds the same report with an [AI narrative](help:ai-narrative).
 
@@ -33,6 +33,10 @@ Opens the [Plot Editor](help:plot-editor), where you author Publication Figures:
 
 With no members it warns that there is nothing to author. The editor is the only way into Publication Figure authoring.
 
+## Test across experiments
+
+Greyed unless the open Project has **Treat each experiment as a factor** ticked in **Project design…** (its tooltip says so). With it on, the button runs the `test_across_experiments` action a Project Script step runs: for each Focus two or more experiments declare under one name with the same factors, a log-rank test stratified by experiment and a Cox model with the experiment as strata. It reads each experiment's data as its own analysis does, and writes `across_experiments.json`, `across_experiments_tests.csv` and `across_experiments_hazard_ratios.csv` in the Project's `analysis/` folder. The Output log has one line per Focus with its tests, and a warning when the treatment's effect differs between experiments. Rebuild the **Project report** to see it there. See [Tests across experiments](help:across-experiments).
+
 ## Render publication figures
 
 Renders the Project's **curated** Publication Figures (those saved into the Project's `plot_specs.yaml` from the Plot Editor) for every member, in the format chosen in the box beside the button:
@@ -57,4 +61,5 @@ This button runs the same `render_publication_figures` action a Project Script s
 - [The Plot Editor](help:plot-editor)
 - [Publication Figures, Specs and Styles](help:publication-figures)
 - [Project Scripts](help:project-scripts)
+- [Tests across experiments](help:across-experiments)
 - [Where results are written](help:outputs-layout)

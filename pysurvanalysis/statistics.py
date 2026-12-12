@@ -1011,3 +1011,194 @@ def experiment_summary(data: pd.DataFrame) -> dict:
         "treatments": treatments,
         "factors": factor_cols,
     }
+
+
+# ---------------------------------------------------------------------------
+# Across experiments: stratified by experiment (ADR-0001, amended 2026-12-11)
+# ---------------------------------------------------------------------------
+#
+# The one place a Project's experiments meet in a statistic. Each experiment
+# is a stratum with its own baseline hazard, so no curve is pooled and no
+# experiment's mortality is compared with another's: only the treatments
+# within each experiment are, and the evidence is summed across experiments.
+
+def stratified_logrank(data: pd.DataFrame, strata: str = "experiment",
+                       order: list[str] | None = None) -> dict:
+    """K-sample log-rank test stratified by *strata*.
+
+    Each stratum contributes its own observed-minus-expected deaths and their
+    variance, computed only among the individuals at risk in that stratum;
+    the sums are then tested together, ``U' V⁻ U`` on ``rank(V)`` degrees of
+    freedom. A treatment absent from a stratum contributes nothing there.
+    With one stratum it is :func:`logrank_multi`.
+
+    Returns ``{"statistic", "df", "p_value", "groups"}``; *p_value* is
+    ``None`` when nothing could be compared (fewer than two treatments, or no
+    death among two treatments at risk together).
+    """
+    labels = data["treatment"].astype(str)
+    groups = [str(g) for g in (order if order is not None else treatment_order(data))]
+    groups = [g for g in groups if (labels == g).any()]
+    k = len(groups)
+    if k < 2:
+        return {"statistic": 0.0, "df": 0, "p_value": None, "groups": groups}
+    index = {g: i for i, g in enumerate(groups)}
+    u = np.zeros(k)
+    v = np.zeros((k, k))
+    frame = pd.DataFrame({
+        "time": data["time"].to_numpy(dtype=float),
+        "event": data["event"].to_numpy(dtype=int),
+        "group": [index.get(g, -1) for g in labels],
+        "stratum": data[strata].astype(str).to_numpy(),
+    })
+    frame = frame[frame["group"] >= 0]
+    for _, stratum in frame.groupby("stratum", sort=False):
+        t = stratum["time"].to_numpy()
+        e = stratum["event"].to_numpy()
+        g = stratum["group"].to_numpy()
+        for time in np.unique(t[e == 1]):
+            at_risk = t >= time
+            n = np.bincount(g[at_risk], minlength=k).astype(float)
+            d = np.bincount(g[(t == time) & (e == 1)], minlength=k).astype(float)
+            total, deaths = n.sum(), d.sum()
+            if total < 1 or deaths == 0:
+                continue
+            u += d - n * deaths / total
+            if total > 1:
+                v += (deaths * (total - deaths) / (total - 1)
+                      * (np.diag(n / total) - np.outer(n, n) / total ** 2))
+    rank = int(np.linalg.matrix_rank(v)) if v.any() else 0
+    if rank == 0:
+        return {"statistic": 0.0, "df": 0, "p_value": None, "groups": groups}
+    chi2 = max(float(u @ np.linalg.pinv(v) @ u), 0.0)
+    return {
+        "statistic": round(chi2, 4),
+        "df": rank,
+        "p_value": float(stats.chi2.sf(chi2, rank)),
+        "groups": groups,
+    }
+
+
+def _stratified_fit(frame: pd.DataFrame, sink: list[str]):
+    """A Cox fit of every column but time, event and stratum, with the
+    stratum as strata."""
+    from lifelines import CoxPHFitter
+
+    with _collect_warnings(sink):
+        return CoxPHFitter().fit(frame, duration_col="time", event_col="event",
+                                 strata=["stratum"])
+
+
+def _model_frame(data: pd.DataFrame, strata: str) -> pd.DataFrame:
+    return pd.DataFrame({
+        "time": data["time"].to_numpy(dtype=float),
+        "event": data["event"].to_numpy(dtype=int),
+        "stratum": data[strata].astype(str).to_numpy(),
+    })
+
+
+def stratified_cox(data: pd.DataFrame, reference: str,
+                   order: list[str] | None = None,
+                   strata: str = "experiment") -> dict:
+    """A Cox model with *strata* as strata and the treatment as its only
+    covariate, coded against *reference*.
+
+    Each stratum keeps its own baseline hazard; the treatment's hazard ratios
+    are shared by every stratum. Its likelihood-ratio test, against the
+    stratified model with no covariate, tests every treatment at once.
+
+    Returns ``{"reference", "statistic", "df", "p_value", "log_likelihood",
+    "hazard_ratios": [{"treatment", "reference", "hazard_ratio", "hr_ci_lo",
+    "hr_ci_hi", "p_value"}], "warnings", "error"}``. *error* says why the
+    model could not be fitted, with the numbers ``None``.
+    """
+    labels = data["treatment"].astype(str).to_numpy()
+    groups = [str(g) for g in (order if order is not None else treatment_order(data))]
+    others = [g for g in groups if g != reference and (labels == g).any()]
+    sink: list[str] = []
+    out: dict = {"reference": reference, "statistic": None, "df": len(others),
+                 "p_value": None, "log_likelihood": None, "hazard_ratios": [],
+                 "warnings": sink, "error": ""}
+    if not others:
+        out["error"] = "there is only one treatment to compare"
+        return out
+    frame = _model_frame(data, strata)
+    columns = {f"t{i}": g for i, g in enumerate(others, 1)}
+    for column, group in columns.items():
+        frame[column] = (labels == group).astype(float)
+    try:
+        cph = _stratified_fit(frame, sink)
+    except Exception as exc:  # noqa: BLE001 - said in the table, never raised
+        out["error"] = f"the Cox model could not be fitted: {exc}"
+        return out
+    test = cph.log_likelihood_ratio_test()
+    out["statistic"] = round(float(test.test_statistic), 4)
+    out["df"] = int(test.degrees_freedom)
+    out["p_value"] = float(test.p_value)
+    out["log_likelihood"] = float(cph.log_likelihood_)
+    summary = cph.summary
+    for column, group in columns.items():
+        row = summary.loc[column]
+        out["hazard_ratios"].append({
+            "treatment": group,
+            "reference": reference,
+            "hazard_ratio": round(float(row["exp(coef)"]), 4),
+            "hr_ci_lo": round(float(row["exp(coef) lower 95%"]), 4),
+            "hr_ci_hi": round(float(row["exp(coef) upper 95%"]), 4),
+            "p_value": float(row["p"]),
+        })
+    return out
+
+
+def treatment_by_stratum(data: pd.DataFrame, common: dict,
+                         order: list[str] | None = None,
+                         strata: str = "experiment") -> dict:
+    """Whether the treatment's effect differs between strata.
+
+    A likelihood-ratio test of the stratified Cox model *common* (one set of
+    hazard ratios for every stratum, :func:`stratified_cox`) against the
+    model in which each stratum has its own: the treatment-by-stratum term.
+    In each stratum holding two treatments or more, every treatment is coded
+    against that stratum's own baseline treatment (the common reference when
+    it holds it). Reported as a warning, never built into the headline model.
+
+    Returns ``{"statistic", "df", "p_value", "warnings", "error"}``; *error*
+    says why it could not be tested (no stratum shares two treatments with
+    another, say), with the numbers ``None``.
+    """
+    sink: list[str] = []
+    out: dict = {"statistic": None, "df": 0, "p_value": None, "warnings": sink,
+                 "error": ""}
+    if common.get("log_likelihood") is None:
+        out["error"] = "the model with one effect for every experiment was not fitted"
+        return out
+    labels = data["treatment"].astype(str).to_numpy()
+    strata_values = data[strata].astype(str).to_numpy()
+    groups = [str(g) for g in (order if order is not None else treatment_order(data))]
+    reference = str(common.get("reference"))
+    frame = _model_frame(data, strata)
+    n = 0
+    for stratum in dict.fromkeys(strata_values):
+        inside = strata_values == stratum
+        present = [g for g in groups if (labels[inside] == g).any()]
+        if len(present) < 2:
+            continue
+        base = reference if reference in present else present[0]
+        for group in present:
+            if group != base:
+                n += 1
+                frame[f"x{n}"] = (inside & (labels == group)).astype(float)
+    df = n - int(common.get("df") or 0)
+    if df <= 0:
+        out["error"] = ("no two experiments compare the same treatments, so "
+                        "whether the effect differs cannot be tested")
+        return out
+    try:
+        cph = _stratified_fit(frame, sink)
+    except Exception as exc:  # noqa: BLE001 - said in the table, never raised
+        out["error"] = f"the model with an effect for each experiment could not be fitted: {exc}"
+        return out
+    statistic = max(2.0 * (float(cph.log_likelihood_) - float(common["log_likelihood"])), 0.0)
+    out.update(statistic=round(statistic, 4), df=df,
+               p_value=float(stats.chi2.sf(statistic, df)))
+    return out

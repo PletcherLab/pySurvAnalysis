@@ -20,9 +20,12 @@ scripts:
       - action: run_in_experiments
         script: Standard analysis
       - action: render_publication_figures
+      - action: test_across_experiments
       - action: project_report
 experiment_scripts: []
 ```
+
+A `batch` script written before pySurv had the [tests across experiments](help:across-experiments) has no `test_across_experiments` step. Ticking **Treat each experiment as a factor** in **Project design…** adds it, before `project_report`.
 
 It is an ordinary script: you can edit, rename or replace it. A Project whose `scripts:` list is empty cannot be run by a Batch Run that has no designated script. The run fails that Project, says to author a script, and moves on. A `project.yaml` with no `scripts:` key at all gets the `batch` script added on its next save.
 
@@ -33,6 +36,7 @@ It is an ordinary script: you can edit, rename or replace it. A Project whose `s
 | **Validate project** (`validate_project`) | none | Checks every member shares the Project's Experiment Type and that each config is valid. Any problem **fails the script**. Divergences are logged without failing. |
 | **Run in experiments** (`run_in_experiments`) | `script`: an Experiment Script name; `only`: member names (blank = every member) | Runs the named Experiment Script in each member, continue-on-error: a failing member is logged and the others still run. |
 | **Render publication figures** (`render_publication_figures`) | `format`: `svg` (default), `pdf` or `png` | Same as the Actions card button: curated figures for every member and current Focus. |
+| **Test across experiments** (`test_across_experiments`) | none | With **Treat each experiment as a factor** on: for each Focus two or more experiments share, a log-rank test stratified by experiment and a Cox model with the experiment as strata, written to the Project's `analysis/`. With the option off it logs one line and does nothing. A value of `experiment_factor:` that is neither true nor false **fails the script**. See [Tests across experiments](help:across-experiments). |
 | **Project report** (`project_report`) | `formats`: default `pdf,md`; `with_narrative`: true/false | Writes the Project Report from saved results. Fails the script if nothing was written. |
 | **Generate AI narrative** (`generate_ai_narrative`) | `provider`: blank, `anthropic` or `openai` | Writes the narrative. A provider failure is logged and the script continues. |
 
@@ -52,8 +56,8 @@ A member with no script of that name is logged as skipped and counted as a failu
 
 | Name | Steps |
 |---|---|
-| **Report pipeline** | run_in_experiments (`Standard analysis`) → render_publication_figures → project_report. When no member has curated figure specs, the render step is dropped up front and the log says so. |
-| **Standard pipeline** | validate_project → run_in_experiments (`Standard analysis`) → render_publication_figures → project_report. Validation failures stop it before anything runs, which is why Report pipeline suits unattended runs better. |
+| **Report pipeline** | run_in_experiments (`Standard analysis`) → render_publication_figures → test_across_experiments → project_report. When no member has curated figure specs, the render step is dropped up front and the log says so. |
+| **Standard pipeline** | validate_project → run_in_experiments (`Standard analysis`) → render_publication_figures → test_across_experiments → project_report. Validation failures stop it before anything runs, which is why Report pipeline suits unattended runs better. |
 
 The seeded `batch` script has the same steps as Report pipeline, but as a copy in your file it always keeps its render step. With nothing curated, that step just logs *nothing rendered*.
 

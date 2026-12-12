@@ -2,9 +2,14 @@
 
 A directory with ``project.yaml`` at its root whose immediate subdirectories
 holding a ``survival_config.yaml`` are its Member Experiments. A Project never
-pools: there is no combined analysis, no pooled statistic, no mixed model. Its
+pools: there is no combined analysis, no pooled curve, no mixed model. Its
 products are a shared **Plot Style** library, two script levels, and a Project
-Report that binds one independent section per **Focus** (ADR-0011).
+Report that binds one independent section per **Focus** (ADR-0011). The one
+statistic across members is optional and off by default: with
+``experiment_factor: true`` the step *Test across experiments* compares the
+treatments of a Focus the members share, stratified by experiment, so each
+keeps its own baseline (ADR-0001 as amended 2026-12-11;
+:mod:`pysurvanalysis.across_experiments`).
 
 ``defaults:`` is a seed and template for the data-source settings, not an
 authority, and it never carries design: factors are discovered, and
@@ -104,6 +109,25 @@ class Project:
     def question(self) -> str:
         """The one-line question the members address, shown on the report cover."""
         return str(self.config.get("question") or "")
+
+    @property
+    def experiment_factor(self) -> bool:
+        """Whether ``experiment_factor:`` (top level, off by default) turns on
+        the test across experiments. ``False`` when its value is neither true
+        nor false — :meth:`validate` says so."""
+        from .. import across_experiments
+
+        try:
+            return across_experiments.is_on(self.config)
+        except ValueError:
+            return False
+
+    @property
+    def analysis_dir(self) -> Path:
+        """The Project's own results folder, which only the test across
+        experiments writes into. Never a member: ``analysis`` is an output
+        folder's name (:mod:`.layout`)."""
+        return self.directory / "analysis"
 
     @property
     def config_path(self) -> Path:
@@ -312,6 +336,11 @@ class Project:
                 f"{cfgmod.PROJECT_FILENAME}: `defaults: data_file:` is ignored — "
                 f"it names one member's own file, so it belongs in that "
                 f"member's {cfgmod.CONFIG_FILENAME} and is never inherited.")
+        from .. import across_experiments
+
+        option = across_experiments.option_problem(self.config)
+        if option:
+            problems.append(option)
 
         for member in self.members():
             try:
@@ -437,8 +466,12 @@ class Project:
     @staticmethod
     def create(directory: str | Path, *, name: str | None = None,
                question: str = "", type_key: str | None = None,
-               defaults: dict | None = None, overwrite: bool = False) -> "Project":
-        """Write a ``project.yaml`` and return the loaded Project."""
+               defaults: dict | None = None, overwrite: bool = False,
+               experiment_factor: bool = False) -> "Project":
+        """Write a ``project.yaml`` and return the loaded Project.
+
+        *experiment_factor* writes ``experiment_factor: true``; off, the key is
+        not written at all, as in every Project made before it existed."""
         from ..experiment_types import get_type
 
         d = Path(directory).resolve()
@@ -459,6 +492,10 @@ class Project:
             "scripts": [default_project_script()],
             "experiment_scripts": [],
         }
+        if experiment_factor:
+            from .. import across_experiments
+
+            body = across_experiments.with_option(body, True)
         cfgmod.write_yaml(path, body)
         return Project(d)
 

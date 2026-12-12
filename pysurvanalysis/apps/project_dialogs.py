@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from labkit.ui.experiment_box import ExperimentFactorBox
 from labkit.ui.icons import icon
 from labkit.ui.theme import Category
 from labkit.ui.widgets import ActionButton
@@ -46,7 +47,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME
+from .. import APP_NAME, across_experiments
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..domain import (
     Project,
@@ -96,6 +97,9 @@ class ProjectInfoDialog(QDialog):
         self._global_values: dict = {}
         self._global_widgets: dict[str, QWidget] = {}
         self._type_touched = False
+        #: Whether the file on disk had the test across experiments on, so a
+        #: save that turns it on can add the step to the batch script once.
+        self._factor_was_on = False
 
         outer = QVBoxLayout(self)
         intro = QLabel(
@@ -144,6 +148,14 @@ class ProjectInfoDialog(QDialog):
             "The one question these experiments address — the report cover "
             "and the AI narrative both read it.")
         form.addRow("Question:", with_help(self.question_edit, "config-project"))
+
+        ## Top level of project.yaml, not a Project Default: the Project's own
+        ## choice, which no member inherits, so turning it on puts no
+        ## member's results out of date (ADR-0001 as amended 2026-12-11).
+        self.experiment_box = ExperimentFactorBox(
+            checked=across_experiments.DEFAULT, tooltip=across_experiments.TOOLTIP)
+        form.addRow("", with_help(self.experiment_box, "across-experiments",
+                                  stretch=False))
         outer.addLayout(form)
 
         # ---- Project Defaults (a seed, not an authority) -------------------
@@ -247,6 +259,13 @@ class ProjectInfoDialog(QDialog):
             return
         self.name_edit.setText(str(config.get("name") or directory.name))
         self.question_edit.setText(str(config.get("question") or ""))
+        ## A value that is neither true nor false shows unticked; Validate
+        ## YAMLs names it, and a save writes what the box shows.
+        try:
+            self._factor_was_on = across_experiments.is_on(config)
+        except ValueError:
+            self._factor_was_on = False
+        self.experiment_box.setChecked(self._factor_was_on)
         defaults = config.get("defaults")
         defaults = dict(defaults) if isinstance(defaults, dict) else {}
         self._carried_defaults = {k: v for k, v in defaults.items()
@@ -391,6 +410,7 @@ class ProjectInfoDialog(QDialog):
             defaults["global"] = globals_
         name = self.name_edit.text().strip() or target.name
         question = self.question_edit.text().strip()
+        factor = self.experiment_box.isChecked()
 
         try:
             if is_project_dir(target):
@@ -402,12 +422,20 @@ class ProjectInfoDialog(QDialog):
                 project.config["question"] = question
                 seed = {"experiment_type": exp_type.key, **dict(defaults)}
                 project.config["defaults"] = seed
+                project.config = across_experiments.with_option(project.config, factor)
+                if factor and not self._factor_was_on:
+                    ## Turned on here: a Batch Run of a Project whose batch
+                    ## script predates the step runs it too.
+                    from ..script_editor import project_actions
+
+                    project_actions.add_across_step(project.config.get("scripts"))
                 project.save()
             else:
                 target.mkdir(parents=True, exist_ok=True)
                 project = Project.create(
                     target, name=name, question=question,
-                    type_key=exp_type.key, defaults=defaults)
+                    type_key=exp_type.key, defaults=defaults,
+                    experiment_factor=factor)
         except (ProjectError, OSError, ValueError) as exc:
             QMessageBox.warning(self, self.windowTitle(),
                                 f"Could not write project.yaml:\n{exc}")

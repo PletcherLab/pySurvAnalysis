@@ -112,7 +112,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Pooled over (factor role)** – A discovered factor a Focus does not name. Individuals at all its levels are combined. → [What a Focus is](help:focus)
 
-**Project** – A folder with a `project.yaml` whose subfolders holding a `survival_config.yaml` are its members. Members address one question in different ways and are never pooled. → [Creating and opening a Project](help:project-create)
+**Project** – A folder with a `project.yaml` whose subfolders holding a `survival_config.yaml` are its members. Members address one question in different ways and are never pooled; the one optional statistic across them is the Test across experiments. → [Creating and opening a Project](help:project-create)
 
 **Project Defaults** – The `defaults:` section of `project.yaml`: settings members inherit unless they override them (Experiment Type, time unit, censoring, input settings, Exclusion Group name, quality criteria). Focuses are never inherited. → [project.yaml and Project Defaults](help:config-project)
 
@@ -139,6 +139,8 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 **Standard Lifespan** – The one Experiment Type: a DLife census workbook of chambers scored to death, with assumed censoring on. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](help:experiment-types)
 
 ## T
+
+**Test across experiments** – The optional step, on when `project.yaml` has `experiment_factor: true` (**Treat each experiment as a factor** in Project design…), that tests the treatments of each Focus two or more members share: a log-rank test stratified by experiment and a Cox model with the experiment as strata. Each experiment keeps its own baseline; no curve is pooled. → [Tests across experiments](help:across-experiments)
 
 **Treatment** – One cell of a Focus: a combination of levels of its varying factors, written as a label such as `Female/20x`. Every analysis and figure groups by it. → [What a Focus is](help:focus)
 

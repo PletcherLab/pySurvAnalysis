@@ -7,6 +7,12 @@ settings differ, the **Divergence Note**. The Focus, not the directory, is the
 unit of independent analysis (ADR-0011), so a member whose file holds three
 experiments contributes three sections.
 
+One section reads across members, and only when the Project turns it on
+(``experiment_factor: true``, ADR-0001 as amended 2026-12-11): **Across
+experiments**, the saved results of *Test across experiments* — tests
+stratified by experiment, which keep each experiment's own baseline and pool
+no curve (:mod:`.across_experiments`).
+
 A declared Focus that has not been analysed yields a "not analysed" section —
 the report never silently analyses on the user's behalf. By the same rule it
 never silently presents results for something they no longer describe: a
@@ -32,6 +38,9 @@ import pandas as pd
 from labkit.report import model as m
 from labkit.report.render import render
 
+from labkit.project.experiment import format_p
+
+from . import across_experiments as across
 from . import report_builder as rb
 from .domain.focus import FocusOutputs
 
@@ -269,7 +278,7 @@ def _focus_rows(project) -> list[tuple]:
     return rows
 
 
-def _inventory_table(rows) -> m.Table:
+def _inventory_table(rows, across_on: bool = False) -> m.Table:
     """One row per Focus — the reader's map of the Project."""
     columns = ["Member", "Focus", "Slice", "N", "Deaths", "Censored",
                "Treatments", "State", "Not applicable"]
@@ -288,11 +297,14 @@ def _inventory_table(rows) -> m.Table:
             fs.state, na,
         ])
         levels.append(m.Level.NEUTRAL if fs.state == "analysed" else m.Level.WARN)
+    caption = ("Each Focus is analysed independently — a slice of one "
+               "member's data file, named and declared in its config. ")
+    caption += ("No curve is pooled across Focuses or members; the one statistic "
+                f"across experiments is in {across.SECTION}, where each "
+                "experiment keeps its own baseline." if across_on else
+                "Nothing here is pooled across Focuses or members.")
     return m.Table(columns=columns, rows=body, title="Focus inventory",
-                   row_levels=levels,
-                   caption="Each Focus is analysed independently — a slice of one "
-                           "member's data file, named and declared in its config. "
-                           "Nothing here is pooled across Focuses or members.")
+                   row_levels=levels, caption=caption)
 
 
 def _divergence_blocks(project) -> list:
@@ -340,6 +352,144 @@ def _data_location_blocks(project) -> list:
                 "was copied into the Project, and nothing is written there.")]
 
 
+def _number(value, digits: int = 2) -> str:
+    try:
+        return f"{float(value):.{digits}f}"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def _p(value) -> str:
+    """``0.034``, ``< 0.001`` — :func:`format_p` without its ``p``, for a
+    column already headed p."""
+    try:
+        return format_p(float(value)).replace("p = ", "").replace("p < ", "< ")
+    except (TypeError, ValueError):
+        return "—"
+
+
+_ACROSS_INTRO = (
+    "*Treat each experiment as a factor* is on for this Project. For each Focus "
+    "that two or more experiments declare with the same factors, the treatments "
+    "are tested across those experiments: by a log-rank test stratified by "
+    "experiment, and by a Cox model with the experiment as strata and the "
+    "treatment as its only covariate. Each experiment keeps its own baseline "
+    "hazard, so no experiment's survival is set against another's — only "
+    "treatments within an experiment are, and the evidence is summed across "
+    "experiments. Kaplan–Meier curves and every other result stay one "
+    "experiment at a time, in the sections that follow."
+)
+
+
+def _across_focus_blocks(entry: dict) -> list:
+    """One tested Focus: who went in, the three tests, the hazard ratios."""
+    name = entry.get("focus", "")
+    blocks: list = [m.Heading(f"Focus {name}", level=2)]
+    factors = " × ".join(entry.get("factors") or [])
+    blocks.append(m.Paragraph(
+        f"Treatments are the cells of {factors}, compared against "
+        f"**{entry.get('reference', '—')}**. {entry.get('n', '—')} individuals, "
+        f"{entry.get('deaths', '—')} deaths, in "
+        f"{len(entry.get('experiments') or [])} experiments."))
+    blocks.append(m.Table(
+        columns=["Experiment", "Treatments", "N", "Deaths"],
+        rows=[[e.get("experiment", ""), ", ".join(e.get("treatments") or []),
+               str(e.get("n", "—")), str(e.get("deaths", "—"))]
+              for e in entry.get("experiments") or []],
+        title="Experiments in the test"))
+    left_out = entry.get("left_out") or []
+    if left_out:
+        blocks.append(m.Table(
+            columns=["Experiment", "Left out because"],
+            rows=[[e.get("experiment", ""), e.get("reason", "")] for e in left_out],
+            title="Experiments left out", row_levels=[m.Level.WARN] * len(left_out)))
+    rows, levels = [], []
+    for test, key in ((across.LOGRANK, "logrank"), (across.COX, "cox"),
+                      (across.INTERACTION, "interaction")):
+        result = entry.get(key) or {}
+        if result.get("p_value") is None:
+            rows.append([test, "—", str(result.get("df") or "—"),
+                         result.get("error") or "not tested"])
+            levels.append(None)
+            continue
+        rows.append([test, _number(result.get("statistic")), str(result.get("df")),
+                     _p(result.get("p_value"))])
+        levels.append(m.Level.WARN if key == "interaction" and entry.get("warning")
+                      else None)
+    blocks.append(m.Table(
+        columns=["Test", "χ²", "df", "p"], rows=rows, row_levels=levels,
+        title="Tests across experiments",
+        caption="The log-rank and Cox tests ask whether the treatments differ, "
+                "every experiment keeping its own baseline. Treatment by "
+                "experiment asks whether the treatment's effect differs between "
+                "experiments; it is a warning, never part of the model above."))
+    ratios = entry.get("hazard_ratios") or []
+    if ratios:
+        blocks.append(m.Table(
+            columns=["Treatment", "vs", "Hazard ratio", "95% CI", "p"],
+            rows=[[r.get("treatment", ""), r.get("reference", ""),
+                   _number(r.get("hazard_ratio")),
+                   f"{_number(r.get('hr_ci_lo'))} – {_number(r.get('hr_ci_hi'))}",
+                   _p(r.get("p_value"))] for r in ratios],
+            title="Hazard ratios, experiment as strata",
+            caption="Each treatment against the reference, one ratio shared by "
+                    "every experiment: below 1, the treatment dies at the lower "
+                    "rate. 95% interval and p from the Cox model."))
+    notes = [w for key in ("cox", "interaction")
+             for w in (entry.get(key) or {}).get("warnings") or []]
+    if entry.get("warning"):
+        blocks.append(m.Table(columns=["Warning"], rows=[[entry["warning"]]],
+                              row_levels=[m.Level.WARN]))
+    if notes:
+        blocks.append(m.Table(columns=["The model warned"], rows=[[n] for n in notes],
+                              row_levels=[m.Level.WARN] * len(notes)))
+    return blocks
+
+
+def _across_blocks(project) -> list:
+    """**Across experiments** — nothing at all unless the Project turns it on.
+
+    Read from what *Test across experiments* saved, never computed here (the
+    report never analyses on anyone's behalf); not shown when it has not run,
+    or when a change since has made it out of date.
+    """
+    if not project.experiment_factor:
+        return []
+    blocks: list = [m.SectionDivider(
+        across.SECTION,
+        subtitle="Treatments tested across experiments, each experiment "
+                 "keeping its own baseline"),
+        m.Paragraph(_ACROSS_INTRO)]
+    record = across.load_record(project)
+    if record is None:
+        blocks.append(m.Paragraph(
+            f"**Not run yet.** Run *{across.TITLE}* (the Project panel's Actions "
+            f"card, or the `{across.ACTION}` step of a Project Script), then "
+            f"rebuild this report. Nothing was computed on its behalf here."))
+        return blocks
+    reasons = across.out_of_date_reasons(project, record)
+    if reasons:
+        blocks.append(m.Paragraph(
+            f"**The tests across experiments are out of date** — they predate a "
+            f"change and are not shown: {'; '.join(reasons)}. Run "
+            f"*{across.TITLE}* again and rebuild this report."))
+        return blocks
+    if record.get("why_not"):
+        blocks.append(m.Paragraph(f"**Nothing was tested:** {record['why_not']}."))
+        return blocks
+    entries = [e for e in record.get("focuses") or [] if isinstance(e, dict)]
+    for entry in entries:
+        if entry.get("tested"):
+            blocks.extend(_across_focus_blocks(entry))
+    untested = [e for e in entries if not e.get("tested")]
+    if untested:
+        blocks.append(m.Table(
+            columns=["Focus", "Not tested because"],
+            rows=[[e.get("focus", ""), e.get("why_not", "")] for e in untested],
+            title="Focuses not tested across experiments"))
+    return blocks
+
+
 def build_project_report(project, narrative: dict[str, str] | None = None) -> m.Report:
     """The bound document: cover, inventory, divergence, then Focus sections."""
     rows = _focus_rows(project)
@@ -373,9 +523,10 @@ def build_project_report(project, narrative: dict[str, str] | None = None) -> m.
         status=status,
     ))
 
+    across_on = project.experiment_factor
     report.add(m.SectionDivider("Focuses"))
     if rows:
-        report.add(_inventory_table(rows))
+        report.add(_inventory_table(rows, across_on))
     report.extend(_data_location_blocks(project))
     report.extend(_divergence_blocks(project))
 
@@ -383,9 +534,13 @@ def build_project_report(project, narrative: dict[str, str] | None = None) -> m.
         report.add(m.Heading("Across Focuses", level=2))
         report.add(m.Paragraph(narrative["__across__"]))
         report.add(m.Paragraph(
+            f"*Qualitative summary only — the one statistic across experiments "
+            f"is in {across.SECTION}.*" if across_on else
             "*Qualitative summary only — no statistic in this report combines "
             "Focuses or members.*"
         ))
+
+    report.extend(_across_blocks(project))
 
     for member, fs, focus in rows:
         key = section_key(member.name, fs.name)

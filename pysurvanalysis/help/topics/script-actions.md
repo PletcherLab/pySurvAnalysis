@@ -182,6 +182,7 @@ These are available only in Project Scripts (`project.yaml` → `scripts:`).
 | `validate_project` | Validate project | — |
 | `run_in_experiments` | Run in experiments | `script`, `only` |
 | `render_publication_figures` | Render publication figures | `format` |
+| `test_across_experiments` | Test across experiments | — |
 | `project_report` | Project report | `formats`, `with_narrative`, `provider` |
 | `generate_ai_narrative` | Generate AI narrative | `provider` |
 
@@ -197,6 +198,8 @@ These are available only in Project Scripts (`project.yaml` → `scripts:`).
 Runs the named Experiment Script in each member, continue-on-error, with each log line prefixed `[member]`. The name is looked up in the Project's central `experiment_scripts:`, then the member's own `scripts:`, then the built-ins. A member with no script of that name, or a name in `only` that is not a member, is logged, counted as a failure and skipped; a member whose run fails is counted and the next member runs. A script that names an action the member's type does not provide is a hard error that **stops the Project Script**. Ends with `n/m member(s) completed`.
 
 **`render_publication_figures` — Render publication figures.** `format` (choice `svg`, `pdf`, `png`; default `svg`). For each member with curated figure specs, renders them for each of its current Focuses into the member's `figures/<focus>/`. Members with nothing curated are skipped; a Project with nothing curated renders nothing and says so.
+
+**`test_across_experiments` — Test across experiments.** No parameters. With **Treat each experiment as a factor** on (`experiment_factor: true` in `project.yaml`): for each Focus two or more experiments declare under one name with the same factors, a log-rank test stratified by experiment and a Cox model with the experiment as strata, plus a treatment-by-experiment warning. Writes `analysis/across_experiments.json`, `analysis/across_experiments_tests.csv` and `analysis/across_experiments_hazard_ratios.csv` in the Project folder; never writes into a member. With the option off it logs one line and does nothing. A value that is neither true nor false **stops the Project Script**. See [Tests across experiments](help:across-experiments).
 
 **`project_report` — Project report.**
 

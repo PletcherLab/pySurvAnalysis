@@ -16,7 +16,7 @@ Everything the app does can also be run headless from the command line, and the 
 
 ## What it will not do
 
-- It never pools members of a Project, or Focuses within one file, into a combined statistic. The Project Report puts independent sections side by side.
+- It never pools members of a Project, or Focuses within one file, into a combined curve or table. The Project Report puts independent sections side by side. The one statistic across members is optional and off by default: the [tests across experiments](help:across-experiments), stratified so each experiment keeps its own baseline.
 - It never analyses silently on your behalf. A report built from saved results says "not analysed" or "out of date" rather than quietly re-running anything.
 - It never drops an analysis without saying so. An analysis the data cannot support is recorded as **Not Applicable**, and one you unticked is recorded as **Left Out**. Both appear in the log, the Run Summary and the report.
 

@@ -66,6 +66,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` project.yaml: `defaults: focuses:` is ignored — a member never inherits Focuses. … `` | Remove it. Copy Focuses into members with **Copy Focuses from…**. |
 | `` project.yaml: `defaults: factors:` predates Focuses. … `` | Analyse each member once, then remove it. |
 | `project.yaml: Unknown experiment_type '…'. …` | Fix `defaults: experiment_type`. Members are not checked until it is fixed. |
+| `project.yaml: experiment_factor must be true or false, not '…'.` | Write `true` or `false`, or tick or untick **Treat each experiment as a factor** in **Project design…** and save. Until then the option reads as off, and a `test_across_experiments` step fails. See [Tests across experiments](help:across-experiments). |
 | `<member> is a <type> but the Project's type is <type>. …` | Make the member's type match the Project's. |
 | `<path> is not a Project — no project.yaml. …` | Shown when opening a folder without one. Use **Create project…** or **Initialize existing directory…**. |
 

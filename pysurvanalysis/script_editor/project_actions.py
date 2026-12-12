@@ -135,6 +135,22 @@ def _exec_project_report(params: dict, ctx: ProjectRunContext) -> None:
         raise RuntimeError("project_report: nothing was written.")
 
 
+def _exec_test_across_experiments(_params: dict, ctx: ProjectRunContext) -> None:
+    """Test the treatments across the Project's experiments, when
+    ``experiment_factor:`` is on (ADR-0001 as amended 2026-12-11).
+
+    Off — the default — it says so and does nothing, so it can sit in every
+    built-in script. An unreadable value fails the step: running as though
+    it were off would hide a typo in the file.
+    """
+    from .. import across_experiments
+
+    try:
+        across_experiments.run(ctx.project, log=ctx.log)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from None
+
+
 def _exec_generate_ai_narrative(params: dict, ctx: ProjectRunContext) -> None:
     """Write the AI Narrative and keep it.
 
@@ -196,6 +212,21 @@ PROJECT_ACTIONS: dict[str, Action] = {
         ),
         execute_fn=_exec_render_publication_figures,
     ),
+    "test_across_experiments": Action(
+        key="test_across_experiments",
+        title="Test across experiments",
+        description=(
+            "With 'Treat each experiment as a factor' on: for each Focus two "
+            "or more experiments share, a log-rank test stratified by "
+            "experiment and a Cox model with the experiment as strata, into "
+            "the Project's analysis/. Curves stay per experiment. Off, it "
+            "does nothing."
+        ),
+        category=Category.ANALYZE,
+        icon_name="analyze",
+        params=(),
+        execute_fn=_exec_test_across_experiments,
+    ),
     "project_report": Action(
         key="project_report",
         title="Project report",
@@ -251,13 +282,16 @@ BUILTIN_SCRIPTS: dict[str, list[dict]] = {
         {"action": "validate_project"},
         {"action": "run_in_experiments", "script": DEFAULT_EXPERIMENT_SCRIPT_NAME},
         {"action": "render_publication_figures"},
+        {"action": "test_across_experiments"},
         {"action": "project_report"},
     ],
     # Preferred for an unattended run: it does not gate on validation, which
-    # would fail a Project mid-migration.
+    # would fail a Project mid-migration. The test across experiments does
+    # nothing unless the Project turns it on (experiment_factor:).
     "Report pipeline": [
         {"action": "run_in_experiments", "script": DEFAULT_EXPERIMENT_SCRIPT_NAME},
         {"action": "render_publication_figures"},
+        {"action": "test_across_experiments"},
         {"action": "project_report"},
     ],
 }
@@ -313,8 +347,10 @@ def default_project_script() -> dict:
         "name": DEFAULT_PROJECT_SCRIPT_NAME,
         "notes": ("Created with the project, and what a Batch Run runs here "
                   "unless another script is designated. Analyses every member, "
-                  "renders their curated publication figures, then builds the "
-                  "project report. Edit or replace it in the Script Editor — a "
+                  "renders their curated publication figures, tests the "
+                  "treatments across experiments when 'Treat each experiment "
+                  "as a factor' is on, then builds the project report. Edit or "
+                  "replace it in the Script Editor — a "
                   "project with no script here fails a Batch Run that "
                   "designates none (the Project card still offers the "
                   "built-ins)."),
@@ -340,6 +376,31 @@ def report_pipeline_for(project) -> tuple[list[dict], str | None]:
         return [dict(s) for s in steps], None
     kept = [dict(s) for s in steps if s.get("action") != "render_publication_figures"]
     return kept, "no curated figure specs in this project — figure step skipped"
+
+
+def add_across_step(scripts: list) -> bool:
+    """Put ``test_across_experiments`` into the Project's ``batch`` script,
+    before its ``project_report`` step (last when it has none), unless it is
+    there already. Returns whether the script changed.
+
+    What turning the option on in Project design… does, so a Batch Run of a
+    Project made before the step existed runs it too. Only ``batch``: any
+    other script is the person's own recipe.
+    """
+    for script in scripts if isinstance(scripts, list) else []:
+        if not isinstance(script, dict) or script.get("name") != DEFAULT_PROJECT_SCRIPT_NAME:
+            continue
+        steps = script.get("steps")
+        if not isinstance(steps, list):
+            return False
+        actions = [step.get("action") if isinstance(step, dict) else None
+                   for step in steps]
+        if "test_across_experiments" in actions:
+            return False
+        at = actions.index("project_report") if "project_report" in actions else len(steps)
+        steps.insert(at, {"action": "test_across_experiments"})
+        return True
+    return False
 
 
 def builtin_steps(name: str) -> list[dict] | None:

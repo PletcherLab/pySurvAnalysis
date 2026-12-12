@@ -1,11 +1,11 @@
 # project.yaml and Project Defaults
 
-A **Project** is a directory with a `project.yaml` at its root. Each immediate subdirectory that holds a `survival_config.yaml` is one of its **Member Experiments**. `project.yaml` names the Project, states the question its members address, holds the **Project Defaults** every member inherits, and stores the Project's scripts. A Project never pools its members: each is analysed on its own, and the Project Report binds their results side by side.
+A **Project** is a directory with a `project.yaml` at its root. Each immediate subdirectory that holds a `survival_config.yaml` is one of its **Member Experiments**. `project.yaml` names the Project, states the question its members address, holds the **Project Defaults** every member inherits, and stores the Project's scripts. A Project never pools its members: each is analysed on its own, and the Project Report binds their results side by side. The one statistic across members is optional: `experiment_factor: true` turns on the [tests across experiments](help:across-experiments).
 
 ## In the app
 
 - **Create project…** and **Initialize existing directory…** (Project panel, Create/Load card) write a new `project.yaml`.
-- **Project design…** opens the same editor on the open Project. It has fields for the name, the question, the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
+- **Project design…** opens the same editor on the open Project. It has fields for the name, the question, **Treat each experiment as a factor** (`experiment_factor:`), the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
 - **Validate YAMLs** checks `project.yaml` and every member's config.
 
 ## A complete example
@@ -13,6 +13,7 @@ A **Project** is a directory with a `project.yaml` at its root. Each immediate s
 ```yaml
 name: Crowding study
 question: Does larval density change adult lifespan, and does it depend on sex?
+experiment_factor: true
 defaults:
   experiment_type: standard_lifespan
   global:
@@ -33,6 +34,7 @@ scripts:
   - action: run_in_experiments
     script: Standard analysis
   - action: render_publication_figures
+  - action: test_across_experiments
   - action: project_report
 experiment_scripts: []
 ```
@@ -43,11 +45,12 @@ experiment_scripts: []
 |---|---|---|---|
 | `name` | string | the directory name | The Project's display name. |
 | `question` | string | empty | The one-line question the members address. It is shown on the Project Report cover and read by the AI narrative. |
+| `experiment_factor` | true/false | `false` (also when absent) | **Treat each experiment as a factor.** True turns on the [tests across experiments](help:across-experiments): `test_across_experiments` compares the treatments of each Focus two or more members share, stratified by experiment, and the Project Report shows them. It is the Project's own setting, not a default: no member inherits it, and changing it puts no member's results Out of Date. Any value other than true or false (`yes`/`no`, `on`/`off` and `1`/`0` are read too) is a validation problem. |
 | `defaults` | mapping | type defaults | **Project Defaults**: settings every member inherits unless it states its own. |
 | `scripts` | list | the `batch` script | Project Scripts. A Batch Run executes `batch` unless another is designated. If the key is missing entirely, `batch` is added on the next save. An empty list is left alone, and such a Project fails a Batch Run that designates no script (the Project card still offers the built-ins). See [Project Scripts](help:project-scripts). |
 | `experiment_scripts` | list | `[]` | Central Experiment Scripts. A script here serves every member and takes precedence over a member's own script of the same name — in a Batch Run, in `run_in_experiments` and on the Hub's Experiment scripts card alike. |
 
-The Project Report is written to `<project>/<directory name>_report.pdf` (and `.md`). Publication Figure specs and styles live in `<project>/plot_specs.yaml`.
+The Project Report is written to `<project>/<directory name>_report.pdf` (and `.md`). The tests across experiments write into `<project>/analysis/`. Publication Figure specs and styles live in `<project>/plot_specs.yaml`.
 
 ## Keys inside defaults:
 
@@ -89,6 +92,7 @@ Members of one Project rarely share factors. An inherited Focus would be a Block
 | `` project.yaml: `defaults: focuses:` is ignored — a member never inherits Focuses. Copy them into the members that share the design (the Focus window's Copy Focuses from…). `` | Remove `focuses:` from `defaults:` and copy Focuses into the members that need them. |
 | `` project.yaml: `defaults: factors:` predates Focuses. Members that inherit it become an `Interaction` Focus on their next analysis; remove it once each has been analysed. `` | Analyse each member once (so the Focus is written into its config), then delete `factors:` from `defaults:`. |
 | `project.yaml: Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.` | Fix or remove `defaults: experiment_type`. |
+| `project.yaml: experiment_factor must be true or false, not '…'.` | Write `true` or `false`, or tick or untick **Treat each experiment as a factor** in **Project design…** and save. |
 | `<member> is a <type> but the Project's type is <type>. Every Member Experiment must share the Project's Experiment Type …` | Make the member's `experiment_type` match, or remove it so it inherits. |
 
 ## See also

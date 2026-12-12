@@ -87,10 +87,28 @@ _Avoid_: batch dialog, confirmation
 A directory with a `project.yaml` at its root whose immediate subdirectories
 holding a `survival_config.yaml` are its **Member Experiments** — a set of
 independently analyzed experiments addressing one question in slightly
-different ways. A Project never pools its members. A Project is never also a
+different ways. A Project never pools its members: no curve or table
+combines them. Its one statistic across members is optional, the **Test
+across experiments**. A Project is never also a
 Batch: its subdirectories are its members, so a `project.yaml` nested inside
 one does not make a second Project (ADR-0009).
 _Avoid_: batch parent, parent directory
+
+**Test across experiments**:
+The one statistic a Project computes across its members, and only when
+`project.yaml` turns it on (`experiment_factor: true`, ticked as "Treat each
+experiment as a factor" in **Project design…**; off by default — ADR-0001 as
+amended 2026-12-11). For each **Focus** two or more members declare under one
+name, varying the same factors, it runs a log-rank test stratified by
+experiment and a Cox model with the experiment as strata: each experiment
+keeps its own baseline hazard, so only treatments within an experiment are
+compared, and no curve is pooled. Whether the treatment's effect differs
+between experiments is a warning, never part of the model. It writes into the
+Project's own `analysis/` folder, and the **Project Report**'s *Across
+experiments* section reads it back. Here "experiment" is a **Member
+Experiment**, one lifespan.
+_Avoid_: replicate, pooled analysis, combined analysis, experiment factor (the
+option's key, not the step)
 
 **Project Defaults**:
 The `defaults:` section of `project.yaml` — a seed and template inherited by
@@ -575,7 +593,9 @@ differ, then one independent section per **Focus** built from that Focus's
 *saved* analysis outputs. A declared Focus that has not been analyzed yields a
 "not analyzed" section rather than being silently analyzed — which is why
 Focuses are declared in the config and not merely chosen: an un-run Focus and
-one nobody ever conceived must not look the same.
+one nobody ever conceived must not look the same. With the **Test across
+experiments** turned on, an *Across experiments* section follows the cover,
+read from what that step saved.
 _Avoid_: combined report, pooled report
 
 **Focus Inventory**:

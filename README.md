@@ -82,6 +82,16 @@ members' data-source settings (censoring, exclusion group, time unit) differ.
 An Experiment Directory also works perfectly well on its own, with no Project
 above it.
 
+The one statistic across members is optional and off by default. Ticking
+**Treat each experiment as a factor** in **Project design…**
+(`experiment_factor: true` in `project.yaml`) turns on **Test across
+experiments**: for each Focus two or more members share, a log-rank test
+stratified by experiment and a Cox model with the experiment as strata, so
+each lifespan keeps its own baseline and no curve is pooled. It writes into
+the Project's `analysis/` folder, and the Project Report gains an *Across
+experiments* section ([ADR-0001](docs/adr/0001-projects-never-pool.md), as
+amended 2026-12-11).
+
 See [CONTEXT.md](CONTEXT.md) for the glossary and [docs/adr/](docs/adr/) for the
 decisions that shaped this — [ADR-0011](docs/adr/0011-focus-replaces-experiment-type-as-the-design-unit.md)
 for Focuses.

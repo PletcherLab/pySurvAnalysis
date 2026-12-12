@@ -38,6 +38,7 @@ CHAPTERS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("project-create", "Creating and opening a Project"),
         ("project-members", "The Experiments card — members"),
         ("project-actions", "Project actions — reports, figures, Plot Editor"),
+        ("across-experiments", "Tests across experiments"),
         ("project-scripts", "Project Scripts"),
         ("batch-panel", "Batch runs"),
         ("preflight", "The Batch preflight"),
