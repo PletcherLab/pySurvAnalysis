@@ -40,7 +40,6 @@ from labkit.figures import (  # noqa: F401 - part of this module's API
     PlotSpecsError,
     render_png_bytes,
     resolve_font_family,
-    save_figure,
 )
 
 #: Brand-neutral, colour-blind-safe default cycle.
@@ -913,6 +912,14 @@ def risk_band_data(data: pd.DataFrame, style: PlotStyle,
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
+
+def save_figure(g, path: str | Path, style: PlotStyle, dpi: int = 300) -> Path:
+    """Write *g* to *path*, atomically, in the format its suffix names (SVG with
+    live text, PDF with TrueType, or PNG). An SVG or PDF gets a PNG of the same
+    figure beside it, at the same dpi, so that LabData's AI summaries, which
+    read no SVG, see it (``labkit.figures``)."""
+    return _lf.save_figure(g, path, style, dpi, png_copy=True)
+
 
 def build_ggplot(data: pd.DataFrame, spec: PlotSpec, style: PlotStyle):
     """The plotnine figure for one Spec+Style, dispatched on the plot's kind.

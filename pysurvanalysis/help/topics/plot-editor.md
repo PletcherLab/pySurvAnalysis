@@ -20,7 +20,7 @@ The preview draws that member's **Active Focus**, and the window title shows bot
 **Top bar** (right-hand side):
 
 - **Save Project default** writes the **current figure's** Spec and its own Style into the container's `plot_specs.yaml`. It also saves any per-curve colours you changed into the Active Focus's definition in `survival_config.yaml`. The status bar confirms the save. Only figures saved this way are rendered and used by the reports.
-- **Export SVG** writes the current figure, as previewed, to `<container>/figures/<plot id>_<focus>.svg`, with text kept editable. There is no dialog. If the name is taken, `_1`, `_2`… is appended rather than overwriting, so earlier exports are kept for comparison.
+- **Export SVG** writes the current figure, as previewed, to `<container>/figures/<plot id>_<focus>.svg`, with text kept editable, and a PNG of the same figure beside it. There is no dialog. If the name is taken, `_1`, `_2`… is appended rather than overwriting, so earlier exports are kept for comparison.
 - **?** opens [Publication Figures, Specs and Styles](help:publication-figures).
 
 The **container** is the Project directory. For a standalone experiment with no Project, it is the experiment's own directory.

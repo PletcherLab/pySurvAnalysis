@@ -1516,9 +1516,9 @@ def test_the_reference_line_is_governed_by_its_checkbox(editor):
 
 
 def test_export_writes_to_project_figures_without_asking(editor, monkeypatch):
-    """One click, one file: the figure lands in <container>/figures/ named for
-    the plot, and a taken name gets _1, _2… rather than overwriting — so two
-    iterations of a figure can sit side by side."""
+    """One click, one figure: it lands in <container>/figures/ named for the
+    plot, with a PNG of it beside it, and a taken name gets _1, _2… rather
+    than overwriting — so two iterations of a figure can sit side by side."""
     import PyQt6.QtWidgets as qtw
 
     monkeypatch.setattr(
@@ -1530,7 +1530,8 @@ def test_export_writes_to_project_figures_without_asking(editor, monkeypatch):
     figures = editor._specs_root / "figures"
     current = editor._current_id
     assert sorted(p.name for p in figures.iterdir()) == [
-        f"{current}_Factorial.svg", f"{current}_Factorial_1.svg"]
+        f"{current}_Factorial.png", f"{current}_Factorial.svg",
+        f"{current}_Factorial_1.png", f"{current}_Factorial_1.svg"]
     assert str(figures) in editor._status.currentMessage()
 
 

@@ -567,7 +567,7 @@ The omnibus log-rank result is in the Run Summary and the report, not in a CSV. 
 
 - **Run analysis** (Analyze panel), the `run_analysis` script step, and a Batch Run write everything above for the Focus. Each run also deletes files an earlier run wrote for items now left out or not computable.
 - **Generate plots** (Plots panel) redraws only the ticked figures, and the Defined Plots about the Focus, into `plots/`. The statistics, the report and the Run Summary stay as the last full run wrote them.
-- **Render publication figures** (Project panel) writes curated Publication Figures to `<experiment>/figures/<focus>/<plot id>_<focus>.svg` (or `.pdf`, `.png`). It writes them only for Focuses whose saved results are current.
+- **Render publication figures** (Project panel) writes curated Publication Figures to `<experiment>/figures/<focus>/<plot id>_<focus>.svg` (or `.pdf`, `.png`), an SVG or PDF with a PNG of the same figure beside it. It writes them only for Focuses whose saved results are current.
 
 ### Project level
 
@@ -5087,7 +5087,7 @@ The preview draws that member's **Active Focus**, and the window title shows bot
 **Top bar** (right-hand side):
 
 - **Save Project default** writes the **current figure's** Spec and its own Style into the container's `plot_specs.yaml`. It also saves any per-curve colours you changed into the Active Focus's definition in `survival_config.yaml`. The status bar confirms the save. Only figures saved this way are rendered and used by the reports.
-- **Export SVG** writes the current figure, as previewed, to `<container>/figures/<plot id>_<focus>.svg`, with text kept editable. There is no dialog. If the name is taken, `_1`, `_2`… is appended rather than overwriting, so earlier exports are kept for comparison.
+- **Export SVG** writes the current figure, as previewed, to `<container>/figures/<plot id>_<focus>.svg`, with text kept editable, and a PNG of the same figure beside it. There is no dialog. If the name is taken, `_1`, `_2`… is appended rather than overwriting, so earlier exports are kept for comparison.
 - **?** opens [Publication Figures, Specs and Styles](#publication-figures).
 
 The **container** is the Project directory. For a standalone experiment with no Project, it is the experiment's own directory.
@@ -5500,7 +5500,7 @@ The same rendering is available as the **Render publication figures** script act
 
 **Export SVG** in the Plot Editor writes just the current figure to the container's `figures/` folder (`<plot id>_<focus>.svg`, numbered rather than overwritten).
 
-**Formats.** SVG keeps text as editable text (`svg.fonttype: none`). PDF embeds TrueType fonts (`pdf.fonttype: 42`), so labels can still be retyped in an illustration program. PNG is rasterised at 300 dpi. All are written at the Style's size in millimetres.
+**Formats.** SVG keeps text as editable text (`svg.fonttype: none`). PDF embeds TrueType fonts (`pdf.fonttype: 42`), so labels can still be retyped in an illustration program. PNG is rasterised at 300 dpi. All are written at the Style's size in millimetres. An SVG or PDF also gets a PNG of the same figure beside it, under the same name: LabData's AI summaries read that, since no model reads an SVG.
 
 Figures are drawn from the Focus's **saved** results in `analysis/<focus>/`: lifetables, individual data, and the hazard-ratio table. A Publication Figure never computes a statistic of its own.
 

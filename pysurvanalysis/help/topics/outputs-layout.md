@@ -92,7 +92,7 @@ The omnibus log-rank result is in the Run Summary and the report, not in a CSV. 
 
 - **Run analysis** (Analyze panel), the `run_analysis` script step, and a Batch Run write everything above for the Focus. Each run also deletes files an earlier run wrote for items now left out or not computable.
 - **Generate plots** (Plots panel) redraws only the ticked figures, and the Defined Plots about the Focus, into `plots/`. The statistics, the report and the Run Summary stay as the last full run wrote them.
-- **Render publication figures** (Project panel) writes curated Publication Figures to `<experiment>/figures/<focus>/<plot id>_<focus>.svg` (or `.pdf`, `.png`). It writes them only for Focuses whose saved results are current.
+- **Render publication figures** (Project panel) writes curated Publication Figures to `<experiment>/figures/<focus>/<plot id>_<focus>.svg` (or `.pdf`, `.png`), an SVG or PDF with a PNG of the same figure beside it. It writes them only for Focuses whose saved results are current.
 
 ## Project level
 

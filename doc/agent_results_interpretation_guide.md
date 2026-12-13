@@ -200,7 +200,7 @@ writes to `analysis/Crowding_20_v_40/` with files ending
 | A folder under `analysis/` whose name matches no declared Focus slug | **Orphaned results** (a Focus renamed by hand or deleted) | Never interpret as current; mention them. |
 | `<datafile-stem>_results/<focus>/` next to a data file | outputs of the package's direct-file mode (no config) | Usable, but there is no config to check currency against; say so. |
 | A report PDF in a Focus folder whose prefix is not the current experiment folder name (e.g. `Old_report_X.pdf` beside `Current_report_X.pdf`) | a leftover from before the directory was renamed | Ignore; use `report_<focus>.md` and the CSVs. |
-| `figures/<focus>/*.svg|pdf|png` | curated Publication Figures; a Spec may **narrow** a figure to a subset of treatments | Not analysis output; never infer from a missing curve that a treatment was absent. |
+| `figures/<focus>/*.svg|pdf|png` | curated Publication Figures, an SVG or PDF with a PNG of the same figure beside it; a Spec may **narrow** a figure to a subset of treatments | Not analysis output; never infer from a missing curve that a treatment was absent. |
 | `<Project>_narrative.json` | an earlier AI-written summary of saved numbers | Secondary; may be stale; never a source of numbers. |
 
 ---

@@ -76,7 +76,7 @@ The same rendering is available as the **Render publication figures** script act
 
 **Export SVG** in the Plot Editor writes just the current figure to the container's `figures/` folder (`<plot id>_<focus>.svg`, numbered rather than overwritten).
 
-**Formats.** SVG keeps text as editable text (`svg.fonttype: none`). PDF embeds TrueType fonts (`pdf.fonttype: 42`), so labels can still be retyped in an illustration program. PNG is rasterised at 300 dpi. All are written at the Style's size in millimetres.
+**Formats.** SVG keeps text as editable text (`svg.fonttype: none`). PDF embeds TrueType fonts (`pdf.fonttype: 42`), so labels can still be retyped in an illustration program. PNG is rasterised at 300 dpi. All are written at the Style's size in millimetres. An SVG or PDF also gets a PNG of the same figure beside it, under the same name: LabData's AI summaries read that, since no model reads an SVG.
 
 Figures are drawn from the Focus's **saved** results in `analysis/<focus>/`: lifetables, individual data, and the hazard-ratio table. A Publication Figure never computes a statistic of its own.
 

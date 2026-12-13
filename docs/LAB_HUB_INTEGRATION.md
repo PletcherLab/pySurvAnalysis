@@ -333,6 +333,12 @@ and "The `about:` section").
     settings, which stay the analysis's), `qc/remove_chambers.csv`, and the results
     (each member's `analysis/`, `qc/` and `figures/`, the Project's report and AI
     narrative).
+- **A PNG of each Publication Figure** (2026-12-13): `<plot id>_<focus>.png` beside its
+  `.svg` or `.pdf`, in a member's `figures/<focus>/` and, from the Plot Editor's **Export
+  SVG**, in the container's `figures/`, the same figure at 300 dpi, written by
+  `pubfigures.save_figure` through pyLabKit (`save_figure(..., png_copy=True)`). LabData
+  files it with the Project's results, and its AI summaries are sent it, since no model is
+  sent an SVG (LabData's decision CK). Keep it.
 - **Tests across experiments** (2026-12-11, the Lab Hub's `docs/PROJECT_REPLICATES_PLAN.md`,
   decision 11): `experiment_factor` at the top level of `project.yaml`, false when it is
   absent, set by **Treat each experiment as a factor** in the dialog that **Initialize

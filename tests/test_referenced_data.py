@@ -253,8 +253,9 @@ def test_s4_a_reference_gives_the_same_numbers_as_a_copy(ran):
 def test_v3_focus_output_lands_in_the_member_folder(ran):
     member = ran.analysis / RUN_1
     assert (member / "analysis" / FOCUS / "plots").is_dir()
-    assert [p.name for p in (member / "figures" / FOCUS).iterdir()] == [
-        f"km_curves_{FOCUS}.svg"]
+    # The SVG, and the PNG of it that LabData's AI summaries read.
+    assert sorted(p.name for p in (member / "figures" / FOCUS).iterdir()) == [
+        f"km_curves_{FOCUS}.png", f"km_curves_{FOCUS}.svg"]
     assert not (run_dir(ran.managed, RUN_1) / "analysis").exists()
 
 
