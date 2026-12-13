@@ -366,7 +366,7 @@ and "The `about:` section").
 - **Written by LabData, read by pySurv:** in each member folder of an analysis, a small
   `survival_config.yaml` whose `data_file:` names the run's workbook where it is. No
   workbook is copied; the member holds no `about:`.
-- **Filed by LabData as an analysis of runs** (T26 step 8, on LabData's `claudecode`):
+- **Filed by LabData as an analysis of runs** (T26 step 8):
   `labdata file-project`, and so **Add Package Project...** and an AI submission of kind
   `analysis`, files a Project whose members' `data_file:` name runs' workbooks already
   filed as an analysis of those runs, and files no run again. A `data_file:` that names a
