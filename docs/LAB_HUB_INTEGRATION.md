@@ -344,7 +344,10 @@ and "The `about:` section").
 - **Read by LabData:**
   - a lifespan folder: one DLife workbook, in `data/` or loose (its Design, ChamberFlags
     and RawData sheets, and whether DLife marked it finished), and `survival_config.yaml`,
-    of which a run keeps the `about:` section only;
+    of which a run keeps the `about:` section only. A Design column of numbers with any
+    value that is not whole names its levels as pySurv does (`2.0` and `2.5`, since
+    2026-12-13), so the run's units and pySurv's Focuses agree; a column of whole numbers
+    names them `1`, `2`;
   - a Project's `project.yaml`, each member's own `survival_config.yaml` (its Focuses and
     settings, which stay the analysis's), `qc/remove_chambers.csv`, and the results
     (each member's `analysis/`, `qc/` and `figures/`, the Project's report and AI
