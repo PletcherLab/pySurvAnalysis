@@ -139,7 +139,7 @@ def test_the_lab_defaults_are_typed_in_and_written_only_with_an_edit(editors, re
     form = window.about_form
     assert form.organism.text() == "Drosophila melanogaster"
     assert form.age_at_start.text() == "2-3 days old"
-    assert form.protocol_edits["name"].text() == "DLife Lifespan"
+    assert form.protocol_edits["name"].toPlainText() == "DLife Lifespan"
     assert not window.is_dirty()
     assert not window.save()                       # nothing typed: nothing written
     assert not cfgmod.config_path(recording).exists()
@@ -233,7 +233,21 @@ def test_a_file_that_gives_a_field_keeps_its_own_value(editors, tmp_path):
     form = editors(member).about_form
     assert form.organism.text() == "Drosophila simulans"
     assert form.age_at_start.text() == "5 days"
-    assert form.protocol_edits["name"].text() == "Another protocol"
+    assert form.protocol_edits["name"].toPlainText() == "Another protocol"
+
+
+def test_the_protocol_is_written_out_over_several_lines(editors, recording):
+    """The Protocol box is as tall as Notes: its lines are saved and come back
+    (the Lab Hub's docs/PROTOCOL_BOX_PLAN.md)."""
+    window = editors(recording)
+    box = window.about_form.protocol_edits["name"]
+    assert box.height() == window.about_form.notes.height()
+    box.setPlainText("DLife Lifespan\nFlipped to fresh food every other day")
+    assert window.save()
+    saved = cfgmod.load_config(recording)["about"]["protocol"]
+    assert saved == {"name": "DLife Lifespan\nFlipped to fresh food every other day"}
+    again = editors(recording).about_form.protocol_edits["name"]
+    assert again.toPlainText() == "DLife Lifespan\nFlipped to fresh food every other day"
 
 
 def test_blanking_every_field_removes_the_section_and_nothing_else(editors, tmp_path):
@@ -241,9 +255,9 @@ def test_blanking_every_field_removes_the_section_and_nothing_else(editors, tmp_
     before = cfgmod.load_config(member)
     window = editors(member)
     form = window.about_form
-    for edit in (form.title, form.organism, form.age_at_start,
-                 form.protocol_edits["name"]):
+    for edit in (form.title, form.organism, form.age_at_start):
         edit.setText("")
+    form.protocol_edits["name"].setPlainText("")   # the Protocol box, of several lines
     form.genotype.box.setEditText("")              # the Genotype factor's mixed
     assert window.save()
     after = cfgmod.load_config(member)
