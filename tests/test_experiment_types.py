@@ -1,7 +1,8 @@
-"""Experiment Types: one data-source type, shape-gated figures, the action union.
+"""Experiment Types: data-source types, shape-gated figures, the action union.
 
 ADR-0011 retired the Interaction Experiment and Custom types; their keys still
 resolve, to the general case, and the 2×2 machinery is gated by Focus Shape.
+ADR-0015 added Starvation beside the general case (tests/test_starvation.py).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import pytest
 from pysurvanalysis import plot_registry
 from pysurvanalysis.domain import focus as fm
 from pysurvanalysis.experiment_types import (
-    STANDARD, available_types, get_type, type_for_config,
+    STANDARD, STARVATION, available_types, get_type, type_for_config,
 )
 from pysurvanalysis.script_editor import actions as action_mod
 
@@ -35,8 +36,8 @@ def test_unknown_key_is_an_error_not_a_fallback():
         get_type("fecundity")
 
 
-def test_there_is_one_selectable_type():
-    assert available_types() == [STANDARD]
+def test_the_selectable_types_are_the_general_case_then_starvation():
+    assert available_types() == [STANDARD, STARVATION]
 
 
 def test_every_plot_in_every_plot_set_has_a_builder():

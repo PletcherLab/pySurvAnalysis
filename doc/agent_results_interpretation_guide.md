@@ -129,9 +129,11 @@ on top must not blur that.
 A standalone Experiment Directory (no Project above it) is also valid and is
 laid out the same way.
 
-The only Experiment Type is **Standard Lifespan**: a census-scored lifespan
-cohort (DLife workbook of chambers scored to death) or an individual-level
-CSV/TSV. The package is built around invertebrate lifespan work (DLife is a
+There are two Experiment Types. **Standard Lifespan** is a census-scored
+lifespan cohort (DLife workbook of chambers scored to death) or an
+individual-level CSV/TSV, in days by default. **Starvation**
+(`starvation`) is the same, for a starvation assay, in hours by default: read
+its survival times as time to death without food, not as lifespan. The package is built around invertebrate lifespan work (DLife is a
 Drosophila lifespan tool), but do not assume the organism; check (Section 4.6).
 
 ### 2.2 The annotated folder tree
@@ -1384,7 +1386,7 @@ Not assessed: <Not Applicable / Left Out / failed items and why>
 | `analyzed_at` | date and time of the run |
 | `input_file` | data file name |
 | `data_sha256` | SHA-256 of the data file analysed |
-| `experiment_type` | always `standard_lifespan` |
+| `experiment_type` | `standard_lifespan` or `starvation` |
 | `focus.name`, `focus.slug` | the Focus name; its file-system form |
 | `focus.definition.factors` | factor → ordered list of levels (the analytic definition) |
 | `focus.definition.reference` | factor → Reference Level |

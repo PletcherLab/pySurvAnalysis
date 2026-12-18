@@ -82,7 +82,7 @@ Members of one Project rarely share factors. An inherited Focus would be a Block
 
 ## What is enforced, and what is only declared
 
-- **Enforced:** every member's Experiment Type must match the Project's. A mismatch is a validation problem, and a config of the wrong type is refused when copied into a member. There is only one type today, so this check cannot currently fail.
+- **Enforced:** every member's Experiment Type must match the Project's. A mismatch is a validation problem, and a config of the wrong type is refused when copied into a member. A Starvation member cannot join a Standard Lifespan Project, nor the reverse.
 - **Declared, not enforced:** differences in `time_unit`, `assume_censored` and the active Exclusion Group are legal. The Project Report lists them in its **Divergence Note**, and **Validate YAMLs** prints each as `divergence — …`. Differences in factors and Focuses are expected and appear in the Focus Inventory.
 
 ## Validation messages from project.yaml

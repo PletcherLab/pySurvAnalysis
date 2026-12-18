@@ -1,7 +1,8 @@
 """Experiment Type registry.
 
 ``experiment_type`` in ``survival_config.yaml`` names one of these by key. There
-is one: **Standard Lifespan**, the general case. A config with no key is a
+are two: **Standard Lifespan**, the general case, and **Starvation**, a
+Standard Lifespan analysed in hours (ADR-0015). A config with no key is a
 Standard Lifespan, and so is one naming a retired type — ``interaction`` (whose
 2×2 analyses are now the Factorial Battery, gated by Focus Shape) or ``custom``
 (the absence of a type, which no longer exists as a separate thing). Both
@@ -13,11 +14,14 @@ from __future__ import annotations
 from .base import (ALL_PLOT_DEFS, SHAPE_GATED_PLOT_DEFS, ExperimentType, PlotDef,
                    ReportSection)
 from .standard import StandardLifespanType
+from .starvation import StarvationType
 
 STANDARD = StandardLifespanType()
+STARVATION = StarvationType()
 
 _TYPES: dict[str, ExperimentType] = {
     StandardLifespanType.key: STANDARD,
+    StarvationType.key: STARVATION,
 }
 
 #: Keys a config may still carry from before ADR-0011. They resolve to the
@@ -26,8 +30,9 @@ RETIRED_KEYS: frozenset[str] = frozenset({"interaction", "custom"})
 
 
 def available_types() -> list[ExperimentType]:
-    """Selectable types."""
-    return [_TYPES[k] for k in sorted(_TYPES)]
+    """Selectable types, the general case first: a list's first entry is
+    what a new Project starts as."""
+    return [STANDARD] + [_TYPES[k] for k in sorted(_TYPES) if _TYPES[k] is not STANDARD]
 
 
 def type_keys() -> list[str]:
@@ -69,7 +74,9 @@ __all__ = [
     "ReportSection",
     "SHAPE_GATED_PLOT_DEFS",
     "STANDARD",
+    "STARVATION",
     "StandardLifespanType",
+    "StarvationType",
     "available_types",
     "get_type",
     "is_retired",

@@ -219,9 +219,16 @@ file may hold several designs. All Member Experiments of a Project share one.
 _Avoid_: assay, protocol, template, design (the Focus carries the design)
 
 **Standard Lifespan**:
-The general case, and the only Experiment Type: a DLife census workbook of
-chambers/vials scored to death, assumed censoring on. Every analysis the app
-can do is reachable from it, gated by Focus Shape rather than by type.
+The general case among the Experiment Types: a DLife census workbook of
+chambers/vials scored to death, assumed censoring on, ages in days by default.
+Every analysis the app can do is reachable from it, gated by Focus Shape
+rather than by type.
+
+**Starvation**:
+The Experiment Type of a starvation assay: the same DLife workbook, read and
+analysed as a **Standard Lifespan**, with ages in hours by default because a
+starved fly lives hours, not weeks (ADR-0015).
+_Avoid_: starvation lifespan, stress assay
 
 **Focus Shape**:
 The signature of a **Focus** — which factors it varies and how many levels
@@ -740,10 +747,9 @@ _Avoid_: template config, full config
   Focus** belongs to the Focus level by the same rule: a member is never
   blocked by one of its Focuses, it just has fewer Focuses the run can use.
 - Every Member Experiment of a Project shares that Project's **Experiment
-  Type** — the only value validated across members. With one type in
-  existence the check cannot currently fail; it is kept because the thing it
-  guards (members whose input shape and time unit differ, bound into one
-  report) would still be incoherent.
+  Type** — the only value validated across members. It guards against
+  members whose input shape and time unit differ being bound into one report:
+  a Starvation member cannot join a Standard Lifespan Project.
 - An **Experiment Type** owns the data-source concerns — input shape, time
   unit, censoring default, quality criteria, report sections. A **Focus
   Shape** owns which analyses and figures apply, so the **Plot Set** a given

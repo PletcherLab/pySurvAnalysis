@@ -1,4 +1,4 @@
-"""Standard Lifespan — the general case, and the only Experiment Type.
+"""Standard Lifespan — the general case, and the type Starvation extends.
 
 A DLife census workbook of chambers scored to death: assumed censoring on, the
 full survivorship battery, demographic-rate figures included because a lifespan

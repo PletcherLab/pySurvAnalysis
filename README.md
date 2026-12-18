@@ -226,8 +226,9 @@ design) is simply absent.
   and are not shown in reports. A Focus renamed in the Focus window takes its
   results with it.
 
-There is one **Experiment Type**, Standard Lifespan, and it describes the data
-source (input shape, time unit, censoring default, report sections) — not the
+There are two **Experiment Types**, Standard Lifespan and Starvation (a
+Standard Lifespan analysed in hours), and a type describes the data source
+(input shape, time unit, censoring default, report sections) — not the
 design. Configs written before Focuses keep working: a `factors:` block becomes
 a Focus named `Interaction`, verbatim, so every Reference Level survives.
 

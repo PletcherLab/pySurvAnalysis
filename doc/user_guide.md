@@ -369,7 +369,7 @@ A **Project** is a folder with a `project.yaml` at its root. Its immediate subfo
 
 - **A Project never pools.** There is no combined analysis, pooled curve or mixed model. The Project Report binds one independent section per Focus of every member. When members share a design, **Treat each experiment as a factor** (off by default) adds one statistic across them, stratified by experiment: see [Tests across experiments](#across-experiments).
 - **Project Defaults** (the `defaults:` section of `project.yaml`) are a seed, not a rule. A member that says nothing about a setting (time unit, censoring policy, input settings, Exclusion Group name) inherits it. A member that states its own value keeps it. Focuses are never inherited.
-- **The Experiment Type is the one rule.** Every member must share the Project's Experiment Type. Today there is one, Standard Lifespan.
+- **The Experiment Type is the one rule.** Every member must share the Project's Experiment Type: Standard Lifespan or Starvation.
 - When members differ in data-source settings (censoring, active Exclusion Group, time unit), the difference is allowed but declared. The Project Report carries a **Divergence Note**.
 
 A Project also holds the Project Scripts (including the `batch` script every new Project is created with), central Experiment Scripts that serve every member, and `plot_specs.yaml` for Publication Figures.
@@ -819,7 +819,7 @@ scripts:
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `experiment_type` | string | `standard_lifespan` | The [Experiment Type](#experiment-types). Omitted, empty, or a retired key (`interaction`, `custom`) all mean Standard Lifespan. Any other unknown value is an error. |
+| `experiment_type` | string | `standard_lifespan` | The [Experiment Type](#experiment-types): `standard_lifespan` or `starvation`. Omitted, empty, or a retired key (`interaction`, `custom`) all mean Standard Lifespan. Any other unknown value is an error. |
 | `data_file` | path | none | Names the data file, relative to the experiment directory. Overrides the search of `data/` and the root. Required when that search finds several files. May name a file outside the directory (see below). Never inherited from the Project Defaults. |
 | `global` | mapping | type defaults | Time unit, axis label, censoring policy, quality threshold. See [The global: section](#config-global). |
 | `input` | mapping | see below | How to read a CSV/TSV. See [The input: section](#config-input). |
@@ -1430,7 +1430,7 @@ Members of one Project rarely share factors. An inherited Focus would be a Block
 
 ### What is enforced, and what is only declared
 
-- **Enforced:** every member's Experiment Type must match the Project's. A mismatch is a validation problem, and a config of the wrong type is refused when copied into a member. There is only one type today, so this check cannot currently fail.
+- **Enforced:** every member's Experiment Type must match the Project's. A mismatch is a validation problem, and a config of the wrong type is refused when copied into a member. A Starvation member cannot join a Standard Lifespan Project, nor the reverse.
 - **Declared, not enforced:** differences in `time_unit`, `assume_censored` and the active Exclusion Group are legal. The Project Report lists them in its **Divergence Note**, and **Validate YAMLs** prints each as `divergence — …`. Differences in factors and Focuses are expected and appear in the Focus Inventory.
 
 ### Validation messages from project.yaml
@@ -1460,7 +1460,9 @@ An **Experiment Type** describes the *data source*: what kind of file an experim
 
 Every Member Experiment of a Project must share the Project's Experiment Type. This is the only value checked across members.
 
-### There is one type: Standard Lifespan
+There are two: **Standard Lifespan**, the general case, and **Starvation**, which reads the same workbook and is analysed in hours.
+
+### Standard Lifespan
 
 | | |
 |---|---|
@@ -1506,10 +1508,30 @@ Log-rank pairwise, log-rank omnibus, Gehan-Wilcoxon pairwise, pairwise hazard ra
 
 Each run writes an experiment report for its Focus, with these sections in order: Focus · Experiment summary · Survivorship figures · Factorial analysis · Lifespan statistics · Survival comparisons · Data quality. A section with nothing to show is left out of that report. See [The experiment report](#experiment-report).
 
+### Starvation
+
+| | |
+|---|---|
+| Key (in YAML) | `starvation` |
+| Label (in the app) | Starvation |
+| Describes | A census-scored starvation assay (DLife workbook): chambers of individuals kept without food and scored to death, with unaccounted individuals treated as censored. |
+
+A starved fly lives hours to a few days rather than weeks, so a Starvation experiment is analysed and drawn **in hours** unless its `time_unit` says otherwise. The workbook is read exactly as a Standard Lifespan's: its `AgeH` hours are used as they are, or converted if you choose days or minutes. Everything else is Standard Lifespan's: the Plot Set, the Analysis Set, the report sections, the script actions and the checks. Only the report's opening paragraph and the AI narrative's instructions call it a starvation assay rather than a lifespan.
+
+#### Default global: settings
+
+```yaml
+global:
+  time_unit: hours
+  time_label: Age (hours)
+  assume_censored: true
+  min_n_per_chamber: 5
+```
+
 ### Where the type is set
 
-- **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Project design…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config.
-- **For a standalone experiment:** the `experiment_type:` key in its `survival_config.yaml`.
+- **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Project design…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config. Choosing another type changes the *Global* fields to that type's defaults (days for Standard Lifespan, hours for Starvation), except a value you set yourself, which is kept. **Initialize existing directory…** starts from the type its experiments already state.
+- **For a standalone experiment:** the `experiment_type:` key in its `survival_config.yaml`, for example `experiment_type: starvation`. On the command line, `pysurvanalysis upgrade <dir> --type starvation` scaffolds one.
 
 A config with no `experiment_type` key is a Standard Lifespan.
 
@@ -1528,7 +1550,7 @@ Both keep working. The key is rewritten to `standard_lifespan` the next time the
 
 | Message | Fix |
 |---|---|
-| `Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.` | Correct the spelling, or delete the key. |
+| `Unknown experiment_type '…'. Known types: standard_lifespan, starvation, or omit the key.` | Correct the spelling, or delete the key. |
 | `<member> is a <type> but the Project's type is <type>. …` | Make the member match the Project (or remove its `experiment_type` so it inherits). |
 | `<file> is a <type> but the Project's type is <type>. Every Member Experiment must share it …` | Shown when copying a config into a member. Nothing was copied; choose a config of the Project's type. |
 
@@ -6523,7 +6545,9 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **`Standard analysis` script** – The Experiment Script every new `survival_config.yaml` is given. The Project's `batch` script runs it in each member. → [Running Experiment Scripts](#experiment-scripts)
 
-**Standard Lifespan** – The one Experiment Type: a DLife census workbook of chambers scored to death, with assumed censoring on. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](#experiment-types)
+**Standard Lifespan** – The general Experiment Type: a DLife census workbook of chambers scored to death, with assumed censoring on, analysed in days by default. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](#experiment-types)
+
+**Starvation** – The Experiment Type of a starvation assay: a Standard Lifespan analysed in hours by default. → [Experiment Types](#experiment-types)
 
 ### T
 

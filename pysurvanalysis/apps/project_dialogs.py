@@ -98,6 +98,8 @@ class ProjectInfoDialog(QDialog):
         self._global_values: dict = {}
         self._global_widgets: dict[str, QWidget] = {}
         self._type_touched = False
+        #: The type whose defaults the Global form was last built from.
+        self._shown_type = None
         #: Whether the file on disk had the test across experiments on, so a
         #: save that turns it on can add the step to the batch script once.
         self._factor_was_on = False
@@ -298,6 +300,9 @@ class ProjectInfoDialog(QDialog):
             except (OSError, ValueError):
                 continue
             self._set_type(config.get("experiment_type"))
+            ## The Global form follows, or a Starvation Project would be
+            ## offered Standard Lifespan's days.
+            self._carry_globals_to_type()
             return
 
     # ── the type and its globals ───────────────────────────────────────────
@@ -320,7 +325,23 @@ class ProjectInfoDialog(QDialog):
 
     def _on_type_changed(self) -> None:
         self._type_touched = True
-        self._global_values = self._read_global_form()
+        self._carry_globals_to_type()
+
+    def _carry_globals_to_type(self) -> None:
+        """Rebuild the Global form for the type now chosen, keeping what the
+        form says except the last type's own defaults.
+
+        A value that is only the last type's default is not a choice anyone
+        made: carried over, Standard Lifespan's ``days`` would follow a
+        Project made a Starvation one, whose default is hours. A value that
+        differs from it (one typed here, or one the file states) is kept.
+        """
+        if self._shown_type is not None and self._shown_type is self._current_type():
+            return
+        old = dict(self._shown_type.default_global) if self._shown_type else {}
+        values = self._read_global_form()
+        self._global_values = {k: v for k, v in values.items()
+                               if k not in old or v != old[k]}
         self._rebuild_global_form()
 
     def _rebuild_global_form(self) -> None:
@@ -328,6 +349,7 @@ class ProjectInfoDialog(QDialog):
             self._global_form.removeRow(0)
         self._global_widgets = {}
         exp_type = self._current_type()
+        self._shown_type = exp_type
         seed = dict(exp_type.default_global)
         choices = dict(getattr(exp_type, "global_choices", None) or {})
         ## The type's keys first, then anything the file carries that the type

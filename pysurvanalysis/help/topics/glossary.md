@@ -136,7 +136,9 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **`Standard analysis` script** – The Experiment Script every new `survival_config.yaml` is given. The Project's `batch` script runs it in each member. → [Running Experiment Scripts](help:experiment-scripts)
 
-**Standard Lifespan** – The one Experiment Type: a DLife census workbook of chambers scored to death, with assumed censoring on. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](help:experiment-types)
+**Standard Lifespan** – The general Experiment Type: a DLife census workbook of chambers scored to death, with assumed censoring on, analysed in days by default. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](help:experiment-types)
+
+**Starvation** – The Experiment Type of a starvation assay: a Standard Lifespan analysed in hours by default. → [Experiment Types](help:experiment-types)
 
 ## T
 

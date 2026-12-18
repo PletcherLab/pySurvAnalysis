@@ -41,7 +41,7 @@ A **Project** is a folder with a `project.yaml` at its root. Its immediate subfo
 
 - **A Project never pools.** There is no combined analysis, pooled curve or mixed model. The Project Report binds one independent section per Focus of every member. When members share a design, **Treat each experiment as a factor** (off by default) adds one statistic across them, stratified by experiment: see [Tests across experiments](help:across-experiments).
 - **Project Defaults** (the `defaults:` section of `project.yaml`) are a seed, not a rule. A member that says nothing about a setting (time unit, censoring policy, input settings, Exclusion Group name) inherits it. A member that states its own value keeps it. Focuses are never inherited.
-- **The Experiment Type is the one rule.** Every member must share the Project's Experiment Type. Today there is one, Standard Lifespan.
+- **The Experiment Type is the one rule.** Every member must share the Project's Experiment Type: Standard Lifespan or Starvation.
 - When members differ in data-source settings (censoring, active Exclusion Group, time unit), the difference is allowed but declared. The Project Report carries a **Divergence Note**.
 
 A Project also holds the Project Scripts (including the `batch` script every new Project is created with), central Experiment Scripts that serve every member, and `plot_specs.yaml` for Publication Figures.

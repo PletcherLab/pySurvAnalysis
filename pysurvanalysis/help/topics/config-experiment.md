@@ -62,7 +62,7 @@ scripts:
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `experiment_type` | string | `standard_lifespan` | The [Experiment Type](help:experiment-types). Omitted, empty, or a retired key (`interaction`, `custom`) all mean Standard Lifespan. Any other unknown value is an error. |
+| `experiment_type` | string | `standard_lifespan` | The [Experiment Type](help:experiment-types): `standard_lifespan` or `starvation`. Omitted, empty, or a retired key (`interaction`, `custom`) all mean Standard Lifespan. Any other unknown value is an error. |
 | `data_file` | path | none | Names the data file, relative to the experiment directory. Overrides the search of `data/` and the root. Required when that search finds several files. May name a file outside the directory (see below). Never inherited from the Project Defaults. |
 | `global` | mapping | type defaults | Time unit, axis label, censoring policy, quality threshold. See [The global: section](help:config-global). |
 | `input` | mapping | see below | How to read a CSV/TSV. See [The input: section](help:config-input). |
