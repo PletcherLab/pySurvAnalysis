@@ -29,6 +29,7 @@ from typing import Iterator
 
 from labkit.names import name_problem
 
+from .. import time_units
 from . import config as cfgmod
 from .experiment import SurvivalExperiment, is_data_file
 
@@ -472,8 +473,10 @@ class Project:
                 continue        # an unknown type: validate() lists it
             censoring[m.name] = exp_type.resolve_assume_censored(m.config)
             groups[m.name] = m.exclusion_group
-            units[m.name] = str((m.config.get("global") or {}).get("time_unit")
-                                or exp_type.default_global.get("time_unit", ""))
+            unit = str((m.config.get("global") or {}).get("time_unit")
+                       or exp_type.default_global.get("time_unit", ""))
+            ## "Days" and "days" are one unit; only a real difference is one.
+            units[m.name] = time_units.canonical(unit) or unit
 
         if len(set(units.values())) > 1:
             out.append(Divergence(

@@ -44,6 +44,7 @@ from PyQt6.QtWidgets import (
 from ..domain import Project, ProjectError, config as cfgmod, layout as layout_mod
 from ..domain.batch import discover
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
+from ..ui.busy import busy
 from ..help.window import HelpButton, install_f1, with_help
 
 #: Roles on a tree row: which Project key, which member directory, and (for a
@@ -177,6 +178,7 @@ class BatchPreflightDialog(QDialog):
 
     # ── building ───────────────────────────────────────────────────────────
 
+    @busy
     def reload(self) -> None:
         """Walk the batch folder and rebuild the tree.
 

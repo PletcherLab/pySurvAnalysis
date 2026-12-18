@@ -39,7 +39,7 @@ The levels of each factor are discovered in **order of first appearance** down t
 
 ### RawData sheet
 
-- `AgeH` — the age at that census. It is used as-is as the survival time. No unit conversion is done; `global.time_unit` and `global.time_label` only label the axes.
+- `AgeH` — the age at that census, in hours. A run converts it into `global.time_unit` (days by default, or hours or minutes) as the data loads, so every statistic and axis is in that unit. See [The global: section](help:config-global).
 - `Chamber` — which chamber the row belongs to.
 - `IntDeaths` — deaths observed since the previous census; each becomes one individual with `event` = 1 at this age.
 - `Censored` — individuals removed alive (escaped, lost, sacrificed) since the previous census; each becomes one individual with `event` = 0 at this age.

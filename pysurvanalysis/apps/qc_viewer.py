@@ -57,6 +57,7 @@ from labkit.ui.widgets import ActionButton, TopBar
 
 from .. import APP_NAME, data_loader, exclusions, lifetable, plotting
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
+from ..ui.busy import busy
 from ..exclusions import normalize_chamber
 from ..help.window import HelpButton, install_f1
 
@@ -489,6 +490,7 @@ class QcViewerWindow(QMainWindow):
             return
         self._load_group(group)
 
+    @busy
     def _reload_data(self) -> None:
         if self._project_dir is None:
             return

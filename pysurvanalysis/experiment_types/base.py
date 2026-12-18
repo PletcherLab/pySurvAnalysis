@@ -24,6 +24,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .. import time_units
+
 
 @dataclass(frozen=True)
 class PlotDef:
@@ -110,6 +112,10 @@ class ExperimentType:
         "assume_censored": True,
     }
 
+    #: ``global:`` keys whose value is one of a fixed few: the Project
+    #: design window offers these as a list rather than a text field.
+    global_choices: dict[str, tuple[str, ...]] = {"time_unit": time_units.UNITS}
+
     #: The base Plot Set — what every Focus gets. Shape-gated figures are
     #: added by :meth:`plot_set_for`.
     plot_set: tuple[PlotDef, ...] = ()
@@ -156,6 +162,10 @@ class ExperimentType:
         unit = g.get("time_unit")
         if unit is not None and not isinstance(unit, str):
             problems.append("`global.time_unit` must be a string (e.g. days).")
+        elif unit is not None and time_units.canonical(unit) is None:
+            problems.append(
+                f"`global.time_unit` must be one of "
+                f"{', '.join(time_units.UNITS)} (it is {unit!r}).")
         ac = g.get("assume_censored")
         if ac is not None and not isinstance(ac, bool):
             problems.append("`global.assume_censored` must be true or false.")
@@ -163,13 +173,29 @@ class ExperimentType:
 
     # ── presentation ───────────────────────────────────────────────────────
 
+    def resolve_time_unit(self, config: dict) -> str:
+        """The unit a run's ages are analysed in: one of
+        :data:`time_units.UNITS`, or ``ValueError`` naming the ones allowed.
+
+        A workbook's hours are converted into it as the data loads, so every
+        statistic and every axis is in this unit.
+        """
+        g = config.get("global") or {}
+        unit = g.get("time_unit") or self.default_global.get("time_unit", "hours")
+        time_units.per_hour(unit)  # refuses an unknown unit, with the fix
+        return time_units.canonical(unit)
+
     def resolve_time_label(self, config: dict) -> str:
+        """The time-axis label: ``global.time_label`` as written, unless it is
+        the automatic label of a unit (``Age (days)``). That label follows
+        ``time_unit``, so a config scaffolded with ``Age (days)`` says hours
+        once its unit is hours."""
         g = config.get("global") or {}
         label = g.get("time_label")
-        if label:
+        if label and not time_units.is_automatic_label(label):
             return str(label)
         unit = g.get("time_unit") or self.default_global.get("time_unit", "hours")
-        return f"Age ({unit})"
+        return time_units.automatic_label(time_units.canonical(unit) or str(unit))
 
     def resolve_assume_censored(self, config: dict) -> bool:
         g = config.get("global") or {}

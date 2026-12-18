@@ -21,7 +21,7 @@ If a Focus is both blocked and analysed, it is shown as **blocked**.
 
 ## Out of Date
 
-When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
+When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, the time unit a workbook's ages were converted into, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
 
 - "the Focus's factors or levels changed" – a level added or removed, a factor added or removed, or the **level order** changed
 - "a Reference Level changed" – compared as the baseline the model actually uses, so writing down the default reference (as the Focus window does on Save) is not a change
@@ -29,10 +29,11 @@ When a run finishes it writes into the Run Summary what it was run from: the Foc
 - "the excluded chambers changed — now also excludes chamber(s) …; no longer excludes …" – the active group's rows were edited (or the workbook's ChamberFlags changed). Only chambers inside this Focus count: excluding a chamber of another slice changes none of this Focus's numbers.
 - "the data file's contents changed since the analysis" – the workbook or CSV was edited or replaced
 - "analysed with assumed censoring on, config now has it off" (or the reverse) – workbooks only, since the policy changes nothing for CSV data
+- "analysed with ages in hours, config now asks for days" – `global.time_unit` changed. Workbooks only, since a CSV's ages are never converted. Results saved before the unit converted anything were in hours.
 - "the analyses selection changed — now leaves out …" / "the plots selection changed — now includes …" – boxes ticked or unticked on the Analyze or Plots panels (the `omit:` block)
 - "the saved results predate Focuses and record no definition"
 
-Each of the newer checks applies only when the Run Summary recorded the value. Results from an older version of the app are not marked Out of Date merely for lacking it.
+Each of the newer checks applies only when the Run Summary recorded the value. Results from an older version of the app are not marked Out of Date merely for lacking it. The time unit is the exception: before it converted anything, every workbook's ages stayed in hours, so a summary without it is read as hours.
 
 Display names and colours are **not** compared. They change no number.
 
@@ -42,7 +43,7 @@ An Out of Date Focus's section in the Project Report says its results "are out o
 
 These changes do **not** mark results Out of Date, so re-run yourself after any of them:
 
-- changing `input:` settings (time or event column, layout) or `global:` settings other than `assume_censored`, such as `time_label` or `min_n_per_chamber`
+- changing `input:` settings (time or event column, layout) or `global:` settings other than `assume_censored` and `time_unit`, such as `time_label` or `min_n_per_chamber`
 - changing a Project Default that reaches the member only through settings in the previous point
 - an upgrade of the app that changes how something is computed
 

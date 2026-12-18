@@ -23,8 +23,7 @@ from labkit.ui.experiment_box import ExperimentFactorBox
 from labkit.ui.icons import icon
 from labkit.ui.theme import Category
 from labkit.ui.widgets import ActionButton
-from PyQt6.QtCore import Qt, QUrl
-from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -47,8 +46,9 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME, across_experiments
+from .. import APP_NAME, across_experiments, time_units
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
+from ..ui.busy import busy
 from ..domain import (
     Project,
     ProjectError,
@@ -234,6 +234,7 @@ class ProjectInfoDialog(QDialog):
             self.dir_edit.setText(chosen)
             self._on_dir_changed()
 
+    @busy
     def _on_dir_changed(self) -> None:
         """Re-read whatever the chosen directory already says about itself."""
         text = self.dir_edit.text().strip()
@@ -326,7 +327,9 @@ class ProjectInfoDialog(QDialog):
         while self._global_form.rowCount():
             self._global_form.removeRow(0)
         self._global_widgets = {}
-        seed = dict(self._current_type().default_global)
+        exp_type = self._current_type()
+        seed = dict(exp_type.default_global)
+        choices = dict(getattr(exp_type, "global_choices", None) or {})
         ## The type's keys first, then anything the file carries that the type
         ## does not define — dropping those on a save would edit a config the
         ## user never touched.
@@ -336,12 +339,32 @@ class ProjectInfoDialog(QDialog):
             if isinstance(value, bool):
                 widget: QWidget = QCheckBox()
                 widget.setChecked(bool(value))
+            elif key in choices:
+                widget = _choice_combo(choices[key], value, seed.get(key))
             else:
                 widget = QLineEdit("" if value is None else str(value))
                 widget.setPlaceholderText(
                     "" if key not in seed else f"default: {seed[key]}")
             self._global_widgets[key] = widget
             self._global_form.addRow(f"{key}:", widget)
+        unit = self._global_widgets.get("time_unit")
+        if isinstance(unit, QComboBox):
+            unit.currentIndexChanged.connect(self._sync_time_label)
+            self._sync_time_label()
+
+    def _sync_time_label(self) -> None:
+        """Keep an automatic time label (``Age (days)``) saying the chosen
+        unit. A label the person wrote themselves is left as it is."""
+        unit = self._global_widgets.get("time_unit")
+        label = self._global_widgets.get("time_label")
+        if not isinstance(unit, QComboBox) or not isinstance(label, QLineEdit):
+            return
+        chosen = time_units.canonical(unit.currentData() or unit.currentText())
+        if chosen is None:
+            return
+        text = label.text().strip()
+        if not text or time_units.is_automatic_label(text):
+            label.setText(time_units.automatic_label(chosen))
 
     def _read_global_form(self) -> dict:
         seed = dict(self._current_type().default_global)
@@ -349,6 +372,9 @@ class ProjectInfoDialog(QDialog):
         for key, widget in self._global_widgets.items():
             if isinstance(widget, QCheckBox):
                 out[key] = widget.isChecked()
+                continue
+            if isinstance(widget, QComboBox):
+                out[key] = widget.currentData() or widget.currentText()
                 continue
             text = widget.text().strip()
             if not text:
@@ -453,6 +479,29 @@ class ProjectInfoDialog(QDialog):
         super().accept()
 
 
+def _choice_combo(options, value, default) -> QComboBox:
+    """A list of a setting's allowed values, showing *value*.
+
+    A value on disk that is none of them (``weeks``) is shown as it is, not
+    silently replaced: saving keeps it, and Validate YAMLs names it.
+    """
+    combo = QComboBox()
+    for option in options:
+        combo.addItem(str(option), str(option))
+    text = "" if value is None else str(value).strip()
+    wanted = text or ("" if default is None else str(default))
+    for i, option in enumerate(options):
+        ## Case and a missing plural forgiven, as the config's reader forgives
+        ## them: "Day" is days.
+        if str(option).lower() in {wanted.lower(), f"{wanted.lower()}s"}:
+            combo.setCurrentIndex(i)
+            return combo
+    if wanted:
+        combo.addItem(f"{wanted} (not one pySurv knows)", wanted)
+        combo.setCurrentIndex(combo.count() - 1)
+    return combo
+
+
 def _coerce(text: str, like):
     """Read *text* back as the kind of value *like* is.
 
@@ -543,11 +592,14 @@ class MemberConfigsDialog(QDialog):
         self._btn_edit = ActionButton("Edit config…", Category.TOOLS,
                                       icon_name="config")
         self._btn_edit.setToolTip(
-            f"Open this member's {cfgmod.CONFIG_FILENAME} in your desktop's "
-            f"editor for YAML files.")
+            f"Open this member's {cfgmod.CONFIG_FILENAME} in pySurv's config "
+            f"editor (the same window as Edit About…): the About LabData files "
+            f"the recording by, and the design its data file declares.")
         self._btn_edit.clicked.connect(self._edit_selected)
         ## What the recording is (ADR-0014), in pysurv-config: the one editor
-        ## of a member's config here, and it writes about: alone.
+        ## of a member's config here, and it writes about: alone. "Edit
+        ## config…" opens it too; this label stays because the Lab Hub's
+        ## bring-a-Project Wizard quotes it.
         self._btn_about = ActionButton("Edit About…", Category.TOOLS,
                                        icon_name="info")
         self._btn_about.setToolTip(
@@ -577,6 +629,7 @@ class MemberConfigsDialog(QDialog):
 
     # ── the table ──────────────────────────────────────────────────────────
 
+    @busy
     def reload(self) -> None:
         root = self._project.directory
         ## Both walks, deduplicated by name: members_in answers "what is
@@ -651,6 +704,7 @@ class MemberConfigsDialog(QDialog):
         self.changed = True
         return True
 
+    @busy
     def _create_selected(self) -> None:
         item = self._selected()
         if item is None or item.configured:
@@ -658,6 +712,7 @@ class MemberConfigsDialog(QDialog):
         if self._scaffold(item.name):
             self._finish()
 
+    @busy
     def _create_all_missing(self) -> None:
         missing = [row.name for row in self._rows if not row.configured]
         if not missing:
@@ -699,19 +754,16 @@ class MemberConfigsDialog(QDialog):
         self.changed = True
         self._finish()
 
-    def _edit_selected(self) -> None:
-        item = self._selected()
-        if item is None or not item.configured:
-            return
-        path = cfgmod.config_path(item.directory)
-        ## No Config Editor in this app: the member config is a small YAML
-        ## file, and handing it to the desktop's own editor beats a half-built
-        ## form that would silently drop the keys it does not know.
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
-            QMessageBox.information(
-                self, self.windowTitle(),
-                f"No editor is registered for YAML files here.\n\nThe config "
-                f"is at:\n{path}")
+    def _edit_selected(self):
+        """Open the selected member in pysurv-config, never a text editor.
+
+        A member's config is edited in the app's own config editor: its About
+        is what LabData files the recording by, and a plain YAML file showed
+        none of those fields until someone typed them from memory. The rest
+        of the file (Focuses, scripts, exclusions, ``omit:``, ``global:``)
+        has its own windows in the Hub and is kept as it is on a save.
+        """
+        return self._edit_about_selected()
 
     def _edit_about_selected(self):
         """Open pysurv-config on the selected member's folder.

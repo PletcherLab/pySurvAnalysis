@@ -658,7 +658,7 @@ The levels of each factor are discovered in **order of first appearance** down t
 
 #### RawData sheet
 
-- `AgeH` — the age at that census. It is used as-is as the survival time. No unit conversion is done; `global.time_unit` and `global.time_label` only label the axes.
+- `AgeH` — the age at that census, in hours. A run converts it into `global.time_unit` (days by default, or hours or minutes) as the data loads, so every statistic and axis is in that unit. See [The global: section](#config-global).
 - `Chamber` — which chamber the row belongs to.
 - `IntDeaths` — deaths observed since the previous census; each becomes one individual with `event` = 1 at this age.
 - `Censored` — individuals removed alive (escaped, lost, sacrificed) since the previous census; each becomes one individual with `event` = 0 at this age.
@@ -772,7 +772,7 @@ The Hub writes most of this file for you:
 - The Script Editor writes `scripts:`.
 - **pysurv-config** (the About Editor) writes `about:`, which describes the recording and is never read by an analysis. See [The about: section and pysurv-config](#config-about).
 
-To edit the file by hand, use **Edit config…** in the Project panel's *Experiment configs…* dialog. It opens the file in your desktop's YAML editor. Keys the app does not recognise are kept untouched when the app rewrites the file. The file is read as UTF-8 or, failing that, Windows-1252, and always saved as UTF-8.
+**Edit config…** in the Project panel's *Experiment configs…* dialog opens the member in pySurv's config editor, where its About is described. Each other section has its own window in the Hub (Focuses, scripts, exclusions, the Plots and Analyze boxes, and the Project design for `global:`). To change a key by hand, open the file in any text editor. Keys the app does not recognise are kept untouched when the app rewrites the file. The file is read as UTF-8 or, failing that, Windows-1252, and always saved as UTF-8.
 
 ### A complete example
 
@@ -1029,8 +1029,8 @@ This is exactly what a Standard Lifespan experiment is scaffolded with.
 
 | Key | Type | Default (Standard Lifespan) | Effect |
 |---|---|---|---|
-| `time_unit` | string | `days` | The unit your ages are recorded in, as a word. It is used to build the axis label when `time_label` is empty (`Age (<unit>)`), and the Project Report's Divergence Note compares it across members. It does **not** convert anything: ages are analysed exactly as they appear in the data file. |
-| `time_label` | string | `Age (days)` | The time-axis label on every analysis figure (and the QC viewer), and the default x-axis label of Publication Figures in the Plot Editor. |
+| `time_unit` | `days`, `hours` or `minutes` | `days` | The unit every age is analysed and shown in. A DLife workbook records ages in hours (its `AgeH` column), and a run **converts** them into this unit as the data loads: the lifetables, medians, means, RMST, the AFT fits, the Run Summary and every figure's time axis are all in it. A CSV's time column names no unit, so its ages are read as already being in this one and are not converted. Case and a missing plural are forgiven (`Day` is `days`). The Project Report's Divergence Note compares it across members. |
+| `time_label` | string | `Age (days)` | The time-axis label on every analysis figure (and the QC viewer), and the default x-axis label of Publication Figures in the Plot Editor. A label of the form `Age (<unit>)` follows `time_unit`: with `time_unit: hours`, `Age (days)` is drawn as `Age (hours)`. Any other label is drawn as written. |
 | `assume_censored` | true / false | `true` | DLife workbooks only. When true, each chamber starts with its Design-sheet `SampleSize`, and individuals not accounted for by deaths or explicit censorings are right-censored at the chamber's last census. When false, only what RawData records is counted. No effect on CSV data. See [Censoring policy](#censoring). |
 | `min_n_per_chamber` | non-negative integer | `5` | A per-chamber minimum sample size, where `0` means "off". A chamber with fewer individuals is **flagged, never excluded**: the Chamber QC viewer draws it in amber and lists it, and the report's Data quality section names it as a warning. Whether to exclude it is your QC decision. |
 
@@ -1038,7 +1038,7 @@ Keys the type does not define are kept as they are. The Project editor shows the
 
 ### Where to set it
 
-- **For a whole Project:** open the Project panel and choose **Project design…**. The *Project Defaults* box has a **Global** form, built from the Experiment Type's own keys. A blank text field means "use the type's default", and nothing is written for it. A checkbox is always written as true or false. See [project.yaml and Project Defaults](#config-project).
+- **For a whole Project:** open the Project panel and choose **Project design…**. The *Project Defaults* box has a **Global** form, built from the Experiment Type's own keys. `time_unit` is a list of days, hours and minutes, and choosing one changes an `Age (<unit>)` label beside it to match. A blank text field means "use the type's default", and nothing is written for it. A checkbox or a list is always written. See [project.yaml and Project Defaults](#config-project).
 - **For one experiment:** add the key under `global:` in its `survival_config.yaml`. Only state the keys you want to differ. Restating a Project default freezes it in this member, so later Project edits stop reaching it.
 
 ### Checking it
@@ -1049,13 +1049,16 @@ Keys the type does not define are kept as they are. The Project editor shows the
 |---|---|
 | `` `global:` must be a mapping. `` | `global:` must be followed by indented `key: value` lines, not a list or a single value. |
 | `` `global.time_unit` must be a string (e.g. days). `` | Write a word, e.g. `time_unit: days`. |
+| `` `global.time_unit` must be one of days, hours, minutes (it is '…'). `` | Choose one of the three. A run refuses a unit it cannot convert to. |
 | `` `global.assume_censored` must be true or false. `` | Write `true` or `false`, without quotes. `"yes"` or `1` are not accepted. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | Write a whole number ≥ 0, without quotes. |
 
 ### Pitfalls
 
-- **Changing the unit does not rescale the data.** If your workbook's `AgeH` column is in hours and you set `time_unit: days`, every number in every table is still in hours. Only the labels change.
-- **`time_label` labels every figure's time axis**: the Hub's and the report's figures, the Defined Plots, and a new Publication Figure's x label. A Publication Figure saved earlier keeps the x label stored in its Spec until you change it in the Plot Editor.
+- **Changing the unit rescales a workbook's numbers.** A workbook's `AgeH` hours become days (÷ 24) or minutes (× 60), so a median of 360 hours reads 15 days. Its Focuses are then Out of Date until they are run again. Results saved before the unit converted anything are in hours, so with `time_unit: days` they are Out of Date too.
+- **Numbers you typed are in the unit.** The Plot Editor's band times and X limits, and an RMST script step's τ, are in `time_unit`. Change them when you change the unit.
+- **A CSV is never converted.** Set `time_unit` to the unit its time column is already in.
+- **`time_label` labels every figure's time axis**: the Hub's and the report's figures, the Defined Plots, and a new Publication Figure's x label. A Publication Figure saved earlier keeps the labels stored in its Spec, except that an `Age (<unit>)` in them follows `time_unit`. Other words stay until you change them in the Plot Editor.
 - **Censoring differences between members.** If members of a Project use different `assume_censored` values, the Project Report declares it in its Divergence Note. This difference changes how every unscored individual is counted.
 
 ### See also
@@ -1570,6 +1573,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `exclusions:` must be a mapping, e.g. `{group: default}`. `` | Write `exclusions:` then an indented `group: <name>`. |
 | `` `global:` must be a mapping. `` | See [The global: section](#config-global). |
 | `` `global.time_unit` must be a string (e.g. days). `` | Write a word. |
+| `` `global.time_unit` must be one of days, hours, minutes (it is '…'). `` | Choose one of the three. |
 | `` `global.assume_censored` must be true or false. `` | Use unquoted `true` or `false`. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | A whole number ≥ 0. |
 | `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` in `data/` or the directory root, or fix `data_file:`. |
@@ -1720,7 +1724,7 @@ The **Create/Load** card is the first card in the Project panel (click the **Pro
 - **Treat each experiment as a factor**: off by default. Ticked, the Project's experiments are tested together for each Focus they share — a log-rank test stratified by experiment and a Cox model with the experiment as strata — by **Test across experiments** on the Actions card, and the Project Report gains a section *Across experiments*. Curves stay one experiment at a time. It is written as `experiment_factor: true` at the top of `project.yaml`, not in the Project Defaults, so no member inherits it and no member's results go Out of Date. Ticking it on an existing Project also adds the step `test_across_experiments` to its `batch` script, before `project_report`, when the script does not have it. Unticked, a file that never had the key is left without it. See [Tests across experiments](#across-experiments).
 - **Project Defaults — seeded into every new member**:
   - **Experiment type**: the one value every member must share. In initialize mode it is preset to the type of the first subfolder that already has a config.
-  - **Global**: one field for each of the type's `global:` settings. For Standard Lifespan these are `time_unit` (default `days`), `time_label` (default `Age (days)`), the `assume_censored` checkbox (default on) and `min_n_per_chamber` (default `5`). A text field left empty is not written, so the type's default applies.
+  - **Global**: one field for each of the type's `global:` settings. For Standard Lifespan these are `time_unit` (a list: `days`, the default, `hours` or `minutes`; a workbook's hours are converted into it, and an `Age (<unit>)` label follows it), `time_label` (default `Age (days)`), the `assume_censored` checkbox (default on) and `min_n_per_chamber` (default `5`). A text field left empty is not written, so the type's default applies.
 
 There are no factor fields. Factors are discovered from each member's data file, and each member names its own Focuses. Keys the dialog does not show (`scripts:`, `experiment_scripts:`, other `defaults:` entries, anything from a newer version) are carried through a save unchanged.
 
@@ -1862,7 +1866,7 @@ Hover over a row to see the detail behind its status.
 | **Create config** | scaffolds the selected folder's config from the Project Defaults | the selected row has no config |
 | **Create all missing** | scaffolds every missing config, after confirming the list | any row has no config |
 | **Set data file…** | asks which candidate file is the experiment and writes `data_file:` as a path relative to the member folder (for example `data_file: data/b.xlsx`) | the selected row is `ambiguous` |
-| **Edit config…** | opens the member's `survival_config.yaml` in your system's YAML editor (there is no built-in editor for the whole file) | the selected row has a config |
+| **Edit config…** | opens the member in pySurv's config editor (the same window as **Edit About…**): its About, which LabData files the recording by, and the design its data file declares. Double-clicking a row with a config does the same | the selected row has a config |
 | **Edit About…** | opens the About Editor (pysurv-config) on the member's folder, which writes the `about:` section and nothing else ([details](#config-about)) | the selected row has a config |
 
 Double-clicking a row edits it if it has a config, or creates one if it does not.
@@ -2788,7 +2792,7 @@ If a Focus is both blocked and analysed, it is shown as **blocked**.
 
 ### Out of Date
 
-When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
+When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, the time unit a workbook's ages were converted into, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
 
 - "the Focus's factors or levels changed" – a level added or removed, a factor added or removed, or the **level order** changed
 - "a Reference Level changed" – compared as the baseline the model actually uses, so writing down the default reference (as the Focus window does on Save) is not a change
@@ -2796,10 +2800,11 @@ When a run finishes it writes into the Run Summary what it was run from: the Foc
 - "the excluded chambers changed — now also excludes chamber(s) …; no longer excludes …" – the active group's rows were edited (or the workbook's ChamberFlags changed). Only chambers inside this Focus count: excluding a chamber of another slice changes none of this Focus's numbers.
 - "the data file's contents changed since the analysis" – the workbook or CSV was edited or replaced
 - "analysed with assumed censoring on, config now has it off" (or the reverse) – workbooks only, since the policy changes nothing for CSV data
+- "analysed with ages in hours, config now asks for days" – `global.time_unit` changed. Workbooks only, since a CSV's ages are never converted. Results saved before the unit converted anything were in hours.
 - "the analyses selection changed — now leaves out …" / "the plots selection changed — now includes …" – boxes ticked or unticked on the Analyze or Plots panels (the `omit:` block)
 - "the saved results predate Focuses and record no definition"
 
-Each of the newer checks applies only when the Run Summary recorded the value. Results from an older version of the app are not marked Out of Date merely for lacking it.
+Each of the newer checks applies only when the Run Summary recorded the value. Results from an older version of the app are not marked Out of Date merely for lacking it. The time unit is the exception: before it converted anything, every workbook's ages stayed in hours, so a summary without it is read as hours.
 
 Display names and colours are **not** compared. They change no number.
 
@@ -2809,7 +2814,7 @@ An Out of Date Focus's section in the Project Report says its results "are out o
 
 These changes do **not** mark results Out of Date, so re-run yourself after any of them:
 
-- changing `input:` settings (time or event column, layout) or `global:` settings other than `assume_censored`, such as `time_label` or `min_n_per_chamber`
+- changing `input:` settings (time or event column, layout) or `global:` settings other than `assume_censored` and `time_unit`, such as `time_label` or `min_n_per_chamber`
 - changing a Project Default that reaches the member only through settings in the previous point
 - an upgrade of the app that changes how something is computed
 
@@ -4320,7 +4325,7 @@ The Kaplan-Meier (KM) figure draws one survival curve per treatment of the Focus
 
 ### What is drawn
 
-- **x axis:** age, from 0, labelled with your configured time label: `global: time_label`, or `Age (<time_unit>)` (for example "Age (days)"). The numbers are in your data's own unit.
+- **x axis:** age, from 0, labelled with your configured time label: `global: time_label`, or `Age (<time_unit>)` (for example "Age (days)"). The numbers are in that unit: a workbook's hours are converted into `global.time_unit`.
 - **y axis:** "Survival Probability", from 0 to 1.
 - **One step curve per treatment**, starting at S(0) = 1 and dropping at every age where deaths were recorded.
 - **95% CI band:** a shaded staircase around each curve.

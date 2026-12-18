@@ -90,6 +90,7 @@ from ..domain import (
 )
 from ..script_editor.project_actions import DEFAULT_PROJECT_SCRIPT_NAME
 from ..ui import DOCK_LABELS
+from ..ui.busy import WorkingCursor, busy
 from .batch_preflight import BatchPreflightDialog, blocked_color
 
 
@@ -186,6 +187,8 @@ class HubWindow(QMainWindow):
         self._project: Project | None = None
         self._experiment: SurvivalExperiment | None = None
         self._worker: TaskWorker | None = None
+        #: The spinning pointer, on while a task runs in the background.
+        self._working = WorkingCursor()
         #: The running task's report listener (see _spawn), so a close that
         #: blocks the worker's signals can still remove it.
         self._report_listener = None
@@ -1071,6 +1074,8 @@ class HubWindow(QMainWindow):
         ## worker's signals blocked, so its `finished` never reaches this
         ## window — and so never removes the report listener either.
         shutdown_worker(self._worker)
+        ## Nor stops the spinning pointer, which would then outlive the task.
+        self._working.stop()
         if self._report_listener is not None:
             from .. import report_events
 
@@ -1100,6 +1105,7 @@ class HubWindow(QMainWindow):
             menu.addAction(act)
         menu.exec(self.cursor().pos())
 
+    @busy
     def _set_selection(self, path: str | Path) -> None:
         """Classify a directory as Batch, Project, standalone Experiment, or bare.
 
@@ -1212,6 +1218,7 @@ class HubWindow(QMainWindow):
         window.show()
         return window
 
+    @busy
     def _on_member_double_clicked(self, index) -> None:
         if self._project is None:
             return
@@ -1262,6 +1269,7 @@ class HubWindow(QMainWindow):
 
     # ── refresh ────────────────────────────────────────────────────────────
 
+    @busy
     def _refresh_all(self) -> None:
         ## Re-read the members from disk first. Project.members() caches, and
         ## every surface below reads through it — so after a config write (an
@@ -2063,7 +2071,12 @@ class HubWindow(QMainWindow):
             self._report_listener = _announce
             worker.finished.connect(
                 lambda: report_events.remove_listener(_announce))
+        ## The spinning pointer for as long as the task runs, so a long run
+        ## reads as working rather than stuck. Stopped once, from `finished`,
+        ## whatever the outcome.
+        worker.finished.connect(self._working.stop)
         self._worker = worker
+        self._working.start()
         worker.start()
 
     def _on_figure(self, title: str, figure) -> None:
@@ -2233,6 +2246,7 @@ class HubWindow(QMainWindow):
             self._log.append_line(f"Active Focus: {name}")
             self._refresh_all()
 
+    @busy
     def _action_edit_focuses(self, new: bool = False) -> None:
         if self._experiment is None:
             self._warn("Load an experiment first.")
@@ -2308,6 +2322,7 @@ class HubWindow(QMainWindow):
 
     # ── actions ────────────────────────────────────────────────────────────
 
+    @busy
     def _action_run_batch(self, focus: str | None = None) -> None:
         """Review, then run.
 
@@ -2384,6 +2399,7 @@ class HubWindow(QMainWindow):
                 keys.append(item.text())
         return keys
 
+    @busy
     def _action_rescan_batch(self) -> None:
         if self._batch is None:
             self._warn("Select a directory that holds Projects first.")
@@ -2438,6 +2454,7 @@ class HubWindow(QMainWindow):
         if entry is not None:
             self._open_batch_project(entry)
 
+    @busy
     def _open_batch_project(self, entry) -> None:
         """Enter a Batch Project and switch the visible panel to it.
 
@@ -2517,6 +2534,7 @@ class HubWindow(QMainWindow):
 
         self._spawn(across_experiments.TITLE, _job)
 
+    @busy
     def _action_validate_project(self) -> None:
         """Check the Project's YAML and every member's, not just the loaded one.
 
@@ -2641,6 +2659,7 @@ class HubWindow(QMainWindow):
         """The PDF of every per-Focus report that exists on disk."""
         return [pdf for pdf, *_ in self._member_reports(project)]
 
+    @busy
     def _action_view_reports(self) -> None:
         """Open the Project report and every member report at once.
 
@@ -3004,6 +3023,7 @@ class HubWindow(QMainWindow):
         cfgmod.save_config(item.directory, config)
         self._log.append_line(f"{item.name}: data_file: {value}")
 
+    @busy
     def _action_member_configs(self) -> None:
         """The bulk view over every subdirectory's config."""
         if self._project is None:
@@ -3153,6 +3173,7 @@ class HubWindow(QMainWindow):
             self._set_selection(dialog.saved_dir)
         self._refresh_all()
 
+    @busy
     def _action_set_exclusion_group(self) -> None:
         if self._experiment is None:
             self._warn("Load an experiment first.")
@@ -3187,6 +3208,7 @@ class HubWindow(QMainWindow):
                if not group and inherited else "."))
         self._refresh_all()
 
+    @busy
     def _action_open_qc_viewer(self) -> None:
         if self._experiment is None:
             self._warn("Load an experiment first.")
@@ -3285,6 +3307,7 @@ class HubWindow(QMainWindow):
             "Plot editor", "Author which member's figures?", names)
         return members[names.index(choice)] if choice in names else None
 
+    @busy
     def _action_open_plot_editor(self) -> None:
         subject = self._plot_editor_subject()
         if subject is None:
@@ -3332,6 +3355,7 @@ class HubWindow(QMainWindow):
 
         self._spawn(f"Experiment script: {name}", _job)
 
+    @busy
     def _action_open_script_editor(self, *, project_level: bool = False) -> None:
         """Open the Script Editor — on ``project.yaml`` from the Project's
         Scripts card, on the loaded experiment from the Experiment scripts

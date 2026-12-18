@@ -33,7 +33,8 @@ Output
 All loaders return a tuple ``(individual_df, factor_names)`` where
 ``individual_df`` has one row per *individual* with columns:
 
-    time        — age at death or censoring (hours / same unit as input)
+    time        — age at death or censoring: a workbook's hours, converted
+                  by ``load_experiment(time_unit=...)``; a CSV's as written
     event       — 1 = observed death, 0 = right-censored
     chamber     — source chamber id ("N/A" for CSV inputs)
     treatment   — combined treatment label (factor levels joined with "/")
@@ -46,6 +47,8 @@ from pathlib import Path
 from typing import Union
 
 import pandas as pd
+
+from . import time_units
 
 
 def read_csv(path: Union[str, Path], **kwargs) -> pd.DataFrame:
@@ -632,6 +635,7 @@ def load_experiment(
     col_mapping: list[dict] | None = None,
     factor_names: list[str] | None = None,
     factor_levels: dict[str, list] | None = None,
+    time_unit: str | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
     """High-level loader: returns (individual_data, factor_names).
 
@@ -654,6 +658,10 @@ def load_experiment(
     col_mapping : CSV wide format.  Explicit column→group mapping list.
     factor_names : CSV wide format.  Factor names (required if wide + no mapping).
     factor_levels : CSV wide format.  Factor name → list of levels (for auto-inference).
+    time_unit : Excel only.  ``days``, ``hours`` or ``minutes``: the workbook's
+        ``AgeH`` hours are converted into it.  ``None`` keeps them in hours.
+        A CSV's time column names no unit, so it is read as already being in
+        the configured one and is never converted.
     """
     path = Path(path)
     ext = path.suffix.lower()
@@ -666,6 +674,10 @@ def load_experiment(
             assume_censored=assume_censored,
             excluded_chambers=excluded_chambers,
         )
+        if time_unit is not None:
+            scale = time_units.per_hour(time_unit)
+            if scale != 1.0:
+                individual["time"] = individual["time"].astype(float) * scale
         return individual, factors
 
     if ext in {".csv", ".tsv"}:

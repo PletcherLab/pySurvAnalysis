@@ -96,6 +96,7 @@ from labkit.ui.widgets import ActionButton, TopBar  # noqa: E402
 
 from .. import APP_NAME  # noqa: E402
 from .. import ui  # noqa: E402, F401 - pySurv's choices for the UI kit
+from ..ui.busy import busy  # noqa: E402
 from ..domain import config as cfgmod  # noqa: E402
 from ..help.window import HelpButton, install_f1  # noqa: E402
 
@@ -689,6 +690,7 @@ class ConfigEditorWindow(QMainWindow):
         if chosen:
             self.open_folder(chosen)
 
+    @busy
     def open_folder(self, directory: str | Path) -> bool:
         """Show *directory* — or the folder of a file inside it, such as its
         config or its workbook. True when it could be read; a config that

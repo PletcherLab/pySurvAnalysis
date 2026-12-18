@@ -692,12 +692,17 @@ Checks (agent-derived QC from `individual_data_<focus>.csv`):
 
 ### 5.8 Time scale and observation window
 
-- **The time unit is only a label.** Survival times are taken exactly as
-  recorded (the DLife `AgeH` column, conventionally *hours*; or the CSV time
-  column). `global.time_unit` and `time_label` (default `days`, `Age
-  (days)`) change no number. Check plausibility: if a fly cohort labelled
-  "days" has medians around 1,300, the values are almost certainly hours
-  (~55 days). When the label and the magnitude disagree, report the values
+- **The time unit converts workbook ages.** `global.time_unit` is `days`
+  (the default), `hours` or `minutes`. A DLife workbook's `AgeH` column is
+  in hours, and a run converts it into that unit as it loads, so every time,
+  median, mean, RMST and τ in the outputs is in that unit. The Run Summary's
+  `time_unit` names it. A CSV's time column is never converted: it is read
+  as already being in `time_unit`. Results from before the conversion
+  existed have no `time_unit` in their Run Summary, and their workbook
+  numbers are in hours whatever the label says. Check plausibility: if a fly
+  cohort labelled "days" has medians around 1,300, the values are almost
+  certainly hours (~55 days): an old run, or a CSV in hours with the unit
+  left at days. When the label and the magnitude disagree, report the values
   "in the recorded unit (labelled X)", state the likely true unit and your
   reason, and give any converted values as clearly labelled derivations.
   Never convert silently.

@@ -15,7 +15,7 @@ The Hub writes most of this file for you:
 - The Script Editor writes `scripts:`.
 - **pysurv-config** (the About Editor) writes `about:`, which describes the recording and is never read by an analysis. See [The about: section and pysurv-config](help:config-about).
 
-To edit the file by hand, use **Edit config…** in the Project panel's *Experiment configs…* dialog. It opens the file in your desktop's YAML editor. Keys the app does not recognise are kept untouched when the app rewrites the file. The file is read as UTF-8 or, failing that, Windows-1252, and always saved as UTF-8.
+**Edit config…** in the Project panel's *Experiment configs…* dialog opens the member in pySurv's config editor, where its About is described. Each other section has its own window in the Hub (Focuses, scripts, exclusions, the Plots and Analyze boxes, and the Project design for `global:`). To change a key by hand, open the file in any text editor. Keys the app does not recognise are kept untouched when the app rewrites the file. The file is read as UTF-8 or, failing that, Windows-1252, and always saved as UTF-8.
 
 ## A complete example
 

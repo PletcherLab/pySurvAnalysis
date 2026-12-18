@@ -1146,6 +1146,9 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
         as surely as switching groups;
     ``assume_censored``
         the censoring policy (``None`` = not applicable, e.g. a CSV);
+    ``time_unit``
+        the unit a workbook's ages were converted into (absent for a CSV,
+        whose ages are never converted); a summary without it kept hours;
     ``omit``
         ``{"analyses": [...], "plots": [...]}`` — what the run left out.
     """
@@ -1190,6 +1193,15 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
         reasons.append(f"analysed with assumed censoring "
                        f"{'on' if then_cens else 'off'}, config now has it "
                        f"{'on' if now_cens else 'off'}")
+
+    ## A workbook's ages are converted into the unit; a summary that records
+    ## none was written before they were, when every age stayed in hours.
+    now_unit = current.get("time_unit")
+    if now_unit is not None:
+        then_unit = payload.get("time_unit") or "hours"
+        if then_unit != now_unit:
+            reasons.append(f"analysed with ages in {then_unit}, config now asks "
+                           f"for {now_unit}")
 
     then_omit, now_omit = payload.get("omit"), current.get("omit")
     if isinstance(then_omit, dict) and isinstance(now_omit, dict):

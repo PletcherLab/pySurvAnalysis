@@ -29,6 +29,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `exclusions:` must be a mapping, e.g. `{group: default}`. `` | Write `exclusions:` then an indented `group: <name>`. |
 | `` `global:` must be a mapping. `` | See [The global: section](help:config-global). |
 | `` `global.time_unit` must be a string (e.g. days). `` | Write a word. |
+| `` `global.time_unit` must be one of days, hours, minutes (it is '…'). `` | Choose one of the three. |
 | `` `global.assume_censored` must be true or false. `` | Use unquoted `true` or `false`. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | A whole number ≥ 0. |
 | `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` in `data/` or the directory root, or fix `data_file:`. |

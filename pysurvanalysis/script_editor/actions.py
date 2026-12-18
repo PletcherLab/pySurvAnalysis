@@ -702,7 +702,7 @@ POOL: dict[str, Action] = {
             ## fit needs a parameter statistics.rmst_interaction_analysis does
             ## not have.
             ParamSpec("factors", "factors", "Factors (blank = all)"),
-            ParamSpec("tau", "float", "τ (hours, 0 = auto)", default=0.0, min=0.0, max=1e6),
+            ParamSpec("tau", "float", "τ (in the time unit, 0 = auto)", default=0.0, min=0.0, max=1e6),
         ),
         execute_fn=_exec_rmst,
     ),

@@ -257,9 +257,12 @@ def _project_why_not(project, shared: list[Shared]) -> str:
 def _inputs(member, focus) -> dict:
     """What a test's numbers depend on in one experiment, in the Run
     Summary's own keys, so :func:`focus.out_of_date_reasons` can compare
-    them. Leaves ``omit:`` out: it changes nothing here."""
+    them. Leaves ``omit:`` and the time unit out: they change nothing here."""
     current = dict(member.run_inputs())
     current.pop("omit", None)
+    ## Nor does the unit: each test is rank-based within each experiment,
+    ## and rescaling an experiment's ages leaves its ranks as they were.
+    current.pop("time_unit", None)
     return {"focus": {"definition": focus.analytic_definition()},
             "exclusion_group": member.exclusion_group, **current}
 

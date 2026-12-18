@@ -59,6 +59,7 @@ from labkit.ui.widgets import (
 from .. import APP_NAME
 from .. import pubfigures as pf
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
+from ..ui.busy import busy
 from ..help.window import HelpButton, install_f1
 from ..domain import Project, SurvivalExperiment, is_project_dir
 
@@ -936,6 +937,7 @@ class PlotEditorWindow(QMainWindow):
                   size.height() * ratio / height_in)
         return int(max(_PREVIEW_MIN_DPI, min(_PREVIEW_MAX_DPI, dpi)))
 
+    @busy
     def _refresh_preview(self) -> None:
         spec, style = self._harvest()
         if spec is None:
@@ -1057,6 +1059,7 @@ class PlotEditorWindow(QMainWindow):
             return f" Curve colours NOT saved to Focus {self.focus.name}: {exc}"
         return f" Curve colours saved to Focus {self.focus.name}."
 
+    @busy
     def _export(self) -> None:
         """Write the current figure to the container's ``figures/`` — no
         dialog.

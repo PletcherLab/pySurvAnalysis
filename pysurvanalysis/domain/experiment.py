@@ -923,6 +923,9 @@ class SurvivalExperiment:
             col_mapping=opts.get("col_mapping"),
             factor_names=opts.get("factor_names"),
             factor_levels=opts.get("factor_levels"),
+            ## Every number and axis downstream is in this unit: a
+            ## workbook's hours are converted as they load.
+            time_unit=self.type.resolve_time_unit(self.config),
         )
         if focus is not None:
             data = focusmod.apply_focus(data, focus)
@@ -1033,6 +1036,12 @@ class SurvivalExperiment:
         ## individual-level), so flipping it there is not a reason to re-run.
         if path.suffix.lower() == ".xlsx" and self._type is not None:
             current["assume_censored"] = self._type.resolve_assume_censored(self.config)
+            ## Nor does the unit: a CSV's ages are never converted. A
+            ## workbook's are, so its numbers change with it.
+            try:
+                current["time_unit"] = self._type.resolve_time_unit(self.config)
+            except ValueError:  # an unknown unit is Validate YAMLs' to name
+                pass
         return current
 
     def focus_status(self, focus: Focus, design=None,

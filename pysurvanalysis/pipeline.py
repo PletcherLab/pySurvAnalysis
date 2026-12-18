@@ -98,6 +98,9 @@ class AnalysisResult:
         self.outputs: Any = None
         #: The Headline Figure for this Focus's shape.
         self.headline_plot_id: str | None = None
+        #: The unit a workbook's ages were converted into (None: not
+        #: converted — direct mode, or a CSV read as written).
+        self.time_unit: str | None = None
         #: ``{"action", "reason"}`` for every real action this Focus does not
         #: admit — recorded, never fatal, never silent.
         self.not_applicable: list[dict] = []
@@ -293,9 +296,13 @@ def run_analysis(
         exclusion_group = cfgmod.exclusion_group(config)
 
     # ── Load ───────────────────────────────────────────────────────────────
+    ## Direct mode has no config to name a unit, so a workbook stays in its
+    ## own hours, as it always has.
+    time_unit = None
     if experiment is not None:
         from .domain import config as cfgmod
 
+        time_unit = exp_type.resolve_time_unit(config)
         opts = cfgmod.input_options(config)
         fmt = str(opts.get("format", "auto"))
         assume_censored = exp_type.resolve_assume_censored(config)
@@ -325,6 +332,7 @@ def run_analysis(
         col_mapping=col_mapping,
         factor_names=factor_names,
         factor_levels=factor_levels,
+        time_unit=time_unit,
     )
 
     # ── The Focus ──────────────────────────────────────────────────────────
@@ -488,6 +496,9 @@ def run_analysis(
     )
     result.experiment = experiment
     result.experiment_type = exp_type
+    ## What the ages are in: recorded only where a unit converted them, as
+    ## the Out of Date check compares it.
+    result.time_unit = time_unit if input_path.suffix.lower() == ".xlsx" else None
     result.exclusion_group = exclusion_group
     result.data_location = data_location
     result.figure_paths = {}
@@ -977,6 +988,8 @@ def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
         "time_min": es.get("time_min"),
         "time_max": es.get("time_max"),
         "assume_censored": bool(result.assume_censored),
+        **({"time_unit": result.time_unit}
+           if getattr(result, "time_unit", None) else {}),
         "exclusion_group": getattr(result, "exclusion_group", None),
         ## The chambers really removed (listed AND held by the file), as
         ## sorted str ids — the identities the reports print, and what a

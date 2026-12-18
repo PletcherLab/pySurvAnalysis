@@ -496,6 +496,32 @@ def _not_offered_reason(plot_id: str, focus) -> str:
     return "not in this experiment type's Plot Set"
 
 
+def _follow_unit(spec: PlotSpec, unit: str | None) -> PlotSpec:
+    """*spec* with each ``Age (<unit>)`` in its axis labels saying *unit*.
+
+    A saved Spec keeps the label it was born with, and the ages it draws are
+    converted into ``global.time_unit``: a figure saved as ``Age (days)``
+    would mislabel hours once the unit changed. Only the automatic label is
+    rewritten; any other words are the person's and stay. A copy, never the
+    saved object.
+    """
+    if unit is None:
+        return spec
+    from . import time_units
+
+    def _relabel(text: str) -> str:
+        for other in time_units.UNITS:
+            if other != unit:
+                text = text.replace(time_units.automatic_label(other),
+                                    time_units.automatic_label(unit))
+        return text
+
+    x_label, y_label = _relabel(spec.x_label or ""), _relabel(spec.y_label or "")
+    if (x_label, y_label) == (spec.x_label or "", spec.y_label or ""):
+        return spec
+    return replace(spec, x_label=x_label, y_label=y_label)
+
+
 def fill_default_specs(saved: dict[str, PlotSpec], experiment,
                        focus=None) -> dict[str, PlotSpec]:
     """*saved*, plus a default Spec for every renderable plot in the Focus's
@@ -503,7 +529,11 @@ def fill_default_specs(saved: dict[str, PlotSpec], experiment,
     focus = focus_of(experiment, focus)
     time_label = experiment.type.resolve_time_label(experiment.config)
     factors = list(focus.varying_factors) if focus is not None else []
-    out = dict(saved)
+    try:
+        unit = experiment.type.resolve_time_unit(experiment.config)
+    except ValueError:  # an unknown unit: Validate YAMLs names it
+        unit = None
+    out = {plot_id: _follow_unit(spec, unit) for plot_id, spec in saved.items()}
     for plot_id in _offered_plot_ids(experiment, focus):
         plot_id = _SPEC_ALIASES.get(plot_id, plot_id)
         if plot_id not in PLOT_TYPES or plot_id in out:
