@@ -427,6 +427,11 @@ class Project:
         This answers "can this be a member", and nothing else. Factors and
         Focuses are not checked: members' designs differ by default.
 
+        *config* is read as a member is when the Project loads: resolved
+        against the Project's ``defaults:``. So a config that names no
+        ``experiment_type`` takes the Project's type, as it would once copied,
+        and is not refused.
+
         Used before a config is copied over a scaffold, so a file that would
         make the Project refuse to load is never written in the first place.
         """
@@ -437,7 +442,7 @@ class Project:
         except ValueError as exc:
             return [f"this Project's own type is unusable: {exc}"]
         try:
-            actual = type_for_config(config)
+            actual = type_for_config(cfgmod.merge_defaults(config, self.defaults))
         except ValueError as exc:
             return [f"{label}: {exc}"]
         if actual.key != expected.key:
