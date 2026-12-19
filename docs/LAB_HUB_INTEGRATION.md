@@ -382,23 +382,42 @@ and "The `about:` section").
   refused, naming both, and nothing is written in a run filed already.
 - **DAM activity monitors** (2026-12-18, pySurv `104408b`, its ADR-0016): an input, not
   yet a format LabData knows, so a DAM member is analysed but not filed until LabData's
-  request Part 18 is built. It was built on made-up monitor files only: the lab has no
-  sample yet. Its layout is pySurv's proposal and may change to meet LabData's:
+  request Part 18 is built. It was built on made-up monitor files, and since 2026-12-19
+  pySurv reads the lab's first real recording unchanged (six monitors, 30-second
+  readings). Its layout is pySurv's proposal and may change to meet LabData's:
   - `data/Monitor<N>.txt`, DAMSystem's file (tab-separated, no header, 42 columns), N
     the monitor's number; a tube's chamber ID is `M<monitor>-<channel, 2 digits>`, such
     as `M2-05`;
   - `data/dam_design.csv`: `DAM`, `Channel`, then one column per factor, one row per
     tube with a fly, with a level of every factor: a declared level such as `none` where
     a factor does not apply, its meaning in the About. An empty tube has no row, and a
-    row with every factor blank is read the same way; a row with some factors blank is
-    refused, naming the row, the tube and the factors (Scott, 2026-12-19; pySurv
-    `de7262c`). pySurv's About Editor writes it, never a blank cell, and nothing else in
-    `data/`. The R code's `ExpDesign.csv` is read when there is none;
+    row whose every factor is blank or `Empty` (in any capitals, as the lab's
+    `ExpDesign.csv` marks one) is read the same way. `Empty` is never a level: beside a
+    real level it is refused, and a level called `Empty` cannot be saved. A row with some
+    factors blank is refused, naming the row, the tube and the factors (Scott,
+    2026-12-19; pySurv `de7262c` and `e91ed52`). pySurv's About Editor writes it, never a
+    blank cell nor `Empty`, and nothing else in `data/`; its Design tab can import a
+    design from a CSV or an Excel workbook first. The R code's `ExpDesign.csv` is read
+    when there is none;
   - `survival_config.yaml`: `input.format: dam` and `input.death_detection`
     (`window_hours`, `threshold`). A DAM starvation assay is `experiment_type:
     starvation`. `about:` is unchanged;
   - the Run Summary records `death_detection` and `time_unit`. A DAM member's
-    `data_sha256` fingerprints the design and the monitor files together, not one file.
+    `data_sha256` fingerprints the design and the monitor files together, not one file;
+  - **activity** (2026-12-19, pySurv `e91ed52`, its ADR-0017), offered only for a DAM
+    recording and never listed as not offered for a workbook or CSV: settings in
+    `input.activity` (`windows_hours`, default `[[0, 24]]`; `bin_minutes`, 60;
+    `raster_bin_minutes`, 30), in hours and minutes from the recording's start whatever
+    `time_unit` says; a change marks the results Out of Date. Each DAM Focus's
+    `analysis/<focus>/` gains `data_output/activity_per_fly_<focus>.csv` and
+    `activity_over_time_<focus>.csv`, `statistics/activity_summary_<focus>.csv`,
+    `activity_tests_<focus>.csv` and `activity_pairwise_<focus>.csv`, and the plots
+    `activity_raster`, `activity_over_time`, `activity_by_treatment` and `tube_traces`
+    (`<plot id>_<focus>.png`). The analysis ID `activity` and those plot IDs may be named
+    in `omit:`. The Run Summary gains `activity` (the settings) and `activity_tests`, one
+    entry per window (`window`, `n_treatments`, `n_flies`, `anova_F`, `anova_p`,
+    `kruskal_H`, `kruskal_p`; a p that cannot be tested is null). The Chamber QC viewer
+    shows a DAM recording as one movement trace per tube, and a click excludes a tube.
 
 ### Integration tests in this repository
 
