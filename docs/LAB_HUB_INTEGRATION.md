@@ -330,9 +330,10 @@ windows: **About**, **Actions**, **Analyze**,
 About…**, **Edit…**, **Excluded**, **Experiment**, **Experimenter**, **Experiments**,
 **Factors and levels**, **Focus**, **Generate plots**, **Genotype**, **Initialize existing
 directory…**,
-**Kind**, **New…**, **Output**, **Plots**, **Project**, **Project Defaults**, **Project
-report**, **Purpose**, **Question**, **Run analysis**, **Sample size**, **Save**,
-**Series**, **Start from another recording…**, **Test across experiments**, **Title**,
+**Experiment type:**, **Kind**, **New…**, **Output**, **Plots**, **Project**, **Project
+Defaults**, **Project report**, **Purpose**, **Question**, **Run analysis**, **Sample
+size**, **Save**, **Series**, **Standard Lifespan**, **Start from another recording…**,
+**Starvation**, **Test across experiments**, **Title**,
 **Treat each experiment as a factor**, **Unfiltered**, **Validate YAMLs**, **pySurv —
 About Editor**.
 
@@ -368,7 +369,11 @@ and "The `about:` section").
   leaves every member's results current.
 - **Written by LabData, read by pySurv:** in each member folder of an analysis, a small
   `survival_config.yaml` whose `data_file:` names the run's workbook where it is. No
-  workbook is copied; the member holds no `about:`.
+  workbook is copied; the member holds no `about:`, and since LabData's decision CY
+  (`018cb8a`, 2026-12-19) no `experiment_type`. The person chooses the type once, under
+  **Experiment type:** in the dialog **Initialize existing directory…** opens, and every
+  member follows the Project's: when it loads, and in the check before a config is copied
+  over a member (`Project.type_problems_for`, the Lab Hub's PW1).
 - **Filed by LabData as an analysis of runs** (T26 step 8):
   `labdata file-project`, and so **Add Package Project...** and an AI submission of kind
   `analysis`, files a Project whose members' `data_file:` name runs' workbooks already
