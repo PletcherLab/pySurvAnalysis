@@ -1,7 +1,8 @@
 # pySurvAnalysis
 
 Survival/demography analysis pipeline and desktop UI for lifespan experiments
-(DLife Excel workbooks and CSV/TSV cohorts). This glossary fixes the domain
+(DLife Excel workbooks, CSV/TSV cohorts and DAM activity-monitor recordings).
+This glossary fixes the domain
 language; it is not a spec.
 
 Structurally modelled on PyTrackingAnalysis (Batch → Project → Experiment,
@@ -149,7 +150,8 @@ this app does not do), arm, variant
 
 **Experiment Directory**:
 One data file's directory — `survival_config.yaml` at its root, the input
-workbook/CSV at the root or in `data/` (or wherever `data_file:` names — a
+workbook/CSV at the root or in `data/`, or a **DAM Recording**'s monitor files
+in `data/` (or wherever `data_file:` names — a
 **Referenced Data File** when that is outside it), outputs in `analysis/<focus>/` one
 subdirectory per **Focus**, QC state in `qc/` — either standalone or as a
 Member Experiment inside a Project. The file may hold several experiments; the
@@ -172,7 +174,38 @@ a folder blocks the member with the resolved path as the reason. Its run
 records the path as written and as resolved; nothing else's does.
 _Avoid_: linked data, external data (says nothing about who may write),
 symlink (a different mechanism, rejected), data folder (the sister app's key
-names a folder; this one names a file)
+names a folder; this one names a file — or a **DAM Recording**'s folder, the
+one data source that is a folder)
+
+**DAM Recording**:
+A data source made of TriKinetics DAM monitor files (`Monitor<N>.txt`, one
+fly per tube, movement counts per reading) and its **DAM Design**, read with
+`input.format: dam` (ADR-0016). The folder is the data location — `data/`, or a
+folder `data_file:` names — and counts as one data file. It is an input
+format, not an Experiment Type: a DAM starvation assay is a **Starvation**
+experiment. Deaths come from **Death Detection**; each tube is a chamber of one
+(`M2-05`), so `min_n_per_chamber` and assumed censoring do not apply. The
+recording's content fingerprint covers its design and the monitors it names.
+_Avoid_: DAM experiment type, activity file, TriKinetics workbook
+
+**DAM Design**:
+`dam_design.csv` beside a **DAM Recording**'s monitor files: one row per tube —
+`DAM`, `Channel`, then a level of each factor. It plays the part a workbook's
+Design sheet plays (ADR-0011: the design comes from the data source), and it
+belongs to the recording, not to pySurv's config, because other analyses of
+the same recording (activity, sleep) need it too. Typed in the **About
+Editor**'s Design tab; DAMSurvival's `ExpDesign.csv` is read when there is
+none. A design that cannot be read is never overwritten.
+_Avoid_: layout file, plate map, design config
+
+**Death Detection**:
+How a **DAM Recording**'s tube gets its fate: the R rule of DAMSurvival
+(`GetSingleDeathTime`). A reading is *busy* when the fly moved at more than
+`threshold` readings of a centred window `window_hours` wide; the fly died at
+the last reading that was busy and moved, is censored if still busy at the
+last reading, and is left out (never alive) if no reading was both. Set in
+`input.death_detection`; a change makes the member's Focuses Out of Date.
+_Avoid_: death call, inactivity threshold (one half of the rule)
 
 **About**:
 The optional `about:` section of a recording's `survival_config.yaml`: what
@@ -205,7 +238,8 @@ _Avoid_: template, defaults (a Project's defaults never carry one)
 recording folder holding only a DLife workbook as readily as a Member
 Experiment (**Edit About…** in the Hub). It shows the workbook's design
 read-only, writes `about:` and nothing else, and asks before writing over a
-file that changed on disk. It never constructs an Experiment, so it never
+file that changed on disk. For a **DAM Recording** its Design tab edits the
+**DAM Design** instead — the one file besides the config it writes. It never constructs an Experiment, so it never
 creates `analysis/` or `qc/`.
 _Avoid_: config editor (it edits one section, not the config), metadata
 editor

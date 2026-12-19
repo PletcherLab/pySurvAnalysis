@@ -326,6 +326,28 @@ def test_the_pointer_is_put_back_when_the_step_fails(qapp):
     assert _shape() is None
 
 
+def test_the_pointer_outlives_the_application_it_was_made_under(qapp):
+    """A test module that makes its own QApplication and lets it go takes the
+    pointer's keeper with it: the next busy step must make a new one, not
+    call into the deleted one."""
+    from PyQt6 import sip
+    from PyQt6.QtCore import Qt
+
+    from pysurvanalysis.ui import busy as busy_module
+    from pysurvanalysis.ui.busy import WorkingCursor, busy_cursor
+
+    working = WorkingCursor()
+    working.start()
+    sip.delete(busy_module._pointer)          # as its application's end does
+    working.stop()                            # nothing left to stop: no error
+    assert not working.on
+    while _shape() is not None:               # the dead keeper's override
+        qapp.restoreOverrideCursor()
+    with busy_cursor():
+        assert _shape() == Qt.CursorShape.WaitCursor
+    assert _shape() is None
+
+
 def test_a_busy_slot_drops_the_arguments_it_does_not_take(qapp):
     """``clicked`` sends ``checked``; a handler that takes none must not get it."""
     from PyQt6.QtCore import Qt

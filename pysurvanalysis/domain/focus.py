@@ -175,13 +175,16 @@ def discover_design(path: str | Path, input_options: dict | None = None) -> Disc
 
     A DLife workbook is read from its **Design sheet alone** — one row per
     chamber — which is what keeps the Batch Preflight's Blocked-Focus check
-    affordable across every member of every Project. A CSV has no separate
-    design, so it is loaded.
+    affordable across every member of every Project. A DAM recording is read
+    from its design file alone (ADR-0016), one row per tube. A CSV has no
+    separate design, so it is loaded.
     """
-    from .. import data_loader
+    from .. import dam, data_loader
 
     p = Path(path)
     opts = dict(input_options or {})
+    if dam.is_recording(p):
+        return _discover_dam(p)
     try:
         st = p.stat()
         key = (str(p.resolve()), st.st_size, st.st_mtime_ns,
@@ -199,6 +202,33 @@ def discover_design(path: str | Path, input_options: dict | None = None) -> Disc
         return found
 
     found = _discover_csv(p, opts)
+    if key is not None:
+        _DESIGN_CACHE[key] = found
+    return found
+
+
+def _discover_dam(folder: Path) -> DiscoveredDesign:
+    """A DAM recording's design, from its design file — cached on that file,
+    which an edit in place changes without touching the folder."""
+    from .. import dam
+
+    design_file = dam.design_path(folder)
+    try:
+        st = design_file.stat() if design_file is not None else None
+        key = (("dam", str(design_file.resolve()), st.st_size, st.st_mtime_ns)
+               if st is not None else None)
+    except OSError:
+        key = None
+    if key is not None and key in _DESIGN_CACHE:
+        return _DESIGN_CACHE[key]
+    design = dam.read_design(folder)
+    frame = design.frame()
+    found = design_from_frame(frame, design.factor_names, chamber_col="chamber")
+    ## The levels in the order the factors declare them, which is the file's
+    ## first-appearance order — and the order the About Editor saves.
+    found = DiscoveredDesign(found.factors,
+                             {f: tuple(design.factors[f]) for f in found.factors},
+                             found.cells, found.chamber_cells)
     if key is not None:
         _DESIGN_CACHE[key] = found
     return found
@@ -1149,6 +1179,9 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
     ``time_unit``
         the unit a workbook's ages were converted into (absent for a CSV,
         whose ages are never converted); a summary without it kept hours;
+    ``death_detection``
+        a DAM recording's window and threshold, by which every death was
+        found (ADR-0016);
     ``omit``
         ``{"analyses": [...], "plots": [...]}`` — what the run left out.
     """
@@ -1203,6 +1236,12 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
             reasons.append(f"analysed with ages in {then_unit}, config now asks "
                            f"for {now_unit}")
 
+    then_found, now_found = payload.get("death_detection"), current.get("death_detection")
+    if isinstance(then_found, dict) and isinstance(now_found, dict) and \
+            _detection(then_found) != _detection(now_found):
+        reasons.append(f"deaths were found with {_describe_detection(then_found)}, "
+                       f"config now asks for {_describe_detection(now_found)}")
+
     then_omit, now_omit = payload.get("omit"), current.get("omit")
     if isinstance(then_omit, dict) and isinstance(now_omit, dict):
         for kind in ("analyses", "plots"):
@@ -1216,6 +1255,21 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
                     parts.append(f"now includes {', '.join(sorted(then - now))}")
                 reasons.append(f"the {kind} selection changed — " + "; ".join(parts))
     return reasons
+
+
+def _detection(settings: dict) -> tuple:
+    """A DAM death-detection setting as compared: a window in hours, a whole
+    threshold."""
+    try:
+        return (float(settings.get("window_hours")), int(settings.get("threshold")))
+    except (TypeError, ValueError):
+        return (settings.get("window_hours"), settings.get("threshold"))
+
+
+def _describe_detection(settings: dict) -> str:
+    hours, threshold = _detection(settings)
+    hours_text = f"{hours:g}" if isinstance(hours, float) else str(hours)
+    return f"a {hours_text}-hour window and threshold {threshold}"
 
 
 # ---------------------------------------------------------------------------

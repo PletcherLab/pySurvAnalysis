@@ -34,6 +34,8 @@ from typing import Any, Iterable
 from labkit.description import exclusions as _ex
 from labkit.description.exclusions import ExclusionsUnreadable
 
+from .dam import canonical_chamber
+
 __all__ = [
     "FORMAT",
     "ExclusionsUnreadable",
@@ -53,7 +55,8 @@ def normalize_chamber(value: Any) -> Any:
 
     A whole number becomes an ``int`` however it arrives — ``12``, ``12.0``
     (a float column with one blank cell), ``"12"`` or ``"12.0"`` (a CSV saved
-    by a spreadsheet); any other id is stripped text, compared exactly.
+    by a spreadsheet); a DAM tube becomes ``M2-05`` however it is typed
+    (``m2-5``); any other id is stripped text, compared exactly.
     ``None`` for a blank. The loader, the Run Summary, the Design-sheet
     estimate and the QC Viewer all go through this, so a chamber the file
     lists is the chamber the run removes.
@@ -69,6 +72,11 @@ def normalize_chamber(value: Any) -> Any:
     text = str(value).strip()
     if not text or text.lower() == "nan":
         return None
+    ## A DAM tube is compared as the loader names it, so a hand-typed
+    ## ``m2-5`` removes tube ``M2-05`` (ADR-0016).
+    tube = canonical_chamber(text)
+    if tube is not None:
+        return tube
     try:
         number = float(text)
     except ValueError:

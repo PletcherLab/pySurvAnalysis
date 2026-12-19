@@ -6,7 +6,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **About** – The optional `about:` section of a recording's `survival_config.yaml`: what the recording is, in your own words — title, purpose, experimenter, the flies, the protocol, what each level means. Edited in the About Editor (`pysurv-config`). Never read by an analysis, never inherited, never on a report. → [The about: section and pysurv-config](help:config-about)
 
-**About Editor** – `pysurv-config`, the window that edits a recording folder's About and shows its workbook's design. It writes `about:` and nothing else, and never creates `analysis/` or `qc/`. Opened from the command line or with **Edit About…** on a member. → [The about: section and pysurv-config](help:config-about)
+**About Editor** – `pysurv-config`, the window that edits a recording folder's About and shows its workbook's design. For a DAM recording its Design tab also types the design into `data/dam_design.csv`. It writes `about:` (and that design file) and nothing else, and never creates `analysis/` or `qc/`. Opened from the command line or with **Edit About…** on a member. → [The about: section and pysurv-config](help:config-about)
 
 **Active Focus** – The Focus the Hub is currently showing. QC, Analyze, Plots and AI act on it. You choose it in the Focus card of the Experiment panel. Switching it changes nothing on disk, because every Focus's results are kept under their own name. → [What a Focus is](help:focus)
 
@@ -38,11 +38,17 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## C
 
-**Chamber** – One vial or container of individuals: the unit of the DLife census and the unit an Exclusion Group removes. All individuals in a chamber share a treatment. → [The Chamber QC viewer](help:qc-viewer)
+**Chamber** – One vial or container of individuals: the unit of the DLife census and the unit an Exclusion Group removes. All individuals in a chamber share a treatment. In a DAM recording each tube is a chamber of one fly, named by its monitor and channel (`M2-05`). → [The Chamber QC viewer](help:qc-viewer)
 
 **Custom Experiment** – Retired. It used to mean "no Experiment Type chosen". A config with no `experiment_type` is now simply a Standard Lifespan. → [Experiment Types](help:experiment-types)
 
 ## D
+
+**DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per tube with its monitor, channel and a level of each factor. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`. → [DAM activity monitor recordings](help:dam-recordings)
+
+**DAM Recording** – A data source made of TriKinetics DAM monitor files (`Monitor<N>.txt`) in `data/`, read with `input.format: dam`. Each fly's death is found from when its movement stops. → [DAM activity monitor recordings](help:dam-recordings)
+
+**Death Detection** – How pySurv finds a death in a DAM recording: the last reading at which the fly moved while it had moved at more than *threshold* readings within a centred window of *window_hours*. Set in `input.death_detection`; a fly still active at the end is censored. → [DAM activity monitor recordings](help:dam-recordings)
 
 **Defined Plot** – A named group of treatments written into the workbook's `DefinedPlots` sheet. It is drawn as a KM figure for every Focus it fits, or recorded as Not Applicable with the missing treatments named. The Focus window can turn one into a Focus. → [Defined Plots](help:defined-plots)
 
@@ -52,7 +58,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Exclusion Group** – A named set of chambers removed from analysis, stored in `qc/remove_chambers.csv`. One group is active per experiment directory and is shared by every Focus. Its name is stamped on every report and Run Summary. → [Exclusion Groups](help:exclusions)
 
-**Experiment Directory** – One data file's folder: `survival_config.yaml`, the data file (at the root or in `data/`), results in `analysis/<focus>/`, QC state in `qc/`, and publication figures in `figures/`. → [Where results are written](help:outputs-layout)
+**Experiment Directory** – One data file's folder: `survival_config.yaml`, the data file (at the root or in `data/`, or a DAM recording's monitor files in `data/`), results in `analysis/<focus>/`, QC state in `qc/`, and publication figures in `figures/`. → [Where results are written](help:outputs-layout)
 
 **Experiment Script** – A saved, re-runnable list of experiment-level steps, stored in `survival_config.yaml` or centrally in the Project's `experiment_scripts:`. → [Running Experiment Scripts](help:experiment-scripts)
 

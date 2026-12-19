@@ -28,6 +28,10 @@ Supported input formats
     group.  Columns can be different lengths.  Column-to-group mapping is
     either inferred from column names or supplied via ``col_mapping``.
 
+**A DAM recording** — a folder of TriKinetics ``Monitor<N>.txt`` files and
+their ``dam_design.csv``, one fly per tube, each fly's death found from its
+movement. Read by :mod:`pysurvanalysis.dam` (ADR-0016).
+
 Output
 ------
 All loaders return a tuple ``(individual_df, factor_names)`` where
@@ -636,14 +640,16 @@ def load_experiment(
     factor_names: list[str] | None = None,
     factor_levels: dict[str, list] | None = None,
     time_unit: str | None = None,
+    detection: dict | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
     """High-level loader: returns (individual_data, factor_names).
 
-    Routes to the correct loader based on file extension.
+    Routes to the correct loader based on file extension — or, for a folder
+    of ``Monitor<N>.txt`` files, to the DAM reader (:mod:`pysurvanalysis.dam`).
 
     Parameters
     ----------
-    path : input file path (.xlsx, .csv, or .tsv)
+    path : input file path (.xlsx, .csv, or .tsv), or a DAM recording's folder
     assume_censored : bool
         Excel only.  If True, unaccounted individuals (SampleSize minus
         observed deaths and censored) are added as right-censored at the
@@ -658,13 +664,22 @@ def load_experiment(
     col_mapping : CSV wide format.  Explicit column→group mapping list.
     factor_names : CSV wide format.  Factor names (required if wide + no mapping).
     factor_levels : CSV wide format.  Factor name → list of levels (for auto-inference).
-    time_unit : Excel only.  ``days``, ``hours`` or ``minutes``: the workbook's
-        ``AgeH`` hours are converted into it.  ``None`` keeps them in hours.
-        A CSV's time column names no unit, so it is read as already being in
-        the configured one and is never converted.
+    time_unit : Excel and DAM.  ``days``, ``hours`` or ``minutes``: the
+        workbook's ``AgeH`` hours, or a DAM recording's hours, are converted
+        into it.  ``None`` keeps them in hours.  A CSV's time column names no
+        unit, so it is read as already being in the configured one and is
+        never converted.
+    detection : DAM only.  ``input.death_detection``: the window and
+        threshold a fly's death is found by (:func:`dam.detection_settings`).
     """
     path = Path(path)
     ext = path.suffix.lower()
+
+    from . import dam
+
+    if dam.is_recording(path):
+        return dam.load(path, time_unit=time_unit,
+                        excluded_chambers=excluded_chambers, detection=detection)
 
     if ext == ".xlsx":
         design, factors = load_design(path)
@@ -701,4 +716,5 @@ def load_experiment(
             col_mapping=col_mapping,
         )
 
-    raise ValueError(f"Unsupported file type: {ext!r}. Expected .xlsx, .csv, or .tsv.")
+    raise ValueError(f"Unsupported file type: {ext!r}. Expected .xlsx, .csv, or .tsv, "
+                     f"or a folder of DAM monitor files (Monitor<N>.txt).")

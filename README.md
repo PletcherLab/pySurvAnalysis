@@ -1,8 +1,8 @@
 # pySurvAnalysis
 
 Survival and demography analysis for lifespan experiments — a headless
-pipeline plus a PyQt6 desktop UI, for DLife census workbooks and CSV/TSV
-cohorts.
+pipeline plus a PyQt6 desktop UI, for DLife census workbooks, CSV/TSV
+cohorts and DAM activity-monitor recordings.
 
 Structurally a sibling of [PyTrackingAnalysis](../PyTrackingAnalysis): the same
 Batch → Project → Experiment layout, the same tile-strip Hub, the same
@@ -45,6 +45,18 @@ Two members of one Project that read the same file are one member: the second
 is reported as a duplicate. An absolute path works, but Validate YAMLs warns
 about it. Without an outside `data_file:`, nothing changes
 ([ADR-0013](docs/adr/0013-a-member-may-reference-its-data-file.md)).
+
+### DAM activity monitors
+
+A member can read a TriKinetics DAM recording instead of a workbook: its
+`Monitor<N>.txt` files in `data/`, with `input.format: dam`. Each fly is
+found dead at the last reading at which it was still moving, by DAMSurvival's
+R rule (`input.death_detection`: `window_hours: 6`, `threshold: 3`). Which fly
+is in which tube is the recording's own `data/dam_design.csv` (`DAM`,
+`Channel`, then one column per factor), which `pysurv-config`'s Design tab
+types for you. A DAM starvation assay is a **Starvation** experiment, analysed
+in hours ([ADR-0016](docs/adr/0016-dam-recordings-are-an-input.md)). Deaths are
+all this reads for now; activity and sleep are not analysed yet.
 
 ### Describing a recording
 

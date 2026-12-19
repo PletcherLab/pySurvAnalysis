@@ -19,7 +19,8 @@ requests are kept here, each removed by its own handle in any order, and Qt
 is given one override: the newest request's.
 
 Without a ``QApplication`` (a script, a test of the domain) all of this does
-nothing.
+nothing. The keeper belongs to the ``QApplication`` it was made under and
+goes with it; a later application gets a new one.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ import inspect
 from contextlib import contextmanager
 from typing import Callable, Iterator
 
+from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QApplication, QDialog
@@ -37,8 +39,8 @@ from PyQt6.QtWidgets import QApplication, QDialog
 class _Pointer(QObject):
     """Every pointer request now open, and the one Qt is showing."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, parent: QObject) -> None:
+        super().__init__(parent)
         self._requests: list[tuple[object, Qt.CursorShape]] = []
         self._applied = False
         #: Busy steps now running; dialogs get the arrow only inside one.
@@ -89,12 +91,20 @@ class _Pointer(QObject):
 _pointer: _Pointer | None = None
 
 
+def _alive() -> _Pointer | None:
+    """The keeper, unless there is none or its application has gone."""
+    if _pointer is None or sip.isdeleted(_pointer):
+        return None
+    return _pointer
+
+
 def _the_pointer() -> _Pointer | None:
     global _pointer
-    if QApplication.instance() is None:
+    app = QApplication.instance()
+    if app is None:
         return None
-    if _pointer is None:
-        _pointer = _Pointer()
+    if _alive() is None:
+        _pointer = _Pointer(app)
     return _pointer
 
 
@@ -164,7 +174,7 @@ class WorkingCursor:
             self._handle = pointer.push(Qt.CursorShape.BusyCursor)
 
     def stop(self) -> None:
-        if self._handle is None or _pointer is None:
-            return
         handle, self._handle = self._handle, None
-        _pointer.pop(handle)
+        pointer = _alive()
+        if handle is not None and pointer is not None:
+            pointer.pop(handle)

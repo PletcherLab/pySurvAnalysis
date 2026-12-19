@@ -24,6 +24,7 @@ CHAPTERS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     )),
     ("Data and configuration", (
         ("data-formats", "Input data formats"),
+        ("dam-recordings", "DAM activity monitor recordings"),
         ("config-experiment", "survival_config.yaml reference"),
         ("config-input", "The input: section"),
         ("config-global", "The global: section"),

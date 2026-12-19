@@ -149,13 +149,21 @@ def data_candidates(directory: Path) -> tuple[Path, list[Path]]:
     anything. Stopping matters — a directory with one workbook in ``data/``
     and an old copy at the root is unambiguous to the loader, and calling it
     ambiguous here would block a run that would have succeeded.
+
+    A base holding ``Monitor<N>.txt`` files is a **DAM recording** (ADR-0016):
+    the base itself is the one candidate, read as one experiment, and the
+    files beside the monitors — its design CSV, notes — are not candidates.
     """
+    from .. import dam
+
     directory = Path(directory)
     for base in (directory / "data", directory):
         if base != directory and _unlistable(base):
             ## Unknown is not empty: what data/ holds cannot be seen, and an
             ## old copy at the root is exactly what reading on would find.
             return base, []
+        if dam.is_recording(base):
+            return base, [base]
         found = _candidates(base)
         if found:
             return base, found
@@ -363,9 +371,17 @@ def _own_data_files(directory: Path) -> list[Path]:
     """Data files the member folder holds itself: anything
     :func:`data_candidates` would offer from ``data/`` or the root — so never
     a ``~$`` lock file or ``remove_chambers.csv`` — and never a hidden file
-    (a Mac leaves ``._cohort.xlsx`` beside every workbook on a share)."""
-    return [p for base in (directory / "data", directory)
-            for p in _candidates(base) if not p.name.startswith(".")]
+    (a Mac leaves ``._cohort.xlsx`` beside every workbook on a share). A DAM
+    recording of its own counts as one, the folder holding it."""
+    from .. import dam
+
+    own: list[Path] = []
+    for base in (directory / "data", directory):
+        if dam.is_recording(base):
+            own.append(base)
+            continue
+        own.extend(p for p in _candidates(base) if not p.name.startswith("."))
+    return own
 
 
 def data_location(directory: Path | str, *, config: dict | None = None) -> DataLocation:
@@ -388,7 +404,12 @@ def data_location(directory: Path | str, *, config: dict | None = None) -> DataL
       names the key, the value as written and the resolved path.
 
     A value that is not a string is refused before either.
+
+    A DAM recording is a folder (ADR-0016): ``data_file:`` may name one, in
+    the member folder or outside it, where a file would be named.
     """
+    from .. import dam
+
     directory = Path(directory)
     value = configured_data_file(directory, config)
     if value is None:
@@ -408,7 +429,7 @@ def data_location(directory: Path | str, *, config: dict | None = None) -> DataL
         candidate = Path(value)
         if not candidate.is_absolute():
             candidate = directory / candidate
-        if os.path.isfile(candidate):
+        if os.path.isfile(candidate) or dam.is_recording(candidate):
             return DataLocation(candidate, value)
         return DataLocation(candidate, value, kind=_MISSING,
                             problem=f"`{DATA_FILE_KEY}: {value}` does not "
@@ -435,8 +456,12 @@ def data_location(directory: Path | str, *, config: dict | None = None) -> DataL
             f"experiment? Remove `{DATA_FILE_KEY}:` or move the local file out")
     if not os.path.exists(resolved):
         return refused(_MISSING, f"{where}, which does not exist")
+    if dam.is_recording(resolved):
+        ## A DAM recording is a folder, read where it lies (ADR-0016).
+        return DataLocation(Path(resolved), value, external=True)
     if not os.path.isfile(resolved):
-        return refused(_NOT_A_FILE, f"{where}, which is a folder, not a file")
+        return refused(_NOT_A_FILE, f"{where}, which is a folder, not a file "
+                                    f"(nor a folder of DAM monitor files)")
     return DataLocation(Path(resolved), value, external=True)
 
 
@@ -568,7 +593,7 @@ def _classify(directory: Path, location: DataLocation) -> MemberLayout:
                             configured=True)
 
     base, found = location.base or directory, list(location.candidates)
-    names = tuple(p.name for p in found)
+    names = tuple(_shown(p) for p in found)
     where = "data/" if base != directory else "the directory root"
 
     if len(found) > 1:
@@ -595,8 +620,19 @@ def _classify(directory: Path, location: DataLocation) -> MemberLayout:
     if configured:
         return _blocked(NO_DATA,
                         f"{cfgmod.CONFIG_FILENAME} but no "
-                        f".xlsx/.csv/.tsv in data/ or the directory root")
+                        f".xlsx/.csv/.tsv or DAM monitor files in data/ or the "
+                        f"directory root")
     return MemberLayout(directory, name, NOT_AN_EXPERIMENT)
+
+
+def _shown(path: Path) -> str:
+    """A candidate as a person reads it: a file by its name, a DAM recording
+    as its monitor files (``6 DAM monitor files in data/``)."""
+    from .. import dam
+
+    if dam.is_recording(path):
+        return dam.describe(path)
+    return path.name
 
 
 def members_in(project_dir: Path | str) -> list[MemberLayout]:

@@ -1,0 +1,82 @@
+# DAM activity monitor recordings
+
+pySurv reads a **DAM recording**: the files TriKinetics' DAM activity monitors write, one fly per tube, 32 tubes per monitor. A fly is dead when it stops moving, so pySurv finds each fly's death from its movement counts. It then analyses the flies like any other cohort: Focuses, every analysis and figure, reports, Projects and Batch runs. Starvation assays are the usual case, analysed in hours with the [Starvation](help:experiment-types) Experiment Type.
+
+## The files
+
+A DAM recording is a folder, usually the experiment's `data/`, holding:
+
+| File | What it is |
+|---|---|
+| `Monitor<N>.txt` | One per monitor, as DAMSystem writes it; `N` is the monitor's number. Tab-separated, 42 columns: the reading's index, date, time, status, five unused columns, light, then the movement counts of tubes 1 to 32. |
+| `dam_design.csv` | The design: which flies are in which tube. Columns `DAM` (the monitor's number) and `Channel` (the tube, 1 to 32), then one column per factor. One row per tube that holds a fly. |
+
+```
+DAM,Channel,Sex,Genotype
+2,1,m,fic
+2,2,m,fic
+2,11,m,nsyb
+16,1,f,fic
+```
+
+- A tube with no row in the design is **empty** and is not read.
+- The levels of each factor are listed in the order the rows first give them, as a workbook's Design sheet lists them. Put the control first if it should be the Reference Level.
+- A design file called `ExpDesign.csv`, the lab's older name for the same shape, is read when there is no `dam_design.csv`. `Monitor` is read as `DAM`, and column names ignore case.
+- Other files beside the monitors (notes, a spreadsheet) are not data files. A folder holding `Monitor<N>.txt` files is read as one recording, whatever else is in it.
+- `data_file:` in `survival_config.yaml` may name a DAM recording's folder kept elsewhere, as it names a workbook. See [survival_config.yaml reference](help:config-experiment).
+
+The design belongs to the recording, not to pySurv's config, so any app that reads the same monitor files reads the same design, and the lab's catalogue keeps it with the recording.
+
+## Making the design
+
+Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in the Hub). For a DAM recording, its **Design** tab is where the design is typed:
+
+1. **Factors and levels:** **Add factor**, then type its name and its levels, separated by commas, in the order they should be listed. Changing a level's name renames it in every tube that holds it.
+2. **Tubes:** choose a **Monitor**, set **Tubes** *from* and *to*, choose each factor's level beside them, and press **Assign**. **Empty** takes the flies out of those tubes. Each tube's levels can also be changed in its own row.
+3. **Save** writes `dam_design.csv` beside the monitor files, and the `about:` section if you changed it.
+
+The About tab's factor rows follow the design as you type it. A design file that cannot be read is said on the tab and is never overwritten. Fix it by hand, or delete it to type the design again.
+
+## How a death is found
+
+The rule is the lab's R code's (`GetSingleDeathTime`), unchanged:
+
+1. A reading is **busy** when more than `threshold` readings in a window of `window_hours`, centred on it, record movement. Near the start or the end of the recording, the window is cut short.
+2. A tube with no busy reading that records movement was **never alive**. It is not analysed, and the run's Data quality section names it. An empty tube belongs out of the design. A fly that escaped or was dead at the start belongs in an [Exclusion Group](help:exclusions).
+3. A tube still busy at the last reading is **censored** at that reading.
+4. Otherwise the fly **died** at its last busy reading that records movement. A lone twitch long after it stopped is not life.
+
+With one-minute readings and the defaults, a fly is alive while it moves in more than 3 of any 360 minutes around a moment.
+
+```yaml
+input:
+  format: dam
+  death_detection:
+    window_hours: 6      # the window, in hours (default 6)
+    threshold: 3         # more than this many readings with movement is alive (default 3)
+```
+
+Both settings are optional. A run records them in its Run Summary, and changing either makes the results [Out of Date](help:focus-status).
+
+## Times and the experiment
+
+- Each fly's age is hours from its monitor's first reading of the experiment, converted into `global.time_unit` (hours for Starvation, days for a Standard Lifespan). See [The global: section](help:config-global).
+- DAMSystem may write several experiments into one monitor file. The experiment is the last unbroken run of readings with status 1 that records any movement: the readings before the monitor started (status 51), and a restart with no flies in it, are passed over.
+- Dates are read as DAMSystem writes them (`17 Dec 25` or `17-Dec-25`), with English month names on any computer.
+
+## Tubes as chambers
+
+Each tube is a chamber of one fly, named `M<monitor>-<tube>`: `M2-05` is monitor 2, tube 5. Exclusion Groups name tubes that way, and `m2-5` typed by hand is read as `M2-05`. A chamber of one fly says nothing about chamber size, so `global.min_n_per_chamber` is not applied.
+
+## What is not here yet
+
+DAMSurvival also measured activity: counts per hour over time windows, raster plots and each tube's movement trace with its death marked. pySurv does not draw these yet. The Chamber QC viewer shows each tube's survival curve, a single step for one fly.
+
+**Not yet checked on a real recording.** pySurv's DAM reading was built from DAMSurvival's reader and R code and tested on made-up monitor files, because no real recording was on hand. Before you rely on the deaths it finds, compare a recording's results with DAMSurvival's R output, and report any difference.
+
+## See also
+
+- [Input data formats](help:data-formats)
+- [The input: section](help:config-input)
+- [The about: section and pysurv-config](help:config-about)
+- [Experiment Types](help:experiment-types)

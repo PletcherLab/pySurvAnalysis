@@ -1,6 +1,6 @@
 # Input data formats
 
-pySurv reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
+pySurv reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. It also reads a **DAM recording**, a folder of TriKinetics activity monitor files whose flies' deaths it finds from their movement: see [DAM activity monitor recordings](help:dam-recordings). Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
 
 The file type is decided by its extension. For a workbook, `input.format` in `survival_config.yaml` makes no difference. For a CSV/TSV, `input.format` chooses between long and wide (see [The input: section](help:config-input)).
 
@@ -9,10 +9,10 @@ The file type is decided by its extension. For a workbook, `input.format` in `su
 Each Experiment Directory has exactly one data file. The app looks for it in this order:
 
 1. The file named by `data_file:` in `survival_config.yaml`, if that key is set: a path relative to the experiment directory (an absolute path works, with a warning). It may name a file outside the directory, which is then only read, never written beside. See [survival_config.yaml reference](help:config-experiment).
-2. Otherwise, any `.xlsx`, `.csv` or `.tsv` in the `data/` subdirectory.
-3. Otherwise, any such file at the directory root.
+2. Otherwise, any `.xlsx`, `.csv` or `.tsv` in the `data/` subdirectory. A `data/` holding DAM monitor files (`Monitor<N>.txt`) is itself the one candidate, read as one recording, whatever else is beside them.
+3. Otherwise, any such file (or DAM monitor files) at the directory root.
 
-The search stops at the first place that holds anything. A `data/` folder that exists but cannot be listed (permissions) stops it too: the member is blocked as `unreadable`, and a file at the root is never read in its place. If that place holds **more than one** candidate, the app refuses to guess and the member is *Blocked* until you name one with `data_file:` (the **Set data file…** button in the Project panel's *Experiment configs…* dialog writes this key for you). Excel lock files (`~$…`), the `._…` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are never treated as data.
+The search stops at the first place that holds anything. A `data/` folder that exists but cannot be listed (permissions) stops it too: the member is blocked as `unreadable`, and a file at the root is never read in its place. If that place holds **more than one** candidate, the app refuses to guess and the member is *Blocked* until you name one with `data_file:` (the **Set data file…** button in the Project panel's *Experiment configs…* dialog writes this key for you). Excel lock files (`~$…`), the `._…` files a Mac leaves beside a workbook on a shared drive, `remove_chambers.csv` and a DAM recording's `dam_design.csv` are never treated as data.
 
 ## The DLife workbook (.xlsx)
 

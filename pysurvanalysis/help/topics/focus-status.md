@@ -21,15 +21,16 @@ If a Focus is both blocked and analysed, it is shown as **blocked**.
 
 ## Out of Date
 
-When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, the time unit a workbook's ages were converted into, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
+When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, the time unit a workbook's ages were converted into, a DAM recording's death-detection settings, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
 
 - "the Focus's factors or levels changed" – a level added or removed, a factor added or removed, or the **level order** changed
 - "a Reference Level changed" – compared as the baseline the model actually uses, so writing down the default reference (as the Focus window does on Save) is not a change
 - "analysed under exclusion group 'A', config now asks for 'B'"
 - "the excluded chambers changed — now also excludes chamber(s) …; no longer excludes …" – the active group's rows were edited (or the workbook's ChamberFlags changed). Only chambers inside this Focus count: excluding a chamber of another slice changes none of this Focus's numbers.
-- "the data file's contents changed since the analysis" – the workbook or CSV was edited or replaced
+- "the data file's contents changed since the analysis" – the workbook or CSV was edited or replaced, or a DAM recording's monitor files or `dam_design.csv` changed
 - "analysed with assumed censoring on, config now has it off" (or the reverse) – workbooks only, since the policy changes nothing for CSV data
-- "analysed with ages in hours, config now asks for days" – `global.time_unit` changed. Workbooks only, since a CSV's ages are never converted. Results saved before the unit converted anything were in hours.
+- "analysed with ages in hours, config now asks for days" – `global.time_unit` changed. Workbooks and DAM recordings only, since a CSV's ages are never converted. Results saved before the unit converted anything were in hours.
+- "deaths were found with a 6-hour window and threshold 3, config now asks for a 4-hour window and threshold 3" – a DAM recording's `input.death_detection` changed (see [DAM activity monitor recordings](help:dam-recordings))
 - "the analyses selection changed — now leaves out …" / "the plots selection changed — now includes …" – boxes ticked or unticked on the Analyze or Plots panels (the `omit:` block)
 - "the saved results predate Focuses and record no definition"
 

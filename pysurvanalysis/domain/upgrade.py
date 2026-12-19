@@ -73,6 +73,14 @@ def sniff_config(data_file: Path | None, type_key: str | None = None) -> dict:
     if data_file is None:
         return config
 
+    from .. import dam
+
+    if dam.is_recording(data_file):
+        ## A folder of DAM monitor files: its design file is the design, and
+        ## the defaults of death detection are the R code's (ADR-0016).
+        config["input"] = {"format": "dam"}
+        return config
+
     suffix = data_file.suffix.lower()
     if suffix == ".xlsx":
         config["input"] = {"format": "excel"}

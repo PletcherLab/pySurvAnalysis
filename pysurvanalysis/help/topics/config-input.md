@@ -8,13 +8,14 @@ All keys are optional. A missing key takes the default below.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
-| `format` | `auto` / `excel` / `long` / `wide` | `auto` | For CSV/TSV: `long` or `wide` forces the layout. `auto` (and `excel`) detects it: long if the header holds both `time_col` and `event_col`, wide otherwise. Ignored for `.xlsx`, which is always read as a DLife workbook. |
+| `format` | `auto` / `excel` / `long` / `wide` / `dam` | `auto` | For CSV/TSV: `long` or `wide` forces the layout. `auto` (and `excel`) detects it: long if the header holds both `time_col` and `event_col`, wide otherwise. Ignored for `.xlsx`, which is always read as a DLife workbook. `dam` says the data is a [DAM recording](help:dam-recordings), a folder of monitor files; `auto` recognises one too, and `dam` refuses a file that is not one. |
 | `time_col` | string | `Age` | Long format: the column holding each individual's age at death or censoring. Also used by `auto` detection. |
 | `event_col` | string | `Event` | Long format: the column holding 1 (death observed) or 0 (censored). Also used by `auto` detection. |
 | `factor_cols` | list of strings | `null` (every other column) | Long format: the columns that are treatment factors. Leave `null` to use every column except time and event. List them to ignore extra columns such as an individual ID. |
 | `factor_names` | list of two strings | `null` | Wide format: the names of the two factors. Required for wide. |
 | `col_mapping` | list of mappings | `null` | Wide format: what each column holds, column by column (see below). Wide needs this or `factor_levels`. |
 | `factor_levels` | mapping of factor → list of levels | `null` | Wide format without `col_mapping`: each factor's levels, which the app looks for in the column names (see below). Its factors must be exactly those in `factor_names`. |
+| `death_detection` | mapping | `{window_hours: 6, threshold: 3}` | DAM recordings: how a fly's death is found from its movement (see [DAM activity monitor recordings](help:dam-recordings)). `window_hours` is a number above 0; `threshold` a whole number, 0 or more. |
 
 ## Long format example
 
@@ -77,13 +78,14 @@ Each column name must then mention exactly one level of each factor and an outco
 
 ## Where the format is first written
 
-When the app builds a config around a data file (adopting a workbook or directory into a Project), it writes `input: {format: excel}` for a workbook. For a CSV it writes `format` (long or wide, as detected) together with `time_col: Age` and `event_col: Event`. In a Project, the `input:` block can also live in `defaults:` and is inherited key by key. A member that sets only `time_col` keeps the Project's other input settings.
+When the app builds a config around a data file (adopting a workbook or directory into a Project), it writes `input: {format: excel}` for a workbook, and `input: {format: dam}` for a folder of DAM monitor files. For a CSV it writes `format` (long or wide, as detected) together with `time_col: Age` and `event_col: Event`. In a Project, the `input:` block can also live in `defaults:` and is inherited key by key. A member that sets only `time_col` keeps the Project's other input settings.
 
 ## Checking it
 
 Validation checks `format` and the wide-format keys:
 
-- `` `input.format` must be auto, excel, long or wide (got '…'). `` — fix the spelling.
+- `` `input.format` must be auto, excel, long, wide or dam (got '…'). `` — fix the spelling.
+- `` `input.death_detection.window_hours` must be a number of hours above 0 … ``, `` `input.death_detection.threshold` must be a whole number of readings, 0 or more … `` and `` `input.death_detection` has no setting … `` — fix the DAM settings.
 - `` `input.format: wide` needs `input.factor_names` (the two factor names). `` and `` `input.factor_names` must name exactly two factors for the wide format. ``
 - `` `input.format: wide` needs `input.col_mapping` or `input.factor_levels` to say which cell each column holds. ``
 - `` `input.factor_levels` must map each factor to its levels, … ``, `` `input.factor_levels.<factor>` must be a non-empty list of levels. ``, `` … lists a level twice. `` and `` `input.factor_levels` must give levels for exactly the factors in `input.factor_names` (…). ``

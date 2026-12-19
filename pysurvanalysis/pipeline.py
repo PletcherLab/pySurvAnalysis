@@ -24,7 +24,7 @@ from typing import Any, Iterable, Optional
 
 import pandas as pd
 
-from . import data_loader, lifetable, plotting, statistics
+from . import dam, data_loader, lifetable, plotting, statistics
 
 #: Why an item a run left out is missing — in the reader's words.
 UNTICKED = "unticked in the Hub (`omit:` in survival_config.yaml)"
@@ -101,6 +101,9 @@ class AnalysisResult:
         #: The unit a workbook's ages were converted into (None: not
         #: converted — direct mode, or a CSV read as written).
         self.time_unit: str | None = None
+        #: A DAM recording's death-detection settings (None for any other
+        #: input): ``{"window_hours", "threshold"}``.
+        self.death_detection: dict | None = None
         #: ``{"action", "reason"}`` for every real action this Focus does not
         #: admit — recorded, never fatal, never silent.
         self.not_applicable: list[dict] = []
@@ -276,7 +279,7 @@ def run_analysis(
         data_location = experiment.data_location().provenance()
     else:
         input_path = Path(input_path)
-        if input_path.is_dir():
+        if input_path.is_dir() and not dam.is_recording(input_path):
             input_path = _discover_xlsx(input_path)
     input_path = Path(input_path)
 
@@ -299,6 +302,7 @@ def run_analysis(
     ## Direct mode has no config to name a unit, so a workbook stays in its
     ## own hours, as it always has.
     time_unit = None
+    detection = None
     if experiment is not None:
         from .domain import config as cfgmod
 
@@ -314,9 +318,11 @@ def run_analysis(
         ## A wide CSV without a col_mapping is read by matching its column
         ## names against each factor's levels — which only the config knows.
         factor_levels = opts.get("factor_levels") or factor_levels
-        csv_format = "auto" if fmt in {"auto", "excel"} else fmt
+        csv_format = "auto" if fmt in {"auto", "excel", "dam"} else fmt
+        detection = opts.get("death_detection")
 
-    emit(f"Loading {input_path.name}…")
+    dam_recording = input_path.is_dir()
+    emit(f"Loading {dam.describe(input_path) if dam_recording else input_path.name}…")
     if data_location:
         ## Where it came from, as written and as resolved (ADR-0013).
         emit(f"  data_file: {data_location['written']} → "
@@ -333,7 +339,13 @@ def run_analysis(
         factor_names=factor_names,
         factor_levels=factor_levels,
         time_unit=time_unit,
+        detection=detection,
     )
+    if dam_recording:
+        settings = dam.detection_settings(detection)
+        emit(f"  Deaths found from movement: more than {settings['threshold']} "
+             f"readings with movement within {settings['window_hours']:g} hours "
+             f"count as alive.")
 
     # ── The Focus ──────────────────────────────────────────────────────────
     # The design comes from the file before any exclusion — the Design sheet
@@ -467,7 +479,9 @@ def run_analysis(
         emit(f"  Data warning: {text}")
     ## The type's quality criterion: small chambers are flagged, never
     ## dropped — whether to exclude one is a QC decision, not the pipeline's.
-    min_n_per_chamber = _min_n_per_chamber(config, exp_type)
+    ## A DAM tube holds one fly, so a chamber's size says nothing there: the
+    ## criterion is off for a DAM recording (ADR-0016).
+    min_n_per_chamber = 0 if dam_recording else _min_n_per_chamber(config, exp_type)
     small_chambers = _small_chambers(individual_data, min_n_per_chamber)
     if small_chambers:
         emit(f"  {len(small_chambers)} chamber(s) hold fewer than "
@@ -498,7 +512,11 @@ def run_analysis(
     result.experiment_type = exp_type
     ## What the ages are in: recorded only where a unit converted them, as
     ## the Out of Date check compares it.
-    result.time_unit = time_unit if input_path.suffix.lower() == ".xlsx" else None
+    result.time_unit = (time_unit if input_path.suffix.lower() == ".xlsx"
+                        or dam_recording else None)
+    ## How each death was found, for a DAM recording (ADR-0016).
+    result.death_detection = (dam.detection_settings(detection)
+                              if dam_recording else None)
     result.exclusion_group = exclusion_group
     result.data_location = data_location
     result.figure_paths = {}
@@ -940,9 +958,15 @@ def _small_chambers(individual_data: pd.DataFrame, threshold: int) -> list[dict]
 
 def _sha256(path: Path) -> str | None:
     """The data file's content hash — lets a later reader tell an edited
-    workbook from the one these results came from (``None`` if unreadable)."""
+    workbook from the one these results came from (``None`` if unreadable).
+    A DAM recording's folder is hashed as its files together, as the Out of
+    Date check hashes it."""
     import hashlib
 
+    if Path(path).is_dir():
+        from .domain.experiment import file_sha256
+
+        return file_sha256(path)
     digest = hashlib.sha256()
     try:
         with open(path, "rb") as handle:
@@ -990,6 +1014,8 @@ def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
         "assume_censored": bool(result.assume_censored),
         **({"time_unit": result.time_unit}
            if getattr(result, "time_unit", None) else {}),
+        **({"death_detection": dict(result.death_detection)}
+           if getattr(result, "death_detection", None) else {}),
         "exclusion_group": getattr(result, "exclusion_group", None),
         ## The chambers really removed (listed AND held by the file), as
         ## sorted str ids — the identities the reports print, and what a

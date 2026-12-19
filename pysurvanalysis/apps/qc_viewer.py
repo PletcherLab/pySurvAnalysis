@@ -579,6 +579,12 @@ class QcViewerWindow(QMainWindow):
                 self._min_n = max(int(value or 0), 0)
             except (TypeError, ValueError):
                 self._min_n = 0
+            try:
+                if exp.data_file().is_dir():
+                    ## A DAM tube holds one fly: off, as the run has it.
+                    self._min_n = 0
+            except Exception:  # noqa: BLE001 - no data file: nothing to flag
+                pass
         if not self._min_n:
             return {}
         sizes = self._data.groupby("chamber").size()

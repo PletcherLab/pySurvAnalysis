@@ -77,7 +77,7 @@ The file's bytes are not text in either encoding a config is read in, often a fi
 **`about.…`** (in Validate YAMLs, as a `warning —` line)
 Something odd in the recording's description. No analysis reads `about:`, so nothing needs fixing for a run. See [The about: section and pysurv-config](help:config-about).
 
-**`` `input.format` must be auto, excel, long or wide (got '…'). ``** Fix the value in `input:`.
+**`` `input.format` must be auto, excel, long, wide or dam (got '…'). ``** Fix the value in `input:`.
 
 **`` `exclusions:` must be a mapping, e.g. `{group: default}`. ``** Write `exclusions: {group: <name>}`.
 

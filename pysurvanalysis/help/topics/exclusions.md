@@ -22,7 +22,7 @@ strict,12,suspicious survival
 | Column | Meaning |
 |---|---|
 | `group` | The group's name. Rows with a blank group are ignored. |
-| `chamber` | A chamber id, as on the workbook's Design sheet. A whole number is read as that number however it is written (`12`, `12.0`, ` 12 `). Anything else is read as text. |
+| `chamber` | A chamber id, as on the workbook's Design sheet. A whole number is read as that number however it is written (`12`, `12.0`, ` 12 `). Anything else is read as text. In a DAM recording a chamber is one tube, written monitor-then-channel: `M2-05` (also matched as `m2-5` or `M2 - 05`). |
 | `note` | Optional free text. The app keeps notes it finds but does not display them. |
 
 A chamber may appear in several groups. The file lives in the experiment's `qc/` folder. An older experiment may still have the file at the directory root. That copy is read while `qc/` has none, but nothing is ever written back to it: the first save copies all its groups into `qc/remove_chambers.csv`, which is used from then on. The old root file is left in place and can be deleted.
@@ -69,7 +69,7 @@ An Experiment Script's `run_analysis` step uses the active group from the config
 
 - **CSV data has no chambers.** Exclusion Groups remove nothing from CSV/TSV experiments. Reports record the group with zero chambers removed rather than claiming exclusions that could not happen.
 - **A name with no rows excludes nothing.** The QC panel warns when the active group is not in the file.
-- **Text ids must match exactly.** Numeric ids match however they are written (`12.0` is chamber 12), but text ids are compared as written, case included: `A12` and `a12` are different chambers.
+- **Text ids must match exactly.** Numeric ids match however they are written (`12.0` is chamber 12), but text ids are compared as written, case included: `A12` and `a12` are different chambers. DAM tube ids are the exception: `m2-5` is tube `M2-05`.
 - **Saving is not activating.** Saving a group in the viewer does not make it active. Set it on the QC panel.
 
 ## See also

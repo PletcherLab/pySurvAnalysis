@@ -62,6 +62,8 @@ Each run writes an experiment report for its Focus, with these sections in order
 
 A starved fly lives hours to a few days rather than weeks, so a Starvation experiment is analysed and drawn **in hours** unless its `time_unit` says otherwise. The workbook is read exactly as a Standard Lifespan's: its `AgeH` hours are used as they are, or converted if you choose days or minutes. Everything else is Standard Lifespan's: the Plot Set, the Analysis Set, the report sections, the script actions and the checks. Only the report's opening paragraph and the AI narrative's instructions call it a starvation assay rather than a lifespan.
 
+A starvation assay recorded in DAM activity monitors is a Starvation experiment too: the type describes the assay, and the recording is chosen with `input.format: dam`, not with a type of its own. Its deaths are found from when each fly stops moving. Assumed censoring and `min_n_per_chamber` do not apply to it, because each tube holds one fly. See [DAM activity monitor recordings](help:dam-recordings).
+
 ### Default global: settings
 
 ```yaml

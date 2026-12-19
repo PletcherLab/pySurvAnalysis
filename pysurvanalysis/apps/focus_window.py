@@ -276,9 +276,18 @@ class FocusWindow(QDialog):
         self._loading = False
 
         outer = QVBoxLayout(self)
+        source = experiment.data_file()
+        shown = source.name
+        if source.is_dir():
+            ## A DAM recording is a folder: its factors are its design file's.
+            from .. import dam
+
+            design_file = dam.design_path(source)
+            shown = (f"{source.name}/"
+                     f"{design_file.name if design_file else dam.DESIGN_FILENAME}")
         intro = QLabel(
             "A Focus is a named slice of the factors and levels found in "
-            f"<b>{experiment.data_file().name}</b>. Each is analysed on its own, "
+            f"<b>{shown}</b>. Each is analysed on its own, "
             "and every output carries its name. Untick a factor to pool over "
             "it; tick one level to keep only that level.")
         intro.setWordWrap(True)

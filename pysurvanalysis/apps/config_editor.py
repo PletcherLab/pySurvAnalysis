@@ -14,10 +14,16 @@ shows two tabs:
 * **Design** — the workbook's design, read-only: its factors and levels, its
   chambers with their sample sizes, and the chambers its ChamberFlags sheet
   excludes. The design is the workbook's Design sheet; it is never declared
-  in the config, and nothing here writes the workbook.
+  in the config, and nothing here writes the workbook. A **DAM recording**
+  (a folder of ``Monitor<N>.txt`` files, ADR-0016) brings no design, so for
+  one the tab is :class:`~.dam_design_editor.DamDesignEditor`: its factors,
+  their levels and each monitor's tubes are typed here, and Save writes them
+  as ``dam_design.csv`` beside the monitor files — the recording's design,
+  still never the config's.
 
-**Save** writes the ``about:`` section and nothing else
-(:func:`config.write_about`): every other key is taken from the file as it is
+**Save** writes the ``about:`` section and nothing else in the config
+(:func:`config.write_about`), and a DAM recording's design file when it was
+edited: every other key is taken from the file as it is
 on disk at that moment — ``focuses:``, ``scripts:``, ``exclusions:``,
 ``omit:``, ``global:`` — and a folder with no config gets one holding
 ``about:`` alone. Before writing, the window checks whether the file changed
@@ -57,6 +63,7 @@ from PyQt6.QtWidgets import (  # noqa: E402
     QAbstractItemView,
     QApplication,
     QFileDialog,
+    QStackedWidget,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -95,10 +102,12 @@ from labkit.ui.theme import (  # noqa: E402
 from labkit.ui.widgets import ActionButton, TopBar  # noqa: E402
 
 from .. import APP_NAME  # noqa: E402
+from .. import dam  # noqa: E402
 from .. import ui  # noqa: E402, F401 - pySurv's choices for the UI kit
 from ..ui.busy import busy  # noqa: E402
 from ..domain import config as cfgmod  # noqa: E402
 from ..help.window import HelpButton, install_f1  # noqa: E402
+from .dam_design_editor import DamDesignEditor  # noqa: E402
 
 APP_TITLE = f"{APP_NAME} — About Editor"
 HELP_TOPIC = "config-about"
@@ -237,6 +246,15 @@ class FolderDesign:
     chambers: list[dict] = field(default_factory=list)
     excluded: list = field(default_factory=list)
     unfinished: bool = False
+    #: A DAM recording (ADR-0016): its folder, its design as read (``None``:
+    #: no design file yet), its monitors, and whether the Design tab may
+    #: edit it — never a design file it could not read, which a save would
+    #: overwrite.
+    dam_folder: Path | None = None
+    dam_design: Any = None
+    monitors: list = field(default_factory=list)
+    dam_problem: str = ""
+    dam_editable: bool = True
 
     @property
     def declared(self) -> dict[str, list[str]] | None:
@@ -290,6 +308,8 @@ def describe_folder(directory: str | Path, config: dict | None = None) -> Folder
     out.data_file = location.path
     if location.external:
         out.referenced = location.describe()
+    if dam.is_recording(location.path):
+        return _describe_dam(out, location.path)
     try:
         design = focusmod.discover_design(location.path,
                                           _input_options(directory, config))
@@ -308,6 +328,31 @@ def describe_folder(directory: str | Path, config: dict | None = None) -> Folder
             out.chambers = []
         out.excluded = sorted(data_loader.load_chamber_flags(location.path), key=str)
         out.unfinished = data_loader.read_is_completed(location.path) is False
+    return out
+
+
+def _describe_dam(out: FolderDesign, folder: Path) -> FolderDesign:
+    """A DAM recording's design, from its design file: none yet is a design
+    to type; one that cannot be read is said, and left as it is."""
+    out.dam_folder = folder
+    out.monitors = list(dam.monitor_files(folder))
+    if dam.design_path(folder) is None:
+        out.problem = (f"No {dam.DESIGN_FILENAME} yet: type the design in the "
+                       f"Design tab.")
+        out.dam_problem = (f"No {dam.DESIGN_FILENAME} beside the monitor files yet. "
+                           f"Add the factors and their levels, assign them to "
+                           f"tubes, and save.")
+        return out
+    try:
+        design = dam.read_design(folder)
+    except dam.DamError as err:
+        out.problem = str(err)
+        out.dam_problem = (f"{err} Fix the file by hand, or delete it to type the "
+                           f"design here; nothing here will overwrite it.")
+        out.dam_editable = False
+        return out
+    out.dam_design = design
+    out.factors = {name: list(levels) for name, levels in design.factors.items()}
     return out
 
 
@@ -572,6 +617,8 @@ class ConfigEditorWindow(QMainWindow):
         #: The config's bytes as this window last read or wrote them,
         #: compared before every save.
         self._guard = FileGuard()
+        #: A DAM recording's design file, compared the same way (ADR-0016).
+        self._dam_guard = FileGuard()
         #: The file could not be read: nothing may be written over it.
         self._blocked = ""
         self.design = FolderDesign(problem="No folder open.")
@@ -599,8 +646,9 @@ class ConfigEditorWindow(QMainWindow):
         self.open_button = ActionButton("Open folder…", Category.NEUTRAL,
                                         icon_name="open")
         self.open_button.setToolTip(
-            "Open a recording folder: a DLife workbook at its root or in "
-            "data/, or the one its survival_config.yaml names with data_file:.")
+            "Open a recording folder: a DLife workbook or DAM monitor files at "
+            "its root or in data/, or what its survival_config.yaml names with "
+            "data_file:.")
         self.open_button.clicked.connect(self._choose_folder)
         self._top_bar.add_right(self.open_button)
         self.save_button = ActionButton("Save", Category.LOAD, icon_name="save",
@@ -647,8 +695,14 @@ class ConfigEditorWindow(QMainWindow):
         self.design_view = DesignView()
         self.design_view.data_file.setSizePolicy(QSizePolicy.Policy.Ignored,
                                                  QSizePolicy.Policy.Preferred)
+        ## A DAM recording's design is typed here; a workbook's is shown.
+        self.dam_editor = DamDesignEditor()
+        self.dam_editor.changed.connect(self._on_dam_design_changed)
+        self.design_stack = QStackedWidget()
+        self.design_stack.addWidget(self.design_view)
+        self.design_stack.addWidget(self.dam_editor)
         self.tabs.addTab(self.about_form, "About")
-        self.tabs.addTab(self.design_view, "Design")
+        self.tabs.addTab(self.design_stack, "Design")
         outer.addWidget(self.tabs, 1)
         self.save_button.setEnabled(False)
         self.about_form.setEnabled(False)
@@ -662,12 +716,21 @@ class ConfigEditorWindow(QMainWindow):
         self.about_form.refresh_checks()
         self._refresh_dirty()
 
+    def _on_dam_design_changed(self) -> None:
+        """The About's factor rows follow the design typed, keeping what was
+        typed for them."""
+        self.about_form.set_design(self.dam_editor.declared())
+        self._refresh_dirty()
+
+    def _dam_dirty(self) -> bool:
+        return self.design.dam_folder is not None and not self.dam_editor.is_untouched()
+
     def _refresh_dirty(self) -> None:
-        dirty = self._directory is not None and not self.about_form.is_untouched()
-        self.dirty_label.setText("●  unsaved changes" if dirty else "")
+        self.dirty_label.setText("●  unsaved changes" if self.is_dirty() else "")
 
     def is_dirty(self) -> bool:
-        return self._directory is not None and not self.about_form.is_untouched()
+        return self._directory is not None and (
+            not self.about_form.is_untouched() or self._dam_dirty())
 
     def _status(self, text: str) -> None:
         self.statusBar().showMessage(text, 15000)
@@ -712,6 +775,7 @@ class ConfigEditorWindow(QMainWindow):
             self._blocked = str(err)
         self.design = describe_folder(self._directory, config)
         self.design_view.show_design(self.design)
+        self._show_dam_design()
         self.about_form.load(config, self.design.declared)
         has_config = os.path.isfile(self.config_path)
         self.path_label.setToolTip(str(self.config_path))
@@ -757,6 +821,56 @@ class ConfigEditorWindow(QMainWindow):
         self.notice_label.setText(text)
         self.notice_label.setVisible(True)
 
+    # -- a DAM recording's design --------------------------------------------
+
+    def _show_dam_design(self) -> None:
+        """The Design tab: the DAM editor for a DAM recording, the workbook's
+        design otherwise."""
+        folder = self.design.dam_folder
+        if folder is None:
+            self.design_stack.setCurrentWidget(self.design_view)
+            self.dam_editor.load(None, None, [])
+            return
+        self.design_stack.setCurrentWidget(self.dam_editor)
+        self.dam_editor.load(folder, self.design.dam_design, self.design.monitors,
+                             self.design.dam_problem,
+                             editable=self.design.dam_editable and not self._blocked)
+        self._dam_guard.read(folder / dam.DESIGN_FILENAME)
+
+    def _save_dam_design(self) -> bool:
+        """Write the design typed as ``dam_design.csv``. True when written."""
+        folder = self.design.dam_folder
+        problems = self.dam_editor.problems()
+        if problems:
+            QMessageBox.warning(self, APP_TITLE,
+                                f"{dam.DESIGN_FILENAME} was not written:\n\n"
+                                + "\n".join(problems[:8]))
+            self._status("Not saved: the design has something to fix.")
+            return False
+        state, _now = self._dam_guard.check()
+        if state != "same":
+            resp = QMessageBox.question(
+                self, APP_TITLE,
+                f"{dam.DESIGN_FILENAME} has changed on disk since this window read "
+                f"it. Overwrite it with the design shown here?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel)
+            if resp != QMessageBox.StandardButton.Yes:
+                self._status("Not saved.")
+                return False
+        try:
+            path = dam.write_design(folder, self.dam_editor.design())
+        except (OSError, dam.DamError) as err:
+            QMessageBox.warning(self, APP_TITLE,
+                                f"{dam.DESIGN_FILENAME} was not written:\n{err}")
+            return False
+        self._dam_guard.read(path)
+        self.dam_editor.note_saved()
+        self.design.dam_design = self.dam_editor.design()
+        self.design.factors = self.dam_editor.declared()
+        self.design.problem = ""
+        return True
+
     # -- changed on disk -----------------------------------------------------
 
     def changed_on_disk(self) -> bool:
@@ -777,17 +891,30 @@ class ConfigEditorWindow(QMainWindow):
         """Write the About. True when the file now holds it."""
         if self._directory is None or self._blocked:
             return False
+        design_saved = False
+        if self._dam_dirty():
+            if not self._save_dam_design():
+                return False
+            design_saved = True
         state, now = self._guard.check()
         if state != "same":
             choice = self._ask_changed_on_disk(now)
             if choice == "reload":
                 self.open_folder(self._directory)
-                self._status("Reloaded from disk; nothing was written.")
-                return False
+                self._status("Reloaded from disk; nothing was written."
+                             if not design_saved else
+                             f"Saved {dam.DESIGN_FILENAME}; the config was reloaded "
+                             f"from disk.")
+                return design_saved
             if choice != "overwrite":
-                self._status("Not saved.")
-                return False
+                self._status("Not saved." if not design_saved else
+                             f"Saved {dam.DESIGN_FILENAME}; the About was not saved.")
+                return design_saved
         elif self.about_form.is_untouched():
+            if design_saved:
+                self._status(f"Saved {dam.DESIGN_FILENAME} beside the monitor files.")
+                self._refresh_dirty()
+                return True
             self._status("Nothing has changed; nothing was written.")
             return False
         try:
@@ -818,8 +945,10 @@ class ConfigEditorWindow(QMainWindow):
     def _confirm_discard(self) -> bool:
         """True when unsaved edits may be dropped (after saving them, if the
         person chooses that)."""
+        what = "The design" if self._dam_dirty() and self.about_form.is_untouched() \
+            else "The About"
         resp = QMessageBox.question(
-            self, APP_TITLE, "The About has unsaved changes. Save them?",
+            self, APP_TITLE, f"{what} has unsaved changes. Save them?",
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Save)
@@ -840,10 +969,12 @@ class ConfigEditorWindow(QMainWindow):
 
 USAGE = """usage: pysurv-config [FOLDER] [--person HANDLE]
 
-Describe one lifespan recording: open FOLDER (a DLife workbook at its root or
-in data/, or the one its survival_config.yaml names with data_file:) and edit
-the about: section of its survival_config.yaml. Saving writes about: and
-nothing else; a folder with no config gets one holding about: alone.
+Describe one lifespan recording: open FOLDER (a DLife workbook or DAM monitor
+files at its root or in data/, or what its survival_config.yaml names with
+data_file:) and edit the about: section of its survival_config.yaml. Saving
+writes about: and nothing else in the config; a folder with no config gets one
+holding about: alone. For DAM monitor files the Design tab types the design,
+and saving writes it as dam_design.csv beside them.
 
 --person HANDLE (or --person=HANDLE, before or after FOLDER; without it, the
 environment variable LABHUB_PERSON) opens the window for that person, as the

@@ -51,7 +51,7 @@ OMIT_KINDS = ("analyses", "plots")
 NEVER_INHERITED = ("focuses", "data_file", about_mod.ABOUT_KEY)
 
 DEFAULT_INPUT: dict[str, Any] = {
-    "format": "auto",          # auto | excel | long | wide
+    "format": "auto",          # auto | excel | long | wide | dam
     "time_col": "Age",
     "event_col": "Event",
     "factor_cols": None,
@@ -61,6 +61,12 @@ DEFAULT_INPUT: dict[str, Any] = {
     #: the loader matches column names (``Female_20x_death``) to cells.
     "factor_levels": None,
 }
+
+
+#: What ``input.format`` may say. ``auto`` reads a workbook, a CSV or a DAM
+#: recording by what it is; ``dam`` is a folder of TriKinetics monitor files
+#: (ADR-0016).
+INPUT_FORMATS = ("auto", "excel", "long", "wide", "dam")
 
 
 def config_path(directory: str | Path) -> Path:
@@ -605,11 +611,15 @@ def validate_config(config: dict) -> list[str]:
         return [str(exc)]
 
     fmt = input_options(config).get("format", "auto")
-    if fmt not in {"auto", "excel", "long", "wide"}:
+    if fmt not in INPUT_FORMATS:
         problems.append(
-            f"`input.format` must be auto, excel, long or wide (got {fmt!r})."
+            f"`input.format` must be auto, excel, long, wide or dam (got {fmt!r})."
         )
     problems.extend(validate_input_block(config))
+    from .. import dam
+
+    problems.extend(dam.detection_problems(
+        input_options(config).get(dam.DETECTION_KEY)))
     section = config.get("exclusions")
     if section is not None and not isinstance(section, dict):
         problems.append("`exclusions:` must be a mapping, e.g. `{group: default}`.")

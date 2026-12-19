@@ -123,7 +123,7 @@ on top must not blur that.
 | **Member Experiment** (Experiment Directory) | immediate subfolder of a Project holding `survival_config.yaml` | one data file, analysed apart from its siblings | related to siblings by the *question*, not by an identical design |
 | **Focus** | `analysis/<focus>/` inside an Experiment Directory, declared under `focuses:` in `survival_config.yaml` | a named slice of the factors and levels in that data file | **the unit of independent analysis**; every output carries its name |
 | **Treatment** | a value of the `treatment` column | one cell of the Focus: one level of each varying factor, joined by `/` | what every curve, table and test groups by |
-| **Chamber** | `chamber` column (DLife workbooks only) | one vial/container of individuals sharing a treatment | the unit that QC excludes; not modelled by any statistic |
+| **Chamber** | `chamber` column (DLife workbooks and DAM recordings) | one vial/container of individuals sharing a treatment; in a DAM recording, one tube of one fly, named `M2-05` (monitor 2, channel 5) | the unit that QC excludes; not modelled by any statistic |
 | **Individual** | one row of `individual_data_<focus>.csv` | one animal with a `time` and an `event` flag | the unit every test treats as independent |
 
 A standalone Experiment Directory (no Project above it) is also valid and is
@@ -133,7 +133,13 @@ There are two Experiment Types. **Standard Lifespan** is a census-scored
 lifespan cohort (DLife workbook of chambers scored to death) or an
 individual-level CSV/TSV, in days by default. **Starvation**
 (`starvation`) is the same, for a starvation assay, in hours by default: read
-its survival times as time to death without food, not as lifespan. The package is built around invertebrate lifespan work (DLife is a
+its survival times as time to death without food, not as lifespan. Either
+type may read a **DAM recording** (`input.format: dam`): TriKinetics activity
+monitor files, where each fly's death is *inferred* as the last reading at
+which it was still moving (`death_detection` in the Run Summary gives the
+window and threshold). A DAM death time is an estimate from movement, not a
+scored observation; a fly still active at the last reading is censored, and a
+tube that never moved is left out of the analysis. The package is built around invertebrate lifespan work (DLife is a
 Drosophila lifespan tool), but do not assume the organism; check (Section 4.6).
 
 ### 2.2 The annotated folder tree
@@ -287,7 +293,11 @@ Summary recorded the value; older summaries lack some keys):
    workbook ChamberFlags), restricted to chambers in this Focus. A
    difference suggests the group was edited after the run.
 5. **Data file.** If you can compute it, the SHA-256 of the current data
-   file must equal `data_sha256`.
+   file must equal `data_sha256`. For a DAM recording `data_sha256` is a
+   fingerprint of the design file and the monitor files it names together,
+   which you cannot recompute by hashing one file: treat it as unverified.
+   Its `death_detection` must also equal the config's
+   `input.death_detection` (default window 6 hours, threshold 3).
 6. **Censoring policy.** `assume_censored` must equal the resolved
    `global.assume_censored` (workbooks only — the setting has no effect on
    CSV data).
@@ -332,6 +342,8 @@ Factors are **discovered from the data file**, never declared:
   `input.factor_cols` lists a subset.
 - **CSV/TSV wide format:** exactly two factors named by `input.factor_names`;
   each column holds the ages of one factor-level combination and outcome.
+- **DAM recording:** every column of `data/dam_design.csv` after `DAM` and
+  `Channel` is a factor, one row per tube.
 
 Levels are listed in **order of first appearance** in the Design sheet or
 file — never alphabetically. Experimenters usually enter the control first,

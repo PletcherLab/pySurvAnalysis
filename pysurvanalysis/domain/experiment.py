@@ -24,10 +24,15 @@ from . import config as cfgmod
 from . import focus as focusmod
 from .focus import Focus, FocusOutputs
 
+#: ``input:``'s DAM death-detection settings (:data:`pysurvanalysis.dam.DETECTION_KEY`).
+DETECTION_KEY = "death_detection"
+
 DATA_SUFFIXES = (".xlsx", ".csv", ".tsv")
 
 #: Sidecar CSVs that live beside the data and must never be mistaken for it.
-NON_DATA_NAMES = frozenset({"remove_chambers.csv"})
+#: A DAM recording's design file is one: it says which fly is in which tube,
+#: and is read with the monitor files beside it (ADR-0016).
+NON_DATA_NAMES = frozenset({"remove_chambers.csv", "dam_design.csv"})
 
 #: What ``analysis/`` held before Focuses existed. Those results carry no
 #: Focus and no recorded definition, so they are listed — never adopted.
@@ -71,10 +76,18 @@ _SHA_CACHE: dict[tuple, str] = {}
 
 def file_sha256(path: str | Path) -> str | None:
     """Hex sha256 of a file's bytes — what a Run Summary records as
-    ``data_sha256`` — or ``None`` when it cannot be read."""
+    ``data_sha256`` — or ``None`` when it cannot be read.
+
+    A DAM recording, a folder, is hashed as its design file and monitor files
+    together (:func:`pysurvanalysis.dam.fingerprint`), each file cached here.
+    """
     import hashlib
 
     p = Path(path)
+    if os.path.isdir(p):
+        from .. import dam
+
+        return dam.fingerprint(p, file_sha256) if dam.is_recording(p) else None
     try:
         st = p.stat()
         key = (str(p.resolve()), st.st_size, st.st_mtime_ns)
@@ -367,7 +380,7 @@ class SurvivalExperiment:
             )
         raise ExperimentError(
             f"{self.name}: no .xlsx/.csv/.tsv found in {self.directory} or its "
-            f"data/ subdirectory."
+            f"data/ subdirectory, nor DAM monitor files (Monitor<N>.txt)."
         )
 
     def warnings(self) -> list[str]:
@@ -903,6 +916,10 @@ class SurvivalExperiment:
         self._require_config()
         opts = cfgmod.input_options(self.config)
         path = self.data_file()
+        if str(opts.get("format")) == "dam" and not path.is_dir():
+            raise ExperimentError(
+                f"{self.name}: `input.format: dam`, but {path.name} is a file, not "
+                f"a folder of DAM monitor files (Monitor<N>.txt).")
         excluded: set = set()
         if apply_exclusions:
             excluded = (set(self.excluded_chambers(strict=True))
@@ -911,7 +928,7 @@ class SurvivalExperiment:
                 excluded |= set(data_loader.load_chamber_flags(path))
 
         fmt = str(opts.get("format", "auto"))
-        csv_format = "auto" if fmt in {"auto", "excel"} else fmt
+        csv_format = "auto" if fmt in {"auto", "excel", "dam"} else fmt
         data, factors = data_loader.load_experiment(
             path,
             assume_censored=self.type.resolve_assume_censored(self.config),
@@ -926,6 +943,7 @@ class SurvivalExperiment:
             ## Every number and axis downstream is in this unit: a
             ## workbook's hours are converted as they load.
             time_unit=self.type.resolve_time_unit(self.config),
+            detection=opts.get(DETECTION_KEY),
         )
         if focus is not None:
             data = focusmod.apply_focus(data, focus)
@@ -1036,12 +1054,20 @@ class SurvivalExperiment:
         ## individual-level), so flipping it there is not a reason to re-run.
         if path.suffix.lower() == ".xlsx" and self._type is not None:
             current["assume_censored"] = self._type.resolve_assume_censored(self.config)
-            ## Nor does the unit: a CSV's ages are never converted. A
-            ## workbook's are, so its numbers change with it.
+        ## Nor does the unit: a CSV's ages are never converted. A workbook's
+        ## and a DAM recording's hours are, so their numbers change with it.
+        dam_recording = path.is_dir()
+        if (path.suffix.lower() == ".xlsx" or dam_recording) and self._type is not None:
             try:
                 current["time_unit"] = self._type.resolve_time_unit(self.config)
             except ValueError:  # an unknown unit is Validate YAMLs' to name
                 pass
+        if dam_recording:
+            ## Every death is found by these settings (ADR-0016).
+            from .. import dam
+
+            current[DETECTION_KEY] = dam.detection_settings(
+                cfgmod.input_options(self.config).get(DETECTION_KEY))
         return current
 
     def focus_status(self, focus: Focus, design=None,
