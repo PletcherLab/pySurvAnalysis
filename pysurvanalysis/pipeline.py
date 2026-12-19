@@ -24,7 +24,7 @@ from typing import Any, Iterable, Optional
 
 import pandas as pd
 
-from . import dam, data_loader, lifetable, plotting, statistics
+from . import activity as activity_mod, dam, data_loader, lifetable, plotting, statistics
 
 #: Why an item a run left out is missing — in the reader's words.
 UNTICKED = "unticked in the Hub (`omit:` in survival_config.yaml)"
@@ -104,6 +104,11 @@ class AnalysisResult:
         #: A DAM recording's death-detection settings (None for any other
         #: input): ``{"window_hours", "threshold"}``.
         self.death_detection: dict | None = None
+        #: A DAM recording's activity (ADR-0017): an ActivityResult holding
+        #: its flies' tubes and, when the analysis ran, its tables; and the
+        #: ``input.activity`` settings it used. None for any other input.
+        self.activity: Any = None
+        self.activity_settings: dict | None = None
         #: ``{"action", "reason"}`` for every real action this Focus does not
         #: admit — recorded, never fatal, never silent.
         self.not_applicable: list[dict] = []
@@ -303,6 +308,7 @@ def run_analysis(
     ## own hours, as it always has.
     time_unit = None
     detection = None
+    activity_section = None
     if experiment is not None:
         from .domain import config as cfgmod
 
@@ -320,6 +326,7 @@ def run_analysis(
         factor_levels = opts.get("factor_levels") or factor_levels
         csv_format = "auto" if fmt in {"auto", "excel", "dam"} else fmt
         detection = opts.get("death_detection")
+        activity_section = opts.get(activity_mod.ACTIVITY_KEY)
 
     dam_recording = input_path.is_dir()
     emit(f"Loading {dam.describe(input_path) if dam_recording else input_path.name}…")
@@ -374,7 +381,9 @@ def run_analysis(
              f"{', '.join(named)} and belong to no treatment — outside this Focus.")
     populated = fm.populated_labels(individual_data)
     _raise_if_empty(focus, design, individual_data)
-    shape = fm.focus_shape(focus, individual_data)
+    ## A DAM recording records each fly's movement: its Focus is offered the
+    ## activity analysis and figures (ADR-0017).
+    shape = fm.focus_shape(focus, individual_data, activity=dam_recording)
     factors = list(focus.varying_factors)
     emit(f"Focus {focus.name!r}: {focus.describe(design)} — "
          f"{len(individual_data)} individuals, {len(populated)} treatment(s), "
@@ -547,6 +556,20 @@ def run_analysis(
         except fm.NotApplicable as exc:
             _not_applicable(BATTERY, exc.reason)
 
+    # ── Activity, for a DAM recording (ADR-0017) ───────────────────────────
+    if dam_recording:
+        result.activity_settings = activity_mod.settings(activity_section)
+        result.activity = _collect_activity(input_path, detection, individual_data,
+                                             activity_section)
+        if "activity" in wanted:
+            emit("Measuring activity…")
+            activity_mod.analyse(result.activity)
+            for row in result.activity.tests.to_dict("records"):
+                emit(f"  Activity, {row['window']}: ANOVA p = "
+                     f"{_p_text(row['anova_p'])}, Kruskal-Wallis p = "
+                     f"{_p_text(row['kruskal_p'])}")
+            _write_activity_tables(result.activity, outs)
+
     # ── Save tabular outputs ───────────────────────────────────────────────
     fm.write_table(lifetables, outs.data("lifetables"))
     fm.write_table(individual_data, outs.data("individual_data"))
@@ -636,7 +659,8 @@ def render_plots(experiment, focus=None, log=None) -> list[tuple[str, Any]]:
         raise BlockedFocusError(focus, stale)
     data, _factors = experiment.load(focus=focus)
     _raise_if_empty(focus, design, data)
-    shape = fm.focus_shape(focus, data)
+    dam_recording = experiment.data_file().is_dir()
+    shape = fm.focus_shape(focus, data, activity=dam_recording)
     omit_plots, omit_analyses = experiment.omitted("plots"), experiment.omitted("analyses")
 
     _refuse_unportable_folder(focus, experiment.focus_dir(focus))
@@ -657,6 +681,16 @@ def render_plots(experiment, focus=None, log=None) -> list[tuple[str, Any]]:
               if p.id not in omit_plots for need in p.needs} - omit_analyses
     if "hazard_ratios" in wanted and shape.admits(fm.COMPARISON)[0]:
         result.hazard_ratios = statistics.pairwise_hazard_ratios(data)
+    if dam_recording:
+        from .domain import config as cfgmod
+
+        opts = cfgmod.input_options(experiment.config)
+        section = opts.get(activity_mod.ACTIVITY_KEY)
+        result.activity_settings = activity_mod.settings(section)
+        result.activity = _collect_activity(result.input_file, opts.get("death_detection"),
+                                            data, section)
+        if "activity" in wanted:
+            activity_mod.analyse(result.activity)
 
     def _not_applicable(label: str, reason: str) -> None:
         emit(f"  Not applicable — {label}: {reason}")
@@ -677,6 +711,44 @@ def render_plots(experiment, focus=None, log=None) -> list[tuple[str, Any]]:
                                    keep=True)
     emit(f"{len(figures)} figure(s) saved to {outs.plots_dir}")
     return figures
+
+
+#: The activity tables a run writes (ADR-0017): under statistics/ and data/.
+ACTIVITY_STATS = ("activity_summary", "activity_tests", "activity_pairwise")
+ACTIVITY_DATA = ("activity_per_fly", "activity_over_time")
+
+
+def _collect_activity(folder: Path, detection, individual_data, section):
+    """The run's flies and their tubes (:func:`activity.collect`)."""
+    tubes, _notes = dam.tubes(folder, detection=detection)
+    return activity_mod.collect(tubes, individual_data, section)
+
+
+def _write_activity_tables(found, outs) -> None:
+    from .domain import focus as fm
+
+    fm.write_table(found.per_tube, outs.data("activity_per_fly"))
+    fm.write_table(found.over_time, outs.data("activity_over_time"))
+    fm.write_table(found.summary, outs.stats("activity_summary"))
+    for stem, frame in (("activity_tests", found.tests),
+                        ("activity_pairwise", found.pairwise)):
+        if len(frame):
+            fm.write_table(frame, outs.stats(stem))
+        else:
+            try:
+                outs.stats(stem).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _p_text(value) -> str:
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    if value != value:
+        return "— (not computable)"
+    return f"{value:.3g}" if value >= 0.001 else f"{value:.1e}"
 
 
 def _raise_if_empty(focus, design, individual_data) -> None:
@@ -882,7 +954,7 @@ def _drop_stale_outputs(result: AnalysisResult) -> None:
             pass
 
     outs = result.outputs
-    for plot_id in plot_registry.available():
+    for plot_id in plot_registry.known():
         if plot_id not in result.figure_paths:
             _unlink(outs.plot(plot_registry.get(plot_id).filename))
     ## A Defined Plot renamed or removed from the sheet, or one this Focus
@@ -896,11 +968,24 @@ def _drop_stale_outputs(result: AnalysisResult) -> None:
                         ("hazard_ratios", result.hazard_ratios)):
         if frame is None or not len(frame):
             _unlink(outs.stats(stem))
+    found = getattr(result, "activity", None)
+    if found is None or not len(found.per_tube):
+        for stem in ACTIVITY_STATS:
+            _unlink(outs.stats(stem))
+        for stem in ACTIVITY_DATA:
+            _unlink(outs.data(stem))
     n_models = len(result.cox_analyses or [])
     for path in outs.stats_dir.glob(f"factorial_*_{outs.slug}.csv"):
         index = path.stem.split("_")[1]
         if index.isdigit() and int(index) > n_models:
             _unlink(path)
+
+
+def _no_nan(record: dict) -> dict:
+    """*record* with a test that could not be computed (``nan``) as
+    ``null``: ``NaN`` is not JSON, and the Run Summary is read by more than
+    Python."""
+    return {k: (None if isinstance(v, float) and v != v else v) for k, v in record.items()}
 
 
 def _jsonable(value):
@@ -1016,6 +1101,14 @@ def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
            if getattr(result, "time_unit", None) else {}),
         **({"death_detection": dict(result.death_detection)}
            if getattr(result, "death_detection", None) else {}),
+        ## A DAM recording's activity settings, compared for Out of Date, and
+        ## each window's overall tests (ADR-0017).
+        **({"activity": dict(result.activity_settings)}
+           if getattr(result, "activity_settings", None) else {}),
+        **({"activity_tests": [_no_nan(_jsonable(r))
+                               for r in result.activity.tests.to_dict("records")]}
+           if getattr(result, "activity", None) is not None
+           and len(result.activity.tests) else {}),
         "exclusion_group": getattr(result, "exclusion_group", None),
         ## The chambers really removed (listed AND held by the file), as
         ## sorted str ids — the identities the reports print, and what a

@@ -10,6 +10,8 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Active Focus** – The Focus the Hub is currently showing. QC, Analyze, Plots and AI act on it. You choose it in the Focus card of the Experiment panel. Switching it changes nothing on disk, because every Focus's results are kept under their own name. → [What a Focus is](help:focus)
 
+**Activity** – How much a fly in a DAM recording moved: its counts per hour while it was alive, in each window of `input.activity.windows_hours` hours from the start of the recording. The Activity analysis compares the treatments' activity; the activity raster, activity over time and activity by treatment figures show it. Offered only for DAM recordings. → [Activity (DAM recordings)](help:analysis-activity)
+
 **AI Narrative** – An optional AI-written summary attached to the Project Report: one paragraph per Focus from that Focus's own numbers, plus a qualitative "across Focuses" paragraph. It only summarises the pipeline's results, never performs its own analysis, and goes out of use when the analysis is re-run. → [The AI narrative](help:ai-narrative)
 
 **Analysis Hub** – The main window. A ribbon of three tiles (Batch · Project · Experiment) with a status readout, panels that open under the tiles, and an output area below. The Experiment tile holds the Focus selector and five sub-tiles: QC, Analyze, Plots, Scripts and AI. → [The Analysis Hub](help:hub)
@@ -44,7 +46,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## D
 
-**DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per fly with its monitor, channel and a level of every factor (a level such as `none` where one does not apply). A tube with no fly is empty and needs no level. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`. → [DAM activity monitor recordings](help:dam-recordings)
+**DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per fly with its monitor, channel and a level of every factor (a level such as `none` where one does not apply). A tube with no fly is empty and needs no level: no row, or `Empty` (the lab's mark) for every factor. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`, or imported there from a CSV or Excel file such as the lab's ExpDesign. → [DAM activity monitor recordings](help:dam-recordings)
 
 **DAM Recording** – A data source made of TriKinetics DAM monitor files (`Monitor<N>.txt`) in `data/`, read with `input.format: dam`. Each fly's death is found from when its movement stops. → [DAM activity monitor recordings](help:dam-recordings)
 
@@ -132,7 +134,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Reference Level** – The level a varying factor's model coefficients are measured against (the Cox and RMST baseline). It defaults to the first level listed and can be set separately from display order. → [Reference Levels](help:reference-level)
 
-**Requirement** – What an analysis or figure needs from a Focus: *comparison*, *factorial plot* or *factorial model*. It has two halves, relevance (decided by the definition) and computability (decided by the data). → [Focus Shape — what a Focus is offered](help:focus-shape)
+**Requirement** – What an analysis or figure needs from a Focus: *comparison*, *factorial plot*, *factorial model* or *activity* (a DAM recording's movement). It has two halves, relevance (decided by the definition) and computability (decided by the data). → [Focus Shape — what a Focus is offered](help:focus-shape)
 
 **`run_in_focuses`** – A script step that runs the rest of an Experiment Script once per Focus (every Focus, or just those listed in `only:`). → [Script action reference](help:script-actions)
 
@@ -151,6 +153,8 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 **Test across experiments** – The optional step, on when `project.yaml` has `experiment_factor: true` (**Treat each experiment as a factor** in Project design…), that tests the treatments of each Focus two or more members share: a log-rank test stratified by experiment and a Cox model with the experiment as strata. Each experiment keeps its own baseline; no curve is pooled. → [Tests across experiments](help:across-experiments)
 
 **Treatment** – One cell of a Focus: a combination of levels of its varying factors, written as a label such as `Female/20x`. Every analysis and figure groups by it. → [What a Focus is](help:focus)
+
+**Tube Trace** – One DAM tube's movement counts against hours from the start of its monitor's recording, with the reading where its fly was found dead (red) or last seen alive (green) marked. Drawn for every tube in the Tube movement traces figure and in the Chamber QC viewer, where a click excludes the tube. → [Tube movement traces](help:plot-tube-traces)
 
 **Type Action** – A script action an Experiment Type adds beyond the core actions. Script steps may use any core or type action; one the Focus does not admit is Not Applicable rather than an error. → [Script action reference](help:script-actions)
 

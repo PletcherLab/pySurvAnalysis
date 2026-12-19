@@ -139,7 +139,9 @@ monitor files, where each fly's death is *inferred* as the last reading at
 which it was still moving (`death_detection` in the Run Summary gives the
 window and threshold). A DAM death time is an estimate from movement, not a
 scored observation; a fly still active at the last reading is censored, and a
-tube that never moved is left out of the analysis. The package is built around invertebrate lifespan work (DLife is a
+tube that never moved is left out of the analysis. A DAM recording also gets
+an **Activity** analysis — each fly's movement counts per hour while it was
+alive, compared across treatments (Section 7.16) — which no other input has. The package is built around invertebrate lifespan work (DLife is a
 Drosophila lifespan tool), but do not assume the organism; check (Section 4.6).
 
 ### 2.2 The annotated folder tree
@@ -172,7 +174,9 @@ Drosophila lifespan tool), but do not assume the organism; check (Section 4.6).
                 │   ├── lifetables_<focus>.csv        KM / life table per treatment
                 │   ├── summary_<focus>.csv           N, deaths, censored per treatment
                 │   ├── median_survival_<focus>.csv   KM median with 95% CI
-                │   └── mean_survival_<focus>.csv     RMST to the common τ
+                │   ├── mean_survival_<focus>.csv     RMST to the common τ
+                │   ├── activity_per_fly_<focus>.csv  DAM only: counts per hour per fly and window
+                │   └── activity_over_time_<focus>.csv DAM only: treatment means per time bin
                 ├── statistics/
                 │   ├── survival_quantiles_<focus>.csv
                 │   ├── lifespan_treatment_stats_<focus>.csv
@@ -183,7 +187,10 @@ Drosophila lifespan tool), but do not assume the organism; check (Section 4.6).
                 │   ├── factorial_01_coefficients_<focus>.csv    Cox factorial model
                 │   ├── factorial_01_ph_test_<focus>.csv         Schoenfeld PH check
                 │   ├── factorial_02_coefficients_<focus>.csv    RMST factorial model
-                │   └── parametric_aic_<focus>.csv               parametric AFT comparison
+                │   ├── parametric_aic_<focus>.csv               parametric AFT comparison
+                │   ├── activity_summary_<focus>.csv             DAM only: activity per treatment, window
+                │   ├── activity_tests_<focus>.csv               DAM only: ANOVA, Kruskal-Wallis per window
+                │   └── activity_pairwise_<focus>.csv            DAM only: Welch t-tests, Bonferroni
                 └── plots/                                       PNG figures (see Section 7.15)
 ```
 
@@ -297,7 +304,10 @@ Summary recorded the value; older summaries lack some keys):
    fingerprint of the design file and the monitor files it names together,
    which you cannot recompute by hashing one file: treat it as unverified.
    Its `death_detection` must also equal the config's
-   `input.death_detection` (default window 6 hours, threshold 3).
+   `input.death_detection` (default window 6 hours, threshold 3), and its
+   `activity` the config's `input.activity` (default `windows_hours:
+   [[0, 24]]`, `bin_minutes: 60`, `raster_bin_minutes: 30`). A DAM summary
+   with no `activity` key predates the Activity analysis: out of date.
 6. **Censoring policy.** `assume_censored` must equal the resolved
    `global.assume_censored` (workbooks only — the setting has no effect on
    CSV data).
@@ -1221,13 +1231,52 @@ curves; take numbers from the tables.
 | `hazard_ratio_forest_<focus>.png` | pairwise O/E HRs with CIs (group1/group2) | which pairs exclude 1 (unadjusted) |
 | `log_log_diagnostic_<focus>.png` | log(−log Ŝ) vs log time | parallel = PH plausible; crossing = non-PH; straight = Weibull-like |
 | `defined_<name>_<focus>.png` | KM of the treatments listed in a workbook Defined Plot | the experimenter's intended comparison |
+| `activity_raster_<focus>.png` | DAM only: one row per fly, colour = counts per bin (capped at the 99th percentile), blank after death; longest-lived at the bottom | who moved when; whether activity rises before death |
+| `activity_over_time_<focus>.png` | DAM only: each treatment's mean counts per hour per bin ± SEM, drawn while ≥3 flies are alive through the bin | time course; day/night rhythm |
+| `activity_by_treatment_<focus>.png` | DAM only: each window's counts per hour while alive, mean ± SEM with each fly as a dot | the activity comparison at a glance |
+| `tube_traces_<focus>.png` | DAM only: every tube's counts over time, its death (red) or last reading if censored (green) marked | whether each death call is plausible (QC, not a result) |
+
+### 7.16 Activity (DAM recordings only)
+
+**Files:** `data_output/activity_per_fly_<focus>.csv`,
+`activity_over_time_<focus>.csv`; `statistics/activity_summary_<focus>.csv`,
+`activity_tests_<focus>.csv`, `activity_pairwise_<focus>.csv`; Run Summary
+`activity` (settings) and `activity_tests`.
+
+**What is measured.** For each fly and each window of
+`input.activity.windows_hours` (hours from the start of its monitor's
+recording, *not* converted to `time_unit`): the movement counts at readings
+up to its death (or last reading if censored) inside the window, divided by
+the hours it was alive in the window. A fly dead before the window starts is
+not in it; a living fly that never moved has rate 0 and stays in.
+
+**Tests, per window:** one-way ANOVA and Kruskal-Wallis across treatments;
+pairwise Welch t-tests with Bonferroni adjustment within the window
+(`p_bonferroni`, `significant_0.05`). A blank p means the test could not be
+computed (a treatment with fewer than two flies, or no variation).
+
+**Reading it.** Activity counts are skewed and often zero-heavy: prefer
+Kruskal-Wallis when the two tests disagree, and give medians beside means
+(`activity_summary` has both). Activity is per hour *alive*, so a treatment
+that dies sooner is not less active for that reason alone — but in a
+starvation assay flies often become hyperactive before death, so a window
+covering the dying period mixes behaviour with decline. Check the raster and
+the over-time figure before stating a difference. The over-time CSV's `n`
+falls as flies die; late bins rest on few flies. Activity results are not
+adjusted together with the survival tests: they answer a separate question.
+
+**Compared with DAMSurvival.** The R code summed each tube's counts over the
+window regardless of death and dropped tubes with no counts. Do not compare
+pySurv's activity numbers with R output directly; `activity_per_fly` holds
+`counts` and `hours_alive`, from which R's sum can be rebuilt.
 
 ---
 
 ## 8. Multiple comparisons and inference hygiene
 
 - **Only the two pairwise test tables are adjusted** (Bonferroni, within
-  each table). Cox and RMST coefficients, PH checks and pairwise HR
+  each table), and for a DAM recording the activity pairwise table
+  (Bonferroni within each window, not across windows). Cox and RMST coefficients, PH checks and pairwise HR
   intervals are unadjusted. The omnibus and LR interaction tests are single
   tests.
 - **Nothing corrects across tables, tests or Focuses.** Running log-rank
@@ -1417,6 +1466,10 @@ Not assessed: <Not Applicable / Left Out / failed items and why>
 | `n_total`, `n_deaths`, `n_censored`, `n_treatments`, `n_chambers` | counts (n_chambers = 1 for CSV inputs) |
 | `time_min`, `time_max` | observation window |
 | `assume_censored` | censoring policy |
+| `time_unit` | unit the ages are in (workbooks, DAM) |
+| `death_detection` | DAM only: `{window_hours, threshold}` |
+| `activity` | DAM only: `{windows_hours, bin_minutes, raster_bin_minutes}` |
+| `activity_tests` | DAM only: `[{window, n_treatments, n_flies, anova_F, anova_p, kruskal_H, kruskal_p}]` |
 | `exclusion_group` | active group name, `null` if none, `base + extra` if a script added a group |
 | `excluded_chambers` | chamber ids actually removed (listed and present) |
 | `n_excluded`, `n_excluded_listed` | removed; listed (including absent) |
@@ -1451,6 +1504,11 @@ Older summaries lack some keys; read `lr_stat` when `statistic` is absent.
 | `factorial_01_ph_test` | `covariate`, `test_statistic`, `p_value` |
 | `factorial_02_coefficients` (RMST) | `covariate`, `coef`, `HR` (blank), `se`, `z`, `p_value`, `coef_lo`, `coef_hi`, `HR_lo`, `HR_hi` (blank), `term_type` |
 | `parametric_aic` | `treatment`, `model`, `aic`, `delta_aic`, `log_likelihood`, `median_survival`, `best`, `note` |
+| `activity_per_fly` | `window`, `chamber`, `treatment`, `fate`, `alive_until_hours`, `hours_alive`, `counts`, `counts_per_hour` |
+| `activity_over_time` | `bin_start_hours`, `bin_end_hours`, `treatment`, `n`, `mean`, `sem` |
+| `activity_summary` | `window`, `treatment`, `n`, `mean`, `sd`, `sem`, `median` |
+| `activity_tests` | `window`, `n_treatments`, `n_flies`, `anova_F`, `anova_p`, `kruskal_H`, `kruskal_p` |
+| `activity_pairwise` | `window`, `group1`, `group2`, `mean1`, `mean2`, `difference`, `t`, `df`, `p_value`, `p_bonferroni`, `significant_0.05` |
 
 Column sets in older outputs may differ (Section 5.2).
 
@@ -1463,14 +1521,16 @@ never inherited); `scripts`; `experiment_scripts`.
 **`survival_config.yaml`:** `experiment_type`; `data_file`; `global:`
 (`time_unit`, `time_label`, `assume_censored`, `min_n_per_chamber`);
 `input:` (CSV `format`, `time_col`, `event_col`, `factor_cols`,
-`factor_names`, `col_mapping`, `factor_levels`); `exclusions: {group}`;
+`factor_names`, `col_mapping`, `factor_levels`; DAM `death_detection`,
+`activity`); `exclusions: {group}`;
 `focuses: {<name>: {factors, reference, display_names, colours}}`;
 `omit: {analyses, plots}` (analysis ids: `logrank_pairwise`,
 `logrank_omnibus`, `gehan_wilcoxon`, `hazard_ratios`, `parametric_aft`,
-`interaction`; plot ids: `km_risk_table`, `km_curves`, `cumulative_events`,
+`interaction`, `activity`; plot ids: `km_risk_table`, `km_curves`, `cumulative_events`,
 `survival_distribution`, `mortality`, `hazard`, `smoothed_hazard`,
 `nelson_aalen`, `number_at_risk`, `hazard_ratio_forest`, `log_log`,
-`km_faceted`, `interaction_lifespan`); `scripts`; legacy `factors` (becomes a
+`km_faceted`, `interaction_lifespan`, `activity_raster`,
+`activity_over_time`, `activity_by_treatment`, `tube_traces`); `scripts`; legacy `factors` (becomes a
 Focus named `Interaction`).
 
 **`qc/remove_chambers.csv`:** `group,chamber,note`. Numeric chamber ids match

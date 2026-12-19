@@ -2,7 +2,7 @@
 
 The Chamber QC viewer shows each chamber's survival curve, one tab per treatment, so you can spot chambers that behave unlike their siblings: a vial where everyone died in the first days, one that never lost anyone, a curve that falls off a cliff. You can click curves to mark chambers as excluded, then save the selection as a named **Exclusion Group**.
 
-It works only for DLife workbooks, because individual-level CSV data has no chambers.
+It works for DLife workbooks and DAM recordings, where each tube is a chamber of one fly. A DAM recording is shown as each tube's movement traces rather than survival curves (see **DAM recordings: tube traces** below). It does not work for individual-level CSV data, which has no chambers.
 
 ## Opening it
 
@@ -32,6 +32,18 @@ On the Hub, load an experiment, open **QC** under the Experiment tile, and click
 
 Closing the viewer with unsaved clicks asks the same Save / Discard / Cancel question as switching groups.
 
+## DAM recordings: tube traces
+
+For a DAM recording, each treatment's tab shows one small panel per tube, in monitor and channel order, five to a row. Each panel draws the tube's movement counts against hours from the start of its monitor's recording, as in the [Tube movement traces](help:plot-tube-traces) figure:
+
+- A **red** line and dot mark the reading where pySurv found the fly dead; a **green** one, the last reading, for a fly still alive then (censored).
+- An excluded tube's panel is shaded **pink** and its title ends `— excluded`.
+- **Hover** over a panel to read the tube, its fate and the hour, for example `M5-01: alive at the last reading, 72.0 h (censored)`.
+- **Click** a panel to toggle that tube between included and excluded. Saving works as for a workbook: the tubes are written to `qc/remove_chambers.csv` by their ids (`M5-01`).
+- A last tab, **Never alive (N)**, shows the tubes that never moved enough to count as alive. No run analyses them, so they cannot be excluded there.
+
+The traces are the place to check a death against the movement it was found from: a fly whose counts stop long before the red line, or one marked dead in the middle of a burst of movement, is worth a look, and perhaps a different `input.death_detection` (see [DAM activity monitor recordings](help:dam-recordings)).
+
 ## A typical session
 
 1. Open the viewer from the QC panel.
@@ -51,6 +63,7 @@ The time axis carries the experiment's time label (`global.time_label`, or `Age 
 - **Saving is not activating.** Saving a group writes it to the file; only **Set active group** on the QC panel makes runs apply it. The exception is saving under the group that is already active: runs apply the new list from then on, and Focuses analysed with the old list show as Out of Date.
 - **Notes are kept, not shown.** The viewer has no notes column. Notes you type into `qc/remove_chambers.csv` survive a save for every chamber that stays in the group; a chamber you un-exclude loses its row, note included.
 - **CSV experiments.** The viewer says the data has no chamber-level information and shows nothing.
+- **DAM tubes are single flies.** A tube is a chamber of one fly, so the amber flag for small chambers never shows for a DAM recording.
 - **Several data files.** The viewer never guesses. For an experiment with several candidate files and no `data_file:` key it shows the same message as a run ("Name one with `data_file:`…"). For a plain folder with no `survival_config.yaml` it asks which file to show.
 
 ## See also
@@ -58,5 +71,7 @@ The time axis carries the experiment's time label (`global.time_label`, or `Age 
 - [Exclusion Groups](help:exclusions)
 - [The QC panel](help:qc-panel)
 - [Life tables and the Kaplan-Meier estimator](help:lifetables)
+- [DAM activity monitor recordings](help:dam-recordings)
+- [Tube movement traces](help:plot-tube-traces)
 - [What a Focus is](help:focus)
 - [Censoring policy](help:censoring)

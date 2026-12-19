@@ -46,6 +46,12 @@ class StandardLifespanType(ExperimentType):
         _BY_ID["number_at_risk"],
         _BY_ID["hazard_ratio_forest"],
         _BY_ID["log_log"],
+        ## A DAM recording's activity (ADR-0017): offered only when the data
+        ## record movement, so a census never shows them.
+        _BY_ID["activity_raster"],
+        _BY_ID["activity_over_time"],
+        _BY_ID["activity_by_treatment"],
+        _BY_ID["tube_traces"],
     )
     headline_plot_id = "km_risk_table"
 
@@ -87,6 +93,7 @@ class StandardLifespanType(ExperimentType):
             ReportSection("interaction", "Factorial analysis"),
             ReportSection("lifespan", "Lifespan statistics"),
             ReportSection("tests", "Survival comparisons"),
+            ReportSection("activity", "Activity"),
             ReportSection("quality", "Data quality"),
         )
 

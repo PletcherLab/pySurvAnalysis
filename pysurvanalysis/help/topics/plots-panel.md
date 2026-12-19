@@ -30,10 +30,14 @@ The Standard Lifespan Plot Set, in order:
 | Log-log diagnostic | `log_log` | a comparison |
 | Faceted Kaplan-Meier | `km_faceted` | a figure crossing factors |
 | Lifespan interaction plot | `interaction_lifespan` | a figure crossing factors |
+| Activity raster | `activity_raster` | a DAM recording |
+| Activity over time | `activity_over_time` | a DAM recording |
+| Activity by treatment | `activity_by_treatment` | a DAM recording; Activity ticked |
+| Tube movement traces | `tube_traces` | a DAM recording |
 
 A figure's requirement decides how it appears (see [Focus Shape](help:focus-shape)):
 
-- **Not offered.** The Focus's definition does not ask the question. A single-treatment Focus gets no forest and no log-log diagnostic. A Focus that varies fewer than two factors gets no faceted KM and no interaction plot. These figures have no checkbox and are not recorded anywhere.
+- **Not offered.** The Focus's definition does not ask the question. A single-treatment Focus gets no forest and no log-log diagnostic. A Focus that varies fewer than two factors gets no faceted KM and no interaction plot. These figures have no checkbox and are not recorded anywhere. The four activity figures are offered only for a DAM recording, and for other data are not even named on the *Not offered* line.
 - **Not Applicable (greyed).** The figure is relevant but the data, after exclusions, cannot support it. For example, the Focus implies two treatments but only one holds individuals. The box is greyed and its tooltip gives the reason. The Hub works this out from the Design sheet and the active Exclusion Group before anything runs.
 - **Greyed because an analysis is unticked.** The hazard-ratio forest draws from **Pairwise hazard ratios**. If that box is unticked on the Analyze panel, the forest box is greyed and its tooltip says "Draws from Pairwise hazard ratios — tick it on the Analyze panel to draw this figure." Runs record the forest as Left Out with the reason "draws from Pairwise hazard ratios, which is unticked".
 

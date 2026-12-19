@@ -21,15 +21,18 @@ Each conditional analysis or figure declares a **Requirement**, and each Require
 1. **Relevance** is decided by the Focus's *definition* alone (how many factors it varies and how many treatments its levels imply). An action that is not relevant is **not offered**: no checkbox in the Hub, no figure, no report section, no note in the report. It is not a question this slice asks.
 2. **Computability** is decided by the *data*: which treatments hold individuals once the Exclusion Group is applied. A relevant action the data cannot support is **Not Applicable**. It is greyed out in the Hub with the reason, and the run records it in the log, the Run Summary and the report. See [Not Applicable and Left Out](help:not-applicable).
 
-## The three Requirements
+## The Requirements
 
 | Requirement | Offered (relevant) when | Computable when | Used by |
 |---|---|---|---|
 | **Comparison** | the levels imply 2 or more treatments | 2 or more treatments hold individuals | log-rank pairwise and omnibus, Gehan-Wilcoxon, pairwise hazard ratios, the hazard-ratio forest, the log-log diagnostic |
 | **Factorial plot** | the Focus varies 2 or more factors | 2 or more treatments hold individuals | the faceted Kaplan-Meier and the lifespan interaction plot |
 | **Factorial model** | the Focus varies 2 or more factors | as above, **and** every pair of varying factors is fully crossed | the interaction analyses: the Cox factorial model and the RMST factorial model |
+| **Activity** | the data is a [DAM recording](help:dam-recordings), which records each fly's movement | 1 or more treatments hold flies | the Activity analysis, the activity raster, activity over time, activity by treatment and the tube movement traces |
 
 Everything else needs nothing and is always offered: life tables, summary statistics, median and mean survival, Kaplan-Meier curves (with and without the at-risk table), Nelson-Aalen, the smoothed hazard, mortality (qx), number at risk, the lifespan distribution and the parametric AFT fits.
+
+The Activity Requirement is the one decided by the data source rather than the definition: a DLife workbook or a CSV records no movement, so its Focuses are never offered the activity items, and the Hub does not list them as not offered either. A DAM recording's Focuses are offered them whatever their shape.
 
 The factorial figures need only two populated treatments, because a missing cell is just a missing curve or point. The factorial models need full crossing, because an interaction term cannot be estimated across an empty cell.
 

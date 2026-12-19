@@ -26,6 +26,10 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | `n_chambers` | number of chambers |
 | `time_min`, `time_max` | the observation window |
 | `assume_censored` | the censoring policy: `true` when individuals unaccounted for at the last census are censored |
+| `time_unit` | the unit ages were given in (`days`, `hours` or `minutes`), for workbooks and DAM recordings |
+| `death_detection` | DAM recordings: the `{window_hours, threshold}` deaths were found with |
+| `activity` | DAM recordings: the `input.activity` settings used (`windows_hours`, `bin_minutes`, `raster_bin_minutes`) |
+| `activity_tests` | DAM recordings: one record per activity window with `window`, `n_treatments`, `n_flies`, `anova_F`, `anova_p`, `kruskal_H` and `kruskal_p`; absent when no window could be tested. See [Activity](help:analysis-activity) |
 | `exclusion_group` | name of the config's active Exclusion Group, or `null` |
 | `excluded_chambers` | the chambers actually removed, as a sorted list of ids (text): those the exclusions listed **and** the data file holds. Empty for data with no chamber identities |
 | `n_excluded` | how many chambers were actually removed (the length of `excluded_chambers`) — `0` for data with no chamber identities, whatever the group lists |
@@ -65,7 +69,7 @@ Summaries written by earlier versions lack some of these keys (`excluded_chamber
 
 ## How it is used
 
-- **Out of Date.** The Hub compares the recorded `focus.definition` and `exclusion_group` with what the config declares now, and, where this file recorded them, `data_sha256`, `excluded_chambers`, `assume_censored` and `omit` with the data file, exclusions and settings as they are now. If any of them changed, the Focus is **Out of Date**: the Hub says so, and the Project Report shows no results for it until it is re-run. Display names and colours are not part of the comparison. A summary with no recorded definition (from before Focuses existed) is always Out of Date. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
+- **Out of Date.** The Hub compares the recorded `focus.definition` and `exclusion_group` with what the config declares now, and, where this file recorded them, `data_sha256`, `excluded_chambers`, `assume_censored`, `time_unit`, `death_detection`, `activity` and `omit` with the data file, exclusions and settings as they are now. If any of them changed, the Focus is **Out of Date**: the Hub says so, and the Project Report shows no results for it until it is re-run. Display names and colours are not part of the comparison. A summary with no recorded definition (from before Focuses existed) is always Out of Date. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
 - **Not analysed.** A Focus with no Run Summary is "not analysed"; the report never analyses it on your behalf.
 - **The Project Report** rebuilds each Focus's section from this file plus the saved CSVs and figures, and fills the Focus Inventory from it.
 - **The AI narrative** reads the same saved numbers.

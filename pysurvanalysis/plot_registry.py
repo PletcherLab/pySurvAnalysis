@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from . import plotting
+from . import activity_plots, plotting
 from .experiment_types.base import ALL_PLOT_DEFS
 
 
@@ -112,6 +112,28 @@ def _lifetable_figure(draw: Callable) -> Callable:
     return lambda result: draw(result.lifetables, **_options(result))
 
 
+def _activity(result):
+    """The run's activity (a DAM recording's, ADR-0017), or NotApplicable."""
+    from .domain.focus import NotApplicable
+
+    found = getattr(result, "activity", None)
+    if found is None or not found.treatments:
+        raise NotApplicable("no fly of this Focus has a movement record")
+    return found
+
+
+def _activity_figure(draw: Callable, *, needs_summary: bool = False) -> Callable:
+    def build(result):
+        from .domain.focus import NotApplicable
+
+        found = _activity(result)
+        if needs_summary and not len(found.summary):
+            raise NotApplicable("no fly was alive in any window of input.activity")
+        opts = _options(result)
+        return draw(found, colours=opts["colours"], display_names=opts["display_names"])
+    return build
+
+
 _BUILDERS: dict[str, tuple[str, Callable]] = {
     "km_curves":             ("kaplan_meier.png", _km),
     "km_risk_table":         ("km_with_risk_table.png", _km_risk),
@@ -134,6 +156,15 @@ _BUILDERS: dict[str, tuple[str, Callable]] = {
     "hazard_ratio_forest":   ("hazard_ratio_forest.png", _forest),
     "km_faceted":            ("km_faceted.png", _faceted),
     "interaction_lifespan":  ("interaction_lifespan.png", _interaction),
+    "tube_traces":           ("tube_traces.png",
+                              _activity_figure(activity_plots.plot_tube_traces)),
+    "activity_raster":       ("activity_raster.png",
+                              _activity_figure(activity_plots.plot_activity_raster)),
+    "activity_over_time":    ("activity_over_time.png",
+                              _activity_figure(activity_plots.plot_activity_over_time)),
+    "activity_by_treatment": ("activity_by_treatment.png",
+                              _activity_figure(activity_plots.plot_activity_by_treatment,
+                                               needs_summary=True)),
 }
 
 PLOTS: dict[str, PlotBuilder] = {
@@ -143,7 +174,14 @@ PLOTS: dict[str, PlotBuilder] = {
 
 
 def available() -> list[str]:
-    """Every known plot id, in the order the general battery reports them."""
+    """The general battery's plot ids, in the order it reports them: the
+    figures any data can be offered. A DAM recording's activity figures,
+    offered only for data that record movement, are in :func:`known`."""
+    return [d.id for d in ALL_PLOT_DEFS if d.id in PLOTS and d.requires != "activity"]
+
+
+def known() -> list[str]:
+    """Every plot id this registry draws, the activity figures included."""
     return [d.id for d in ALL_PLOT_DEFS if d.id in PLOTS]
 
 
@@ -152,7 +190,7 @@ def get(plot_id: str) -> PlotBuilder:
         return PLOTS[plot_id]
     except KeyError:
         raise KeyError(
-            f"Unknown plot id {plot_id!r}. Known ids: {', '.join(available())}."
+            f"Unknown plot id {plot_id!r}. Known ids: {', '.join(known())}."
         ) from None
 
 

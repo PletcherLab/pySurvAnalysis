@@ -57,6 +57,9 @@ More individuals were scored in that chamber than the Design sheet says were set
 **`dam_design.csv: row N: M2-05 has no level of Diet — give it one (such as none where it does not apply), or leave every factor blank if the tube has no fly.`**
 A DAM recording's design gives a fly a level of some factors and not others. Every fly needs a level of every factor; a factor that does not apply gets a level such as `none`. A tube with no fly is empty: every factor blank, or no row. Fix it in the Design tab of `pysurv-config`, or in the file. In the Design tab the same thing reads *N tube(s) hold a fly but no level of Diet*. See [DAM activity monitor recordings](help:dam-recordings).
 
+**`dam_design.csv: row N: M2-05 reads Empty for Trt but has a level of Sex — a tube with no fly reads Empty, or nothing, for every factor.`**
+`Empty` is the lab's mark for a tube with no fly, so it cannot stand beside a real level. If the tube has no fly, write `Empty` (or nothing) for every factor; if it has one, give it a level of every factor. See [DAM activity monitor recordings](help:dam-recordings).
+
 **`Chamber <id>: in RawData (<n> deaths and censorings) but not in the Design sheet …`** (log, report's Data quality section)
 RawData scores a chamber the Design sheet has no row for, so it has no treatment and its flies are not analysed. Add the chamber's row to the Design sheet, or correct the chamber number in RawData.
 
@@ -81,6 +84,9 @@ The file's bytes are not text in either encoding a config is read in, often a fi
 Something odd in the recording's description. No analysis reads `about:`, so nothing needs fixing for a run. See [The about: section and pysurv-config](help:config-about).
 
 **`` `input.format` must be auto, excel, long, wide or dam (got '…'). ``** Fix the value in `input:`.
+
+**`` `input.activity.windows_hours` has [24, 12]: each window is [start, end] in hours from the start of the recording, start 0 or more and end after it. ``** / **`` `input.activity.bin_minutes` must be a number of minutes above 0 (it is 0). ``**
+A DAM recording's activity setting is one pySurv cannot use. Write each window as `[start, end]` hours with the end after the start, for example `windows_hours: [[0, 24], [24, 48]]`, and each bin as minutes above 0. Until it is fixed, the run measures activity with the default for that setting. See [Activity](help:analysis-activity).
 
 **`` `exclusions:` must be a mapping, e.g. `{group: default}`. ``** Write `exclusions: {group: <name>}`.
 
@@ -166,6 +172,10 @@ Some individuals have a blank level for a factor the Focus names. They are not a
 ## "Why is this missing?"
 
 **The *Interaction analyses* box is not on the Analyze panel.** The Active Focus varies fewer than two factors, so the interaction analyses are not offered. Vary a second factor, or make a Focus that does. See [Focus Shape](help:focus-shape).
+
+**The Activity analysis and its figures are not on the Analyze and Plots panels.** They are offered only for a [DAM recording](help:dam-recordings): a DLife workbook or a CSV holds no movement. They are not listed as *Not offered* either, since no Focus of such data could have them.
+
+**The Activity over time line stops before the end of the recording.** It is drawn only while three or more of a treatment's flies are alive through a whole bin; the CSV `activity_over_time_<focus>.csv` still has every bin. See [Activity over time](help:plot-activity-over-time).
 
 **A box is greyed out.** Hover over it. *Not applicable to Focus …* means the data cannot compute it (for example a crossing gap, or only one populated treatment). *Draws from Pairwise hazard ratios* means the forest needs that analysis ticked.
 

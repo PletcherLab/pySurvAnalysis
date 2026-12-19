@@ -22,6 +22,7 @@ An offered item is Not Applicable when the populated treatments cannot support i
 - **Factorial models with a crossing gap** – "Focus 'X' has no individuals for Genotype=mut × Diet=DR, so the Factorial Battery's interaction terms cannot be estimated". This is recorded as *Factorial Battery*.
 - **A figure the data cannot draw** – recorded under the figure's name with "could not be drawn (…)" or "the data cannot support it".
 - **A Defined Plot that cannot be drawn in full** – for example "not in Focus 'X': Male/40x", or "Focus 'X' pools over Sex". A Defined Plot is drawn with all the curves its author listed or not at all. See [Defined Plots](help:defined-plots).
+- **Activity with no flies alive** – "no fly was alive in any window of input.activity": every window of `input.activity.windows_hours` starts after the Focus's flies died. Recorded under the activity figure's name. See [Activity](help:analysis-activity).
 - **A script step the Focus does not admit** – for example a `cox_interaction` step run under a one-factor Focus.
 
 ### In the Hub, before running

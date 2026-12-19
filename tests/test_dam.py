@@ -210,6 +210,40 @@ def test_a_tube_with_every_factor_blank_is_empty_and_blank_rows_are_skipped(tmp_
     assert design.tubes == {(2, 1): ("m", "none"), (2, 3): ("f", "sugar")}
 
 
+def test_a_tube_the_lab_marks_empty_has_no_fly_and_empty_is_no_level(tmp_path):
+    """The lab writes Empty for a tube with no fly (Scott, 2026-12-19): in any
+    capitals, alone or beside blanks, it marks the tube empty."""
+    (tmp_path / "ExpDesign.csv").write_text(
+        "DAM,Channel,Trt,Diet\n40,1,SI,none\n40,2,Empty,Empty\n40,3,EMPTY,\n"
+        "40,4, empty , EMPTY\n40,5,20,sugar\n")
+    design = dam.read_design(tmp_path)
+    assert design.factors == {"Trt": ["SI", "20"], "Diet": ["none", "sugar"]}
+    assert sorted(design.tubes) == [(40, 1), (40, 5)]
+
+
+def test_empty_beside_a_level_is_refused(tmp_path):
+    (tmp_path / "dam_design.csv").write_text("DAM,Channel,Trt,Sex\n2,1,Empty,m\n2,2,SI,f\n")
+    with pytest.raises(dam.DamError) as caught:
+        dam.read_design(tmp_path)
+    assert "row 2: M2-01 reads Empty for Trt but has a level of Sex" in str(caught.value)
+
+
+def test_a_level_called_empty_cannot_be_saved(tmp_path):
+    design = dam.DamDesign({"Trt": ["SI", "empty"]}, {(2, 1): ("SI",)})
+    assert any("level called Empty" in p for p in design.problems())
+    with pytest.raises(dam.DamError, match="level called Empty"):
+        dam.write_design(tmp_path, design)
+
+
+def test_a_recording_with_tubes_marked_empty_runs_under_its_default_focus(tmp_path):
+    member = _member(tmp_path)
+    design = member / "data" / "dam_design.csv"
+    with open(design, "a") as handle:
+        handle.write("2,9,Empty,Empty\n2,10,empty,\n")
+    result = SurvivalExperiment(member).run_analysis()
+    assert set(result.individual_data["treatment"]) == {"m/fic", "m/nsyb", "f/fic", "f/nsyb"}
+
+
 def test_a_fly_with_a_blank_level_is_refused_naming_the_row_and_factor(tmp_path):
     """Every fly has a level of every factor; where one does not apply, a
     level such as none says so."""

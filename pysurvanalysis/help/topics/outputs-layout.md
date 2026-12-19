@@ -56,6 +56,10 @@ analysis/Crowding20v40/
 | `log_log_diagnostic_<focus>.png` | Log-log diagnostic (2+ treatments) |
 | `km_faceted_<focus>.png` | Faceted Kaplan-Meier (Focus varies 2+ factors) |
 | `interaction_lifespan_<focus>.png` | Lifespan interaction plot (Focus varies 2+ factors) |
+| `activity_raster_<focus>.png` | Activity raster (DAM recordings) |
+| `activity_over_time_<focus>.png` | Activity over time (DAM recordings) |
+| `activity_by_treatment_<focus>.png` | Activity by treatment (DAM recordings) |
+| `tube_traces_<focus>.png` | Tube movement traces, one panel per tube (DAM recordings) |
 | `defined_<plot name>_<focus>.png` | A [Defined Plot](help:defined-plots) drawn under this Focus |
 
 Only figures that were drawn are present. A figure that is Left Out, Not Applicable, or not offered to this Focus has no file, and a copy left by an earlier run is deleted. The same goes for a Defined Plot's figure that this run did not draw.
@@ -71,6 +75,8 @@ Every CSV table below, and the Project's tables across experiments, is written a
 | `summary_<focus>.csv` | Summary statistics per treatment. |
 | `median_survival_<focus>.csv` | Median survival per treatment, with its 95% confidence interval. |
 | `mean_survival_<focus>.csv` | Mean survival (RMST to the common τ) per treatment. |
+| `activity_per_fly_<focus>.csv` | DAM recordings: one row per fly and activity window, with its fate, the hours it was alive in the window, its counts and its counts per hour while alive. |
+| `activity_over_time_<focus>.csv` | DAM recordings: each treatment's mean counts per hour in each bin of `input.activity.bin_minutes`, with the flies alive through the bin and the SEM. |
 
 ### statistics/ (CSV)
 
@@ -85,6 +91,9 @@ Every CSV table below, and the Project's tables across experiments, is written a
 | `factorial_01_coefficients_<focus>.csv`, `factorial_01_ph_test_<focus>.csv` | the Cox factorial model ran |
 | `factorial_02_coefficients_<focus>.csv` | the RMST factorial model ran |
 | `parametric_aic_<focus>.csv` | parametric AFT models ran (one row per treatment × model, including those not fitted and why) |
+| `activity_summary_<focus>.csv` | the Activity analysis ran (DAM recordings): each treatment's counts per hour while alive, per window |
+| `activity_tests_<focus>.csv` | the Activity analysis ran and a window held two or more treatments with flies alive: ANOVA and Kruskal-Wallis |
+| `activity_pairwise_<focus>.csv` | as above: pairwise Welch t-tests with Bonferroni-adjusted p-values |
 
 The omnibus log-rank result is in the Run Summary and the report, not in a CSV. The parametric AFT comparison is in its CSV, the Run Summary and the report.
 

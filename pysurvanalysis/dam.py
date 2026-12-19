@@ -10,7 +10,8 @@ file beside them (ADR-0016):
   of channels (tubes) 1-32. One fly per tube.
 * ``dam_design.csv`` — the design: columns ``DAM`` (the monitor's number) and
   ``Channel`` (1-32), then one column per factor, one row per tube that holds
-  a fly. A tube with no row is empty and is not read. The lab's older name for
+  a fly. A tube with no row, or whose every factor is blank or ``Empty``
+  (the lab's mark, any capitals), is empty and is not read. The lab's older name for
   the same shape, ``ExpDesign.csv``, is read when there is no
   ``dam_design.csv``. Like a DLife workbook's Design sheet it is the
   recording's own design, never the config's, so any app reading DAM files
@@ -222,6 +223,9 @@ class DamDesign:
                 out.append(f"Factor {text!r} has no levels.")
             if any(not level for level in cleaned):
                 out.append(f"Factor {text!r} has a blank level.")
+            if any(is_empty_mark(level) for level in cleaned):
+                out.append(f"Factor {text!r} has a level called {EMPTY_MARK}, which "
+                           f"marks a tube with no fly: mark such tubes empty instead.")
             if len(set(cleaned)) != len(cleaned):
                 out.append(f"Factor {text!r} lists a level twice.")
         names = self.factor_names
@@ -255,7 +259,8 @@ def read_design(folder: str | Path) -> DamDesign:
     Factors are the columns after ``DAM`` and ``Channel`` (case ignored;
     ``Monitor`` is read as ``DAM``), their levels the values in the order the
     rows first give them, as a workbook's Design sheet is read. A tube with
-    no row, or a row with every factor blank, is empty. Raises
+    no row, or a row with every factor blank or ``Empty`` (any capitals, the
+    lab's mark), is empty: ``Empty`` is never a level. Raises
     :class:`DamError` naming the file and the rows to change, among them a
     row with some factors blank and not others.
     """
@@ -274,6 +279,54 @@ def read_design(folder: str | Path) -> DamDesign:
     except Exception as err:  # noqa: BLE001 - said with the file's name
         raise DamError(f"{path}: cannot be read as a CSV ({err}).") from None
     return design_from_table(raw, source=path.name)
+
+
+#: What :func:`read_design_file` reads: a CSV, or a spreadsheet of the same
+#: shape (old binary ``.xls`` needs a reader this app does not carry).
+DESIGN_IMPORT_SUFFIXES = (".csv", ".xlsx", ".xlsm")
+
+
+def read_design_file(path: str | Path) -> DamDesign:
+    """A design from any file of its shape, to import into the Design tab:
+    ``dam_design.csv``, the lab's ``ExpDesign.csv``, or a spreadsheet laid out
+    the same way (its first sheet with a ``DAM`` and a ``Channel`` column).
+    Raises :class:`DamError` saying what is wrong, as :func:`read_design`
+    does."""
+    path = Path(path)
+    suffix = path.suffix.lower()
+    if suffix not in DESIGN_IMPORT_SUFFIXES:
+        raise DamError(f"{path.name}: a design is read from a CSV or an Excel "
+                       f"workbook ({', '.join(DESIGN_IMPORT_SUFFIXES)}).")
+    if suffix == ".csv":
+        from .data_loader import read_csv
+
+        try:
+            raw = read_csv(path, dtype=str, keep_default_na=False)
+        except Exception as err:  # noqa: BLE001 - said with the file's name
+            raise DamError(f"{path.name}: cannot be read as a CSV ({err}).") from None
+        return design_from_table(raw, source=path.name)
+    try:
+        sheets = pd.read_excel(path, sheet_name=None, dtype=object)
+    except Exception as err:  # noqa: BLE001 - said with the file's name
+        raise DamError(f"{path.name}: cannot be read as an Excel workbook ({err}).") from None
+    for name, frame in sheets.items():
+        columns = {str(c).strip().lower() for c in frame.columns}
+        if columns & (_MONITOR_NAMES | {"dam"}) and columns & _CHANNEL_NAMES:
+            return design_from_table(_as_text(frame), source=f"{path.name}, sheet {name}")
+    raise DamError(f"{path.name}: no sheet has a {MONITOR_COLUMN} column and a "
+                   f"{CHANNEL_COLUMN} column (its sheets: {', '.join(map(str, sheets))}).")
+
+
+def _as_text(frame: pd.DataFrame) -> pd.DataFrame:
+    """A sheet's cells as the text a CSV gives: a blank cell empty, and a
+    whole number typed as one (``20``, never ``20.0``)."""
+    def text(value) -> str:
+        if value is None or (isinstance(value, float) and math.isnan(value)):
+            return ""
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+        return str(value)
+    return frame.map(text) if hasattr(frame, "map") else frame.applymap(text)
 
 
 def design_from_table(raw: pd.DataFrame, source: str = DESIGN_FILENAME) -> DamDesign:
@@ -317,8 +370,16 @@ def design_from_table(raw: pd.DataFrame, source: str = DESIGN_FILENAME) -> DamDe
             continue
         seen.add((monitor, channel))
         blank = [c for c in factor_cols if not texts[c]]
-        if len(blank) == len(factor_cols):
+        marked = [c for c in factor_cols if is_empty_mark(texts[c])]
+        if len(blank) + len(marked) == len(factor_cols):
             continue                                    # an empty tube
+        if marked:
+            problems.append(f"row {i}: {where} reads {texts[marked[0]]} for "
+                            f"{', '.join(marked)} but has a level of "
+                            f"{', '.join(c for c in factor_cols if c not in marked and c not in blank)}"
+                            f" — a tube with no fly reads Empty, or nothing, for "
+                            f"every factor")
+            continue
         if blank:
             problems.append(f"row {i}: {where} has no level of {', '.join(blank)} — "
                             f"give it one (such as none where it does not apply), or "
@@ -336,6 +397,15 @@ def design_from_table(raw: pd.DataFrame, source: str = DESIGN_FILENAME) -> DamDe
         raise DamError(f"{source}: lists no fly — add one row per tube that holds "
                        f"a fly, with a level of every factor.")
     return DamDesign(factors, tubes)
+
+
+#: What the lab writes for a tube with no fly, in any capitals: never a level.
+EMPTY_MARK = "Empty"
+
+
+def is_empty_mark(text: Any) -> bool:
+    """Whether *text* is :data:`EMPTY_MARK`, the lab's word for no fly."""
+    return str(text or "").strip().lower() == EMPTY_MARK.lower()
 
 
 def _whole(text: str) -> int | None:
@@ -627,6 +697,98 @@ def fingerprint(folder: str | Path, file_hash) -> str | None:
     return digest.hexdigest()
 
 
+#: Monitor files already read, by path, size and modification time: a run
+#: reads each one for its deaths and again for its activity, and the QC
+#: viewer a third time. A few recordings' worth is kept.
+_READINGS: dict[tuple, MonitorReading] = {}
+_READINGS_KEPT = 64
+
+
+def _reading(path: Path, number: int) -> MonitorReading:
+    """:func:`read_monitor`, cached on the file's size and modification time,
+    so a file changed in place is read again."""
+    try:
+        st = path.stat()
+        key = (str(path.resolve()), number, st.st_size, st.st_mtime_ns)
+    except OSError:
+        return read_monitor(path, number)
+    found = _READINGS.get(key)
+    if found is None:
+        found = read_monitor(path, number)
+        if len(_READINGS) >= _READINGS_KEPT:
+            _READINGS.pop(next(iter(_READINGS)))
+        _READINGS[key] = found
+    return found
+
+
+@dataclass(frozen=True, eq=False)
+class Tube:
+    """One tube of a recording, as the design and its monitor give it: its
+    movement counts at each reading, *hours* from the monitor's first
+    reading, and its fly's fate."""
+
+    chamber: str
+    monitor: int
+    channel: int
+    hours: np.ndarray
+    counts: np.ndarray
+    #: The monitor's usual spacing between readings, in hours.
+    interval: float
+    fate: Fate
+    #: The fly's level of each factor, in the design's factor order.
+    levels: tuple[str | None, ...] = ()
+
+    @property
+    def alive_until(self) -> float | None:
+        """When the fly was last known alive: its death, or the last reading
+        for a fly censored; ``None`` for one never alive."""
+        return self.fate.hours
+
+
+def tubes(folder: str | Path, *, detection: Any = None,
+          design: DamDesign | None = None) -> tuple[dict[str, Tube], list[str]]:
+    """Every tube that holds a fly in the recording in *folder*, by chamber
+    id in monitor and channel order, each with its counts and its fate under
+    *detection* (``input.death_detection``); and what a person should know
+    about the monitor files (readings left out, monitors no tube names).
+
+    Raises :class:`DamError` when a monitor the design names is not there.
+    """
+    folder = Path(folder)
+    design = design if design is not None else read_design(folder)
+    settings = detection_settings(detection)
+    files = monitor_files(folder)
+    missing = [m for m in design.monitors() if m not in files]
+    if missing:
+        names = ", ".join(f"Monitor{m}.txt" for m in missing)
+        raise DamError(f"{folder}: the design names monitor(s) "
+                       f"{', '.join(map(str, missing))}, but {names} "
+                       f"{'is' if len(missing) == 1 else 'are'} not there.")
+    found: dict[str, Tube] = {}
+    notes: list[str] = []
+    for monitor in design.monitors():
+        reading = _reading(files[monitor], monitor)
+        if reading.unreadable:
+            notes.append(f"{reading.path.name}: {reading.unreadable} reading(s) "
+                         f"whose date or time could not be read were left out.")
+        for (m, channel), levels in sorted(design.tubes.items()):
+            if m != monitor:
+                continue
+            counts = reading.counts[:, channel - 1]
+            fate = detect_death(counts, reading.hours,
+                                window_hours=settings["window_hours"],
+                                threshold=settings["threshold"],
+                                interval=reading.interval)
+            chamber = chamber_id(m, channel)
+            found[chamber] = Tube(chamber, m, channel, reading.hours, counts,
+                                  reading.interval, fate, tuple(levels))
+    unused = [m for m in files if m not in design.monitors()]
+    if unused:
+        notes.append("Monitor file(s) with no tube in the design, not read: "
+                     + ", ".join(files[m].name for m in unused) + ".")
+    return found, notes
+
+
 def load(folder: str | Path, *, time_unit: str | None = None,
          excluded_chambers: Iterable[Any] | None = None,
          detection: Any = None) -> tuple[pd.DataFrame, list[str]]:
@@ -645,44 +807,24 @@ def load(folder: str | Path, *, time_unit: str | None = None,
     folder = Path(folder)
     design = read_design(folder)
     settings = detection_settings(detection)
-    files = monitor_files(folder)
-    missing = [m for m in design.monitors() if m not in files]
-    if missing:
-        names = ", ".join(f"Monitor{m}.txt" for m in missing)
-        raise DamError(f"{folder}: the design names monitor(s) "
-                       f"{', '.join(map(str, missing))}, but {names} "
-                       f"{'is' if len(missing) == 1 else 'are'} not there.")
+    found, notes = tubes(folder, detection=detection, design=design)
+    unused = [n for n in notes if n.startswith("Monitor file(s)")]
+    warnings = [n for n in notes if n not in unused]
     excluded = {normalize_chamber(c) for c in excluded_chambers or ()}
     factors = design.factor_names
     rows: list[dict] = []
     never: list[str] = []
-    warnings: list[str] = []
-    for monitor in design.monitors():
-        reading = read_monitor(files[monitor], monitor)
-        if reading.unreadable:
-            warnings.append(f"{reading.path.name}: {reading.unreadable} reading(s) "
-                            f"whose date or time could not be read were left out.")
-        for (m, channel), levels in sorted(design.tubes.items()):
-            if m != monitor:
-                continue
-            chamber = chamber_id(m, channel)
-            if normalize_chamber(chamber) in excluded:
-                continue
-            fate = detect_death(reading.counts[:, channel - 1], reading.hours,
-                                window_hours=settings["window_hours"],
-                                threshold=settings["threshold"],
-                                interval=reading.interval)
-            if fate.fate == NEVER_ALIVE:
-                never.append(chamber)
-                continue
-            record = {"time": fate.hours, "event": 1 if fate.fate == DEAD else 0,
-                      "chamber": chamber}
-            record.update(zip(factors, levels))
-            rows.append(record)
-    unused = [m for m in files if m not in design.monitors()]
-    if unused:
-        warnings.append("Monitor file(s) with no tube in the design, not read: "
-                        + ", ".join(files[m].name for m in unused) + ".")
+    for chamber, tube in found.items():
+        if normalize_chamber(chamber) in excluded:
+            continue
+        if tube.fate.fate == NEVER_ALIVE:
+            never.append(chamber)
+            continue
+        record = {"time": tube.fate.hours, "event": 1 if tube.fate.fate == DEAD else 0,
+                  "chamber": chamber}
+        record.update(zip(factors, tube.levels))
+        rows.append(record)
+    warnings += unused
     if never:
         warnings.append(
             f"Tube(s) {', '.join(never)}: never moved enough to count as alive "

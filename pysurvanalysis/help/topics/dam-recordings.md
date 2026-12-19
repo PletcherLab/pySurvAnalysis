@@ -20,7 +20,7 @@ DAM,Channel,Sex,Genotype
 ```
 
 - Every tube that holds a fly has a level of **every** factor. Where a factor does not apply to a fly, give it a level that says so, such as `none`, and say what that level means in the About. A row with some factors blank and others filled is refused, naming the row, the tube and the factors.
-- A tube with no fly is **empty** and needs no level: leave it out of the design, or give it a row with every factor blank. An empty tube is not read.
+- A tube with no fly is **empty** and needs no level: leave it out of the design, or give it a row with every factor blank or `Empty` (in any capitals), as the lab's `ExpDesign.csv` files write it. `Empty` is never a level, and a row that reads `Empty` for one factor and gives a level of another is refused. An empty tube is not read.
 - The levels of each factor are listed in the order the rows first give them, as a workbook's Design sheet lists them. Put the control first if it should be the Reference Level.
 - A design file called `ExpDesign.csv`, the lab's older name for the same shape, is read when there is no `dam_design.csv`. `Monitor` is read as `DAM`, and column names ignore case.
 - Other files beside the monitors (notes, a spreadsheet) are not data files. A folder holding `Monitor<N>.txt` files is read as one recording, whatever else is in it.
@@ -30,7 +30,12 @@ The design belongs to the recording, not to pySurv's config, so any app that rea
 
 ## Making the design
 
-Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in the Hub). For a DAM recording, its **Design** tab is where the design is typed:
+Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in the Hub). For a DAM recording, its **Design** tab is where the design is typed, or imported:
+
+- **Import design…** reads a design from a file laid out the same way — `DAM`, `Channel`, then one column per factor, one row per tube — such as the lab's `ExpDesign.csv`, or an Excel workbook (`.xlsx`, `.xlsm`; the first sheet with a `DAM` and a `Channel` column). It replaces what the tab shows; tubes marked `Empty` stay empty, and a whole number typed in Excel reads as written (`20`, not `20.0`). Rename levels in the factors table if they need it (`SI` to `1x`, say), then **Save**. A file that is not a design is said, and nothing changes. An old binary `.xls` cannot be read: save it as `.xlsx` first.
+
+To type it:
+
 
 1. **Factors and levels:** **Add factor**, then type its name and its levels, separated by commas, in the order they should be listed. Changing a level's name renames it in every tube that holds it.
 2. **Tubes:** choose a **Monitor**, set **Tubes** *from* and *to*, choose each factor's level beside them, and press **Assign**. **Empty** marks those tubes empty: no fly, so no levels. Each tube's levels can also be changed in its own row, where `—` is a level not chosen yet. The last column says what each tube holds: *no fly (empty)*, *a fly*, or a fly that still needs a level (*a fly: choose Diet*). **Save** refuses a design while any fly still needs one.
@@ -43,7 +48,7 @@ The About tab's factor rows follow the design as you type it. A design file that
 The rule is the lab's R code's (`GetSingleDeathTime`), unchanged:
 
 1. A reading is **busy** when more than `threshold` readings in a window of `window_hours`, centred on it, record movement. Near the start or the end of the recording, the window is cut short.
-2. A tube with no busy reading that records movement was **never alive**. It is not analysed, and the run's Data quality section names it. An empty tube belongs out of the design. A fly that escaped or was dead at the start belongs in an [Exclusion Group](help:exclusions).
+2. A tube with no busy reading that records movement was **never alive**. It is not analysed, and the run's Data quality section names it. An empty tube belongs out of the design, or marked `Empty`. A fly that escaped or was dead at the start belongs in an [Exclusion Group](help:exclusions).
 3. A tube still busy at the last reading is **censored** at that reading.
 4. Otherwise the fly **died** at its last busy reading that records movement. A lone twitch long after it stopped is not life.
 
@@ -69,11 +74,20 @@ Both settings are optional. A run records them in its Run Summary, and changing 
 
 Each tube is a chamber of one fly, named `M<monitor>-<tube>`: `M2-05` is monitor 2, tube 5. Exclusion Groups name tubes that way, and `m2-5` typed by hand is read as `M2-05`. A chamber of one fly says nothing about chamber size, so `global.min_n_per_chamber` is not applied.
 
-## What is not here yet
+## Activity
 
-DAMSurvival also measured activity: counts per hour over time windows, raster plots and each tube's movement trace with its death marked. pySurv does not draw these yet. The Chamber QC viewer shows each tube's survival curve, a single step for one fly.
+A DAM recording also holds how much each fly moved, and pySurv measures that as well as its lifespan. The **Activity** analysis gives each fly's counts per hour while it was alive in each window of `input.activity.windows_hours` and compares the treatments; four figures go with it:
 
-**Not yet checked on a real recording.** pySurv's DAM reading was built from DAMSurvival's reader and R code and tested on made-up monitor files, because no real recording was on hand. Before you rely on the deaths it finds, compare a recording's results with DAMSurvival's R output, and report any difference.
+- [Activity raster](help:plot-activity-raster): each fly's activity over the recording, one row per fly.
+- [Activity over time](help:plot-activity-over-time): each treatment's mean activity, bin by bin.
+- [Activity by treatment](help:plot-activity-by-treatment): each window's counts per hour, treatment by treatment.
+- [Tube movement traces](help:plot-tube-traces): every tube's readings with its death marked, the figure to check a death against.
+
+See [Activity](help:analysis-activity) for what is measured and how. None of it is offered for a DLife workbook or a CSV, which hold no movement.
+
+The Chamber QC viewer shows a DAM recording as these traces, one panel per tube, and a click excludes a tube (see [Chamber QC viewer](help:qc-viewer)).
+
+**Not yet compared with DAMSurvival.** pySurv's DAM reading and activity measures were built from DAMSurvival's reader and R code, tested on made-up monitor files, and then run on one real recording (six monitors read every 30 seconds), which they read without trouble. Its deaths have not yet been compared with DAMSurvival's R output. Before you rely on the deaths and activity pySurv finds, compare a recording's results with the R output, and report any difference. Expect one: pySurv counts a fly's activity only while it was alive (see [Activity](help:analysis-activity)).
 
 ## See also
 

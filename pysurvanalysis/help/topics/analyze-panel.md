@@ -21,6 +21,7 @@ Each checkbox has a **?** button that opens that analysis's help page.
 | Pairwise hazard ratios | A hazard ratio with 95% CI for every pair (also feeds the hazard-ratio forest) | the Focus implies 2 or more treatments |
 | Parametric AFT models | Weibull, log-normal and log-logistic fits per treatment | always |
 | Interaction analyses | The Factorial Battery's models: the Cox factorial model and the RMST factorial model together | the Focus varies 2 or more factors |
+| Activity | Each fly's counts per hour while alive in each window of `input.activity`, compared across treatments by ANOVA, Kruskal-Wallis and pairwise Welch t-tests (see [Activity](help:analysis-activity)) | the data is a DAM recording |
 
 Analyses that the Focus is not offered get no checkbox. A quiet italic line under the button names them ("Not offered for Focus …"); hover over it to see why. For example, a one-factor Focus is never offered Interaction analyses, and a single-treatment Focus is offered no comparisons.
 

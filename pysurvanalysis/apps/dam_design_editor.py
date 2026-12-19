@@ -21,10 +21,12 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -39,7 +41,8 @@ from .. import dam
 #: The words of the tab.
 INTRO = ("Which flies are in which tube. The monitor files record only how much "
          "each tube's fly moved, so the design is typed here: the factors and "
-         "their levels, then each monitor's tubes. Save writes it as "
+         "their levels, then each monitor's tubes; or imported from a file laid "
+         "out the same way, such as the lab's ExpDesign. Save writes it as "
          f"{dam.DESIGN_FILENAME} beside the monitor files: it is the recording's "
          "own design, read by any app that reads them. A tube that holds a fly "
          "needs a level of every factor: where a factor does not apply, give it "
@@ -104,6 +107,17 @@ class DamDesignEditor(QWidget):
         self.notice.setWordWrap(True)
         self.notice.setStyleSheet("color: #d97706;")
         layout.addWidget(self.notice)
+        row = QHBoxLayout()
+        self.import_button = QPushButton("Import design…")
+        self.import_button.setToolTip(
+            "Read the factors and tubes from a file laid out as the design is: "
+            f"{dam.MONITOR_COLUMN}, {dam.CHANNEL_COLUMN}, then one column per factor, "
+            "one row per tube — such as the lab's ExpDesign.csv, or an Excel workbook "
+            "(.xlsx). It replaces what is here; nothing is written until Save.")
+        self.import_button.clicked.connect(self._choose_import)
+        row.addWidget(self.import_button)
+        row.addStretch(1)
+        layout.addLayout(row)
 
         layout.addWidget(_heading("Factors and levels"))
         hint = QLabel("One row per factor; its levels separated by commas, in the "
@@ -189,20 +203,29 @@ class DamDesignEditor(QWidget):
         nothing can be changed (a design file that cannot be read, which a
         save must never overwrite)."""
         self._folder = Path(folder) if folder is not None else None
-        design = design or dam.DamDesign()
-        self._factors = [(name, list(levels)) for name, levels in design.factors.items()]
-        self._tubes = dict(design.tubes)
-        self._monitors = sorted(set(monitors) | {m for m, _ in self._tubes})
+        self._files = sorted(set(monitors))
+        self._take(design or dam.DamDesign())
         self._at_load = self._snapshot()
-        files = ", ".join(f"Monitor{m}.txt" for m in sorted(monitors)) or "none"
+        files = ", ".join(f"Monitor{m}.txt" for m in self._files) or "none"
         self.files_label.setText(f"Monitor files: {files}")
-        self.notice.setText(problem)
-        self.notice.setVisible(bool(problem))
+        self._say(problem)
         for widget in (self.factors_table, self.add_factor_button,
                        self.remove_factor_button, self.assign_button, self.clear_button,
-                       self.tubes_table):
+                       self.tubes_table, self.import_button):
             widget.setEnabled(editable)
         self._editable = editable
+        self._show_all()
+
+    def _take(self, design: dam.DamDesign) -> None:
+        self._factors = [(name, list(levels)) for name, levels in design.factors.items()]
+        self._tubes = dict(design.tubes)
+        self._monitors = sorted(set(self._files) | {m for m, _ in self._tubes})
+
+    def _say(self, text: str) -> None:
+        self.notice.setText(text)
+        self.notice.setVisible(bool(text))
+
+    def _show_all(self) -> None:
         self._show_factors()
         self.monitor_combo.blockSignals(True)
         self.monitor_combo.clear()
@@ -210,6 +233,41 @@ class DamDesignEditor(QWidget):
             self.monitor_combo.addItem(f"Monitor {monitor}", monitor)
         self.monitor_combo.blockSignals(False)
         self._rebuild_tubes()
+
+    def import_design(self, path: str | Path) -> dam.DamDesign:
+        """Replace the factors and tubes with those of the design file at
+        *path* (a CSV or an Excel workbook, :func:`dam.read_design_file`),
+        tubes the lab marks Empty left empty. Nothing is written: Save does
+        that. Raises :class:`dam.DamError` for a file that is not a design,
+        changing nothing."""
+        path = Path(path)
+        design = dam.read_design_file(path)
+        self._take(design)
+        self._show_all()
+        flies = len(design.tubes)
+        text = (f"Imported from {path.name}: {flies} tube(s) hold flies. Rename "
+                f"levels above if they need it, then Save to write "
+                f"{dam.DESIGN_FILENAME}.")
+        absent = [m for m in design.monitors() if m not in self._files]
+        if absent:
+            text += (" No monitor file for monitor(s) "
+                     f"{', '.join(map(str, absent))}: a run needs Monitor"
+                     f"{absent[0]}.txt beside the others.")
+        self._say(text)
+        self.changed.emit()
+        return design
+
+    def _choose_import(self) -> None:
+        kinds = " ".join(f"*{suffix}" for suffix in dam.DESIGN_IMPORT_SUFFIXES)
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Import a design", str(self._folder or ""),
+            f"Design files ({kinds});;All files (*)")
+        if not path:
+            return
+        try:
+            self.import_design(path)
+        except dam.DamError as err:
+            QMessageBox.warning(self, "Cannot import the design", str(err))
 
     def design(self) -> dam.DamDesign:
         """The design as it stands, levels in each factor's order."""

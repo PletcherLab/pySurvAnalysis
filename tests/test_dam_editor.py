@@ -211,3 +211,78 @@ def test_opening_the_data_folder_opens_the_recording(editors, tmp_path):
     write_recording(tmp_path / "R-1" / "data")
     window = editors(tmp_path / "R-1" / "data")
     assert window.directory == (tmp_path / "R-1").resolve()
+
+
+def _excel_design(path: Path) -> Path:
+    """An Excel workbook whose second sheet is the design: numbers typed as
+    numbers, the lab's Empty for tubes with no fly."""
+    import pandas as pd
+
+    rows = [(2, c, "SI") for c in range(1, 5)] + [(2, c, 20) for c in range(5, 9)] + \
+        [(16, c, 40.0) for c in range(1, 5)] + [(16, c, "Empty") for c in range(5, 9)]
+    with pd.ExcelWriter(path) as writer:
+        pd.DataFrame({"Notes": ["crowding, run 1"]}).to_excel(writer, sheet_name="About",
+                                                              index=False)
+        pd.DataFrame(rows, columns=["DAM", "Channel", "Trt"]).to_excel(
+            writer, sheet_name="Design", index=False)
+    return path
+
+
+def test_a_design_is_imported_from_an_excel_workbook(editors, tmp_path):
+    folder = _undesigned(tmp_path)
+    window = editors(folder)
+    editor = window.dam_editor
+    assert editor.import_button.isEnabled()
+    design = editor.import_design(_excel_design(tmp_path / "ExpDesign.xlsx"))
+    ## Whole numbers read as typed, never 40.0; Empty is no fly, not a level.
+    assert design.factors == {"Trt": ["SI", "20", "40"]}
+    assert editor.design().tubes[(16, 1)] == ("40",)
+    assert (16, 5) not in editor.design().tubes
+    assert "Imported from ExpDesign.xlsx: 12 tube(s) hold flies" in editor.notice.text()
+    assert window.is_dirty()
+    assert list(window.about_form.meanings()) == [("Trt", "SI"), ("Trt", "20"), ("Trt", "40")]
+    ## Levels are renamed before saving, as typed ones are.
+    editor.factors_table.item(0, 1).setText("1x, 20x, 40x")
+    assert window.save()
+    saved = dam.read_design(folder / "data")
+    assert saved.factors == {"Trt": ["1x", "20x", "40x"]}
+    assert saved.tubes[(2, 5)] == ("20x",) and len(saved.tubes) == 12
+
+
+def test_an_imported_design_s_missing_monitor_is_said(editors, tmp_path):
+    folder = _undesigned(tmp_path)
+    (tmp_path / "ExpDesign.csv").write_text("DAM,Channel,Trt\n2,1,SI\n7,1,SI\n")
+    editor = editors(folder).dam_editor
+    editor.import_design(tmp_path / "ExpDesign.csv")
+    assert "No monitor file for monitor(s) 7" in editor.notice.text()
+    assert [editor.monitor_combo.itemData(i)
+            for i in range(editor.monitor_combo.count())] == [2, 7, 16]
+
+
+def test_a_file_that_is_not_a_design_is_said_and_changes_nothing(editors, tmp_path,
+                                                                 warnings, monkeypatch):
+    import pandas as pd
+    from PyQt6.QtWidgets import QFileDialog
+
+    write_recording(tmp_path / "R-1" / "data")
+    window = editors(tmp_path / "R-1")
+    before = window.dam_editor.design().tubes
+    other = tmp_path / "lifespan.xlsx"
+    pd.DataFrame({"Chamber": [1], "SampleSize": [20]}).to_excel(other, index=False)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        staticmethod(lambda *a, **k: (str(other), "")))
+    window.dam_editor._choose_import()
+    assert warnings and "no sheet has a DAM column and a Channel column" in warnings[0]
+    assert window.dam_editor.design().tubes == before
+    assert not window.is_dirty()
+
+
+@pytest.mark.parametrize("name, words", [
+    ("design.txt", "a design is read from a CSV or an Excel workbook"),
+    ("design.xlsx", "cannot be read as an Excel workbook"),
+])
+def test_a_design_file_of_another_kind_is_refused(tmp_path, name, words):
+    path = tmp_path / name
+    path.write_text("not a design")
+    with pytest.raises(dam.DamError, match=words):
+        dam.read_design_file(path)

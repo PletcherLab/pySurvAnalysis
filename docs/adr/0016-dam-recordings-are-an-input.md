@@ -36,7 +36,12 @@ pySurv's config would not survive filing.
   factors blank is refused (decided 2026-12-19, so that every value is a
   declared level, as LabData's unit map needs, and no treatment label has a
   hole in it). A tube with no fly is empty: no row, or a row with every
-  factor blank; pySurv writes no row for it and no blank cell. The lab's older `ExpDesign.csv`, of the same
+  factor blank or `Empty` (decided with Scott 2026-12-19, on the lab's first
+  real recording, whose `ExpDesign.csv` marks 42 tubes `Empty`: in any
+  capitals it is the lab's mark for no fly, never a level, and beside a
+  real level it is refused); pySurv writes no row for it and no blank cell.
+  The Design tab also imports a design from a CSV or an Excel workbook of
+  the same shape. The lab's older `ExpDesign.csv`, of the same
   shape, is read when there is no `dam_design.csv`. Like a workbook's Design
   sheet, it is discovered and never declared in the config, so ADR-0011's
   rule holds: the design comes with the data. What changes is that pySurv
@@ -89,7 +94,9 @@ pySurv's config would not survive filing.
 - Everything after the death times is pySurv's as before: Focuses, every
   analysis and figure, reports, Projects and Batch runs.
 - DAMSurvival's activity analyses (counts per hour in windows, rasters,
-  per-tube traces) have no counterpart yet. The QC viewer draws per-chamber
+  per-tube traces) have no counterpart yet. (Since
+  [ADR-0017](0017-a-dam-recordings-activity-is-measured-while-alive.md) they
+  do, and the QC viewer shows each tube's trace.) The QC viewer draws per-chamber
   survival curves, which for a fly per tube are single steps; showing each
   tube's movement with its death marked is the next step.
 - A Project's "copy a folder in" still asks for a workbook; a DAM member is

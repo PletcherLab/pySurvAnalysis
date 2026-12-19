@@ -258,6 +258,24 @@ class SavedAnalysis:
         return self._plot_files("figures")
 
     @property
+    def activity_settings(self) -> dict | None:
+        """A DAM recording's ``input.activity`` as the run used it."""
+        found = self.payload.get("activity")
+        return dict(found) if isinstance(found, dict) else None
+
+    @property
+    def activity(self):
+        """A DAM recording's activity tables as the run saved them, or
+        ``None`` when it measured none (ADR-0017)."""
+        from types import SimpleNamespace
+
+        summary = self._stats("activity_summary")
+        if not len(summary):
+            return None
+        return SimpleNamespace(summary=summary, tests=self._stats("activity_tests"),
+                               pairwise=self._stats("activity_pairwise"))
+
+    @property
     def defined_plot_paths(self) -> dict[str, Path]:
         return self._plot_files("defined_plots")
 

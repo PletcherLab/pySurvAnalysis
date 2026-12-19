@@ -401,7 +401,8 @@ def _section_figures(result) -> list:
     placed: set[str] = set()
     for plot_id in order:
         path = paths.get(plot_id)
-        if path is None:
+        if path is None or plot_id in _ACTIVITY_FIGURES or plot_id == "tube_traces":
+            ## A DAM recording's activity figures are the Activity section's.
             continue
         try:
             registry_spec = plot_registry.get(plot_id)
@@ -696,7 +697,84 @@ def _section_quality(result) -> list:
     return blocks
 
 
+#: The activity figures the Activity section places, in order; the tube
+#: traces are written to plots/ and shown in the QC viewer, but a panel per
+#: fly is too many for a page (ADR-0017).
+_ACTIVITY_FIGURES = ("activity_raster", "activity_over_time", "activity_by_treatment")
+
+
+def _section_activity(result) -> list:
+    """A DAM recording's activity (ADR-0017): what was measured, each
+    window's flies by treatment, the tests, and the figures. Nothing for any
+    other data, or when the analysis was left out."""
+    from . import plot_registry
+    from .activity import window_name
+
+    found = getattr(result, "activity", None)
+    summary = getattr(found, "summary", None)
+    if summary is None or not len(summary):
+        return []
+    settings = getattr(result, "activity_settings", None) or {}
+    windows = ", ".join(window_name(w) for w in settings.get("windows_hours") or []) \
+        or ", ".join(dict.fromkeys(summary["window"]))
+    blocks: list = [m.Paragraph(
+        f"Each fly's movement counts per hour **while it was alive**, in each "
+        f"window of hours from the start of its monitor's recording ({windows}): "
+        f"the counts up to "
+        f"its death, over the hours it was alive in the window. A fly dead "
+        f"before a window starts has no activity in it. Treatments are compared "
+        f"by a one-way ANOVA and a Kruskal-Wallis test, and in pairs by Welch "
+        f"t-tests, Bonferroni-adjusted within each window.")]
+    shown = summary.rename(columns={"mean": "mean (counts/h)", "sd": "SD", "sem": "SEM"})
+    table = dataframe_table(shown, title="Activity while alive, by treatment")
+    if table:
+        blocks.append(table)
+    tests = getattr(found, "tests", None)
+    if tests is not None and len(tests):
+        rows, levels = [], []
+        for row in tests.to_dict("records"):
+            rows.append([str(row.get("window")), str(row.get("n_flies")),
+                         _num(row.get("anova_F")), format_pvalue(row.get("anova_p")),
+                         _num(row.get("kruskal_H")), format_pvalue(row.get("kruskal_p"))])
+            levels.append(_level_for_p(row.get("anova_p")))
+        blocks.append(m.Table(
+            columns=["Window", "Flies", "ANOVA F", "ANOVA p", "Kruskal-Wallis H",
+                     "Kruskal-Wallis p"],
+            rows=rows, row_levels=levels, title="Treatments compared, per window",
+            caption="A p is missing where the test cannot be computed: a "
+                    "treatment with fewer than two flies (ANOVA), or every fly "
+                    "with the same activity."))
+    pairwise = getattr(found, "pairwise", None)
+    if pairwise is not None and len(pairwise):
+        table = dataframe_table(
+            pairwise, title="Activity, pairwise Welch t-tests",
+            caption="Pairs are in the Focus's treatment order; difference is "
+                    "mean1 − mean2. Highlighted rows are significant after the "
+                    "Bonferroni adjustment within the window (p_bonferroni < 0.05).")
+        if table:
+            p = _p_for_level(pairwise)
+            if p is not None:
+                table.row_levels = [_level_for_p(v) for v in p]
+            blocks.append(table)
+    paths = getattr(result, "figure_paths", {}) or {}
+    for plot_id in _ACTIVITY_FIGURES:
+        path = paths.get(plot_id)
+        if path is None:
+            continue
+        spec = plot_registry.get(plot_id)
+        block = figure_block(path, title=spec.label, caption=spec.caption)
+        if block:
+            blocks.append(block)
+    if "tube_traces" in paths:
+        blocks.append(m.Paragraph(
+            f"Each fly's movement trace, its death marked, is in "
+            f"`plots/{Path(paths['tube_traces']).name}` and in the Chamber QC "
+            f"viewer."))
+    return blocks
+
+
 _SECTION_BUILDERS = {
+    "activity": _section_activity,
     "focus": _section_focus,
     "summary": _section_summary,
     "figures": _section_figures,

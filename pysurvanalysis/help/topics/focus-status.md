@@ -31,6 +31,8 @@ When a run finishes it writes into the Run Summary what it was run from: the Foc
 - "analysed with assumed censoring on, config now has it off" (or the reverse) – workbooks only, since the policy changes nothing for CSV data
 - "analysed with ages in hours, config now asks for days" – `global.time_unit` changed. Workbooks and DAM recordings only, since a CSV's ages are never converted. Results saved before the unit converted anything were in hours.
 - "deaths were found with a 6-hour window and threshold 3, config now asks for a 4-hour window and threshold 3" – a DAM recording's `input.death_detection` changed (see [DAM activity monitor recordings](help:dam-recordings))
+- "activity was measured over 0–24 h in 60-minute bins (raster 30 minutes), config now asks for over 0–12 h, 12–24 h in 60-minute bins (raster 30 minutes)" – a DAM recording's `input.activity` changed (see [Activity](help:analysis-activity))
+- "analysed before pySurv measured a DAM recording's activity" – a DAM recording analysed by a version of pySurv without the Activity analysis; re-run it to add the activity results
 - "the analyses selection changed — now leaves out …" / "the plots selection changed — now includes …" – boxes ticked or unticked on the Analyze or Plots panels (the `omit:` block)
 - "the saved results predate Focuses and record no definition"
 

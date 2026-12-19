@@ -620,6 +620,9 @@ def validate_config(config: dict) -> list[str]:
 
     problems.extend(dam.detection_problems(
         input_options(config).get(dam.DETECTION_KEY)))
+    from .. import activity
+
+    problems.extend(activity.problems(input_options(config).get(activity.ACTIVITY_KEY)))
     section = config.get("exclusions")
     if section is not None and not isinstance(section, dict):
         problems.append("`exclusions:` must be a mapping, e.g. `{group: default}`.")

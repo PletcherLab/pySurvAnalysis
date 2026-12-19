@@ -891,7 +891,15 @@ class SurvivalExperiment:
             return None
         populated = focusmod.labels_after_exclusion(
             focus, design, self.all_excluded_chambers())
-        return focusmod.shape_of(focus, populated)
+        return focusmod.shape_of(focus, populated, activity=self.records_activity())
+
+    def records_activity(self) -> bool:
+        """Whether the data record each fly's movement — a DAM recording —
+        so its Focuses are offered the activity analysis (ADR-0017)."""
+        try:
+            return self.data_file().is_dir()
+        except ExperimentError:
+            return False
 
     # ── loading and analysis ───────────────────────────────────────────────
 
@@ -1066,8 +1074,13 @@ class SurvivalExperiment:
             ## Every death is found by these settings (ADR-0016).
             from .. import dam
 
-            current[DETECTION_KEY] = dam.detection_settings(
-                cfgmod.input_options(self.config).get(DETECTION_KEY))
+            from .. import activity
+
+            opts = cfgmod.input_options(self.config)
+            current[DETECTION_KEY] = dam.detection_settings(opts.get(DETECTION_KEY))
+            ## And the activity measured by these (ADR-0017).
+            current[activity.ACTIVITY_KEY] = activity.settings(
+                opts.get(activity.ACTIVITY_KEY))
         return current
 
     def focus_status(self, focus: Focus, design=None,

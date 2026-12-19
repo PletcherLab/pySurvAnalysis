@@ -16,6 +16,7 @@ All keys are optional. A missing key takes the default below.
 | `col_mapping` | list of mappings | `null` | Wide format: what each column holds, column by column (see below). Wide needs this or `factor_levels`. |
 | `factor_levels` | mapping of factor → list of levels | `null` | Wide format without `col_mapping`: each factor's levels, which the app looks for in the column names (see below). Its factors must be exactly those in `factor_names`. |
 | `death_detection` | mapping | `{window_hours: 6, threshold: 3}` | DAM recordings: how a fly's death is found from its movement (see [DAM activity monitor recordings](help:dam-recordings)). `window_hours` is a number above 0; `threshold` a whole number, 0 or more. |
+| `activity` | mapping | `{windows_hours: [[0, 24]], bin_minutes: 60, raster_bin_minutes: 30}` | DAM recordings: how activity is measured (see [Activity](help:analysis-activity)). `windows_hours` is a list of `[start, end]` windows in hours from the start of the recording; `bin_minutes` sets the bins of Activity over time, and `raster_bin_minutes` those of the Activity raster. Both are minutes above 0. These are hours and minutes whatever `global.time_unit` says. |
 
 ## Long format example
 
@@ -86,6 +87,7 @@ Validation checks `format` and the wide-format keys:
 
 - `` `input.format` must be auto, excel, long, wide or dam (got '…'). `` — fix the spelling.
 - `` `input.death_detection.window_hours` must be a number of hours above 0 … ``, `` `input.death_detection.threshold` must be a whole number of readings, 0 or more … `` and `` `input.death_detection` has no setting … `` — fix the DAM settings.
+- `` `input.activity.windows_hours` must be a list of [start, end] hours … ``, `` `input.activity.windows_hours` has …: each window is [start, end] in hours from the start of the recording … ``, `` `input.activity.bin_minutes` must be a number of minutes above 0 … `` (or `raster_bin_minutes`) and `` `input.activity` has no setting … `` — fix the activity settings.
 - `` `input.format: wide` needs `input.factor_names` (the two factor names). `` and `` `input.factor_names` must name exactly two factors for the wide format. ``
 - `` `input.format: wide` needs `input.col_mapping` or `input.factor_levels` to say which cell each column holds. ``
 - `` `input.factor_levels` must map each factor to its levels, … ``, `` `input.factor_levels.<factor>` must be a non-empty list of levels. ``, `` … lists a level twice. `` and `` `input.factor_levels` must give levels for exactly the factors in `input.factor_names` (…). ``

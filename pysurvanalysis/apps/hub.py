@@ -1880,8 +1880,7 @@ class HubWindow(QMainWindow):
                        "analysis/<focus>/.")
         run.clicked.connect(lambda: self._run_action("run_analysis"))
         analyze.addWidget(run)
-        self._add_not_offered(analyze, active, [a for a in exp_type.analysis_set
-                                                if a not in offered])
+        self._add_not_offered(analyze, active, list(exp_type.analyses_not_offered(shape)))
 
         labels = {a.id: a.label for a in exp_type.analysis_set}
         omit_plots = experiment.omitted("plots")

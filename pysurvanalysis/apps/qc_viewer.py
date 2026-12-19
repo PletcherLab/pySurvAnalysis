@@ -6,6 +6,11 @@ the line under the cursor; clicking a line toggles its excluded state.
 "Save Exclusions…" persists the current state to ``qc/remove_chambers.csv``
 under a user-named group.
 
+A DAM recording's chamber is one tube of one fly, whose survival curve is a
+single step: there the tab shows each tube's **movement trace**, its death
+marked, and clicking a tube toggles it (ADR-0017). A last tab shows the
+tubes whose flies were never alive, which no run analyses.
+
 The data is read exactly as a run reads it — the experiment's own data file,
 ``input:`` options and censoring policy — with one difference: no chamber is
 removed, because QC has to show a chamber before anyone can decide about it.
@@ -239,6 +244,97 @@ class _ChamberPanel(QWidget):
         self._canvas.draw_idle()
 
 
+class _TubePanel(QWidget):
+    """One tab for a DAM recording: a small movement trace per tube, its
+    death marked; click a tube to toggle its exclusion. *on_toggle* None
+    makes the tab read-only (the tubes never alive)."""
+
+    #: Trace panels per row, and each one's height on screen.
+    COLUMNS, ROW_PX = 5, 150
+
+    def __init__(self, tubes: list, excluded: set, on_toggle, parent: QWidget | None = None,
+                 *, note: str = "") -> None:
+        super().__init__(parent)
+        from PyQt6.QtWidgets import QScrollArea
+
+        from .. import activity_plots
+
+        self._tubes = list(tubes)
+        self._excluded = set(excluded)
+        self._on_toggle = on_toggle
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(2)
+        self.hover = QLabel(note or ("Hover a tube to read its fate; click it to "
+                                     "exclude it, or to take it back."))
+        self.hover.setStyleSheet("padding: 4px 8px; color: palette(mid);")
+        outer.addWidget(self.hover)
+
+        import matplotlib.pyplot as plt
+
+        rows = max(1, -(-len(self._tubes) // self.COLUMNS))
+        cols = max(1, min(self.COLUMNS, len(self._tubes)))
+        self._fig, axes = plt.subplots(rows, cols, squeeze=False,
+                                       figsize=(2.6 * cols, 1.5 * rows))
+        self._axes: dict = {}
+        for ax in axes.flat[len(self._tubes):]:
+            ax.set_visible(False)
+        for ax, tube in zip(axes.flat, self._tubes):
+            activity_plots.draw_tube(ax, tube, title=tube.chamber, compact=True)
+            self._axes[ax] = tube
+        ## Laid out with the titles in place, so they clear the row above.
+        self._fig.tight_layout(h_pad=1.2)
+        self._canvas = FigureCanvasQTAgg(self._fig)
+        self._canvas.setMinimumHeight(self.ROW_PX * rows)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self._canvas)
+        outer.addWidget(NavigationToolbar2QT(self._canvas, self))
+        outer.addWidget(scroll, 1)
+        self._canvas.mpl_connect("button_press_event", self._on_click)
+        self._canvas.mpl_connect("motion_notify_event", self._on_move)
+        self._restyle()
+
+    def chamber_at(self, ax):
+        tube = self._axes.get(ax)
+        return normalize_chamber(tube.chamber) if tube is not None else None
+
+    def _on_move(self, event) -> None:  # noqa: ANN001
+        from .. import activity_plots
+
+        tube = self._axes.get(event.inaxes)
+        if tube is not None:
+            state = " — excluded" if normalize_chamber(tube.chamber) in self._excluded else ""
+            self.hover.setText(f"{tube.chamber}: {activity_plots.fate_text(tube)}{state}")
+
+    def _on_click(self, event) -> None:  # noqa: ANN001
+        chamber = self.chamber_at(event.inaxes)
+        if chamber is None or self._on_toggle is None:
+            return
+        self.toggle(chamber)
+
+    def toggle(self, chamber) -> None:
+        """Exclude *chamber*, or take it back — what a click on it does."""
+        if chamber in self._excluded:
+            self._excluded.discard(chamber)
+        else:
+            self._excluded.add(chamber)
+        self._on_toggle(chamber, chamber in self._excluded)
+        self._restyle()
+
+    def update_excluded(self, excluded: set) -> None:
+        self._excluded = set(excluded)
+        self._restyle()
+
+    def _restyle(self) -> None:
+        for ax, tube in self._axes.items():
+            out = normalize_chamber(tube.chamber) in self._excluded
+            ax.set_facecolor("#fee2e2" if out else "white")
+            ax.set_title(f"{tube.chamber}{' — excluded' if out else ''}",
+                         fontsize=7, color=_EXCLUDED if out else "black")
+        self._canvas.draw_idle()
+
+
 class QcViewerWindow(QMainWindow):
     """QC Viewer main window."""
 
@@ -264,7 +360,9 @@ class QcViewerWindow(QMainWindow):
         self._focus = focus
         self._data = None
         self._per_chamber_lt = None
-        self._panels: dict[str, _ChamberPanel] = {}
+        self._panels: dict[str, _ChamberPanel | _TubePanel] = {}
+        #: A DAM recording's tubes, by chamber id (ADR-0017).
+        self._tubes: dict = {}
         #: Treatments in display order — the tab order.
         self._order: list[str] = []
         self._excluded: set = set()
@@ -516,6 +614,9 @@ class QcViewerWindow(QMainWindow):
             from ..domain.focus import apply_focus
 
             self._data = apply_focus(self._data, self._focus)
+        if exp is not None and exp.records_activity():
+            self._show_tubes(exp, design)
+            return
         self._order = _display_order(self._data, design) if len(self._data) else []
         self._data["treatment"] = self._data["treatment"].astype(str)
 
@@ -532,6 +633,55 @@ class QcViewerWindow(QMainWindow):
         self._per_chamber_lt = lifetable.compute_lifetables_per_chamber(self._data)
         self._build_panels()
         self._refresh_excluded_list()
+
+    def _show_tubes(self, exp, design) -> None:
+        """A DAM recording: each treatment's tubes as movement traces, and
+        the tubes never alive in a last tab (ADR-0017)."""
+        from .. import dam
+        from ..domain import config as cfgmod
+
+        try:
+            tubes, _notes = dam.tubes(exp.data_file(), detection=cfgmod.input_options(
+                exp.config).get(dam.DETECTION_KEY))
+        except Exception as err:  # noqa: BLE001
+            QMessageBox.warning(self, "Load failed", str(err))
+            return
+        self._tubes = tubes
+        self._order = _display_order(self._data, design) if len(self._data) else []
+        self._data["treatment"] = self._data["treatment"].astype(str)
+        self._small = {}
+        self._per_chamber_lt = None
+        self._clear_tabs()
+        by_treatment: dict[str, list] = {}
+        for chamber, treatment in zip(self._data["chamber"].astype(str),
+                                      self._data["treatment"]):
+            if chamber in tubes:
+                by_treatment.setdefault(treatment, []).append(tubes[chamber])
+        treatments = [t for t in self._order if t in by_treatment] + \
+            [t for t in by_treatment if t not in self._order]
+        for treatment in treatments:
+            flies = sorted(by_treatment[treatment], key=lambda tb: (tb.monitor, tb.channel))
+            panel = _TubePanel(flies, self._excluded, self._on_panel_toggle, parent=self._tabs)
+            self._panels[treatment] = panel
+            self._tabs.addTab(panel, treatment)
+        never = [tb for tb in tubes.values() if tb.fate.fate == dam.NEVER_ALIVE]
+        if never:
+            panel = _TubePanel(never, self._excluded, None, parent=self._tabs, note=(
+                "Never alive: these tubes never moved enough to count as alive, "
+                "so no run analyses them. An empty tube belongs out of the design."))
+            self._panels["(never alive)"] = panel
+            index = self._tabs.addTab(panel, f"Never alive ({len(never)})")
+            self._tabs.setTabToolTip(index, "Tubes whose flies were never alive: "
+                                     + ", ".join(tb.chamber for tb in never))
+        self._refresh_excluded_list()
+
+    def _clear_tabs(self) -> None:
+        while self._tabs.count():
+            w = self._tabs.widget(0)
+            self._tabs.removeTab(0)
+            if w is not None:
+                w.deleteLater()
+        self._panels.clear()
 
     def _bare_data_file(self) -> Path | None:
         """A folder with no config: the loader's own search, and a choice —
@@ -601,12 +751,7 @@ class QcViewerWindow(QMainWindow):
 
     def _build_panels(self) -> None:
         # Remove placeholder + any old panels
-        while self._tabs.count():
-            w = self._tabs.widget(0)
-            self._tabs.removeTab(0)
-            if w is not None:
-                w.deleteLater()
-        self._panels.clear()
+        self._clear_tabs()
         if self._per_chamber_lt is None or len(self._per_chamber_lt) == 0:
             return
         present = set(self._per_chamber_lt["treatment"].astype(str))

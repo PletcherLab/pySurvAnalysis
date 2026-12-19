@@ -27,6 +27,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `input.format` must be auto, excel, long, wide or dam (got '…'). `` | Fix the value. See [The input: section](help:config-input). |
 | `` `input.format: wide` needs … `` / `` `input.factor_names` … `` / `` `input.factor_levels` … `` / `` `input.col_mapping` … `` | A wide-format CSV's keys are missing or malformed. See [The input: section](help:config-input). |
 | `` `input.death_detection…` `` | A DAM recording's death-detection setting is not a number it can use. See [DAM activity monitor recordings](help:dam-recordings). |
+| `` `input.activity…` `` | A DAM recording's activity setting is not one it can use: a window that is not `[start, end]` hours with the end after the start, a bin that is not minutes above 0, or a setting it does not have. See [Activity](help:analysis-activity). |
 | `` `exclusions:` must be a mapping, e.g. `{group: default}`. `` | Write `exclusions:` then an indented `group: <name>`. |
 | `` `global:` must be a mapping. `` | See [The global: section](help:config-global). |
 | `` `global.time_unit` must be a string (e.g. days). `` | Write a word. |

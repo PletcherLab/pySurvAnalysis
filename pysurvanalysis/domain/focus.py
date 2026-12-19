@@ -858,13 +858,23 @@ class Requirement:
     #: Every pair of varying factors must be fully crossed in the populated
     #: cells — what pairwise interaction terms need to be estimable.
     crossed: bool = False
+    #: The data must record each individual's movement over time — a DAM
+    #: recording does, a census does not (ADR-0017). A fact of the data
+    #: source, not of the Focus: an action that needs it is not offered at
+    #: all for other data, and not named as "not offered" either.
+    needs_activity: bool = False
 
-    def relevant(self, focus: "Focus") -> tuple[bool, str]:
-        """Whether *focus*'s definition asks the question this action answers."""
+    def relevant(self, focus: "Focus", *, activity: bool = False) -> tuple[bool, str]:
+        """Whether *focus*'s definition asks the question this action answers
+        (of data that record movement, with *activity*)."""
         return self._relevant(focus.name, list(focus.varying_factors),
-                              len(focus.implied_labels()))
+                              len(focus.implied_labels()), activity)
 
-    def _relevant(self, name: str, varying: list[str], n_implied: int) -> tuple[bool, str]:
+    def _relevant(self, name: str, varying: list[str], n_implied: int,
+                  activity: bool = False) -> tuple[bool, str]:
+        if self.needs_activity and not activity:
+            return False, (f"{self.label} needs a recording of each individual's "
+                           f"movement, which only DAM monitor data hold")
         if len(varying) < self.min_varying:
             have = (f"varies only {', '.join(varying)}" if varying
                     else "varies no factor")
@@ -899,13 +909,20 @@ FACTORIAL_PLOT = Requirement("factorial_plot", "a figure crossing factors",
 FACTORIAL_MODEL = Requirement("factorial_model", "the Factorial Battery",
                               min_treatments=2, min_varying=2, crossed=True)
 
+#: The activity analysis and figures of a DAM recording (ADR-0017).
+ACTIVITY = Requirement("activity", "the activity analysis", min_treatments=1,
+                       needs_activity=True)
+
 REQUIREMENTS: dict[str, Requirement] = {
-    r.key: r for r in (COMPARISON, FACTORIAL_PLOT, FACTORIAL_MODEL)}
+    r.key: r for r in (COMPARISON, FACTORIAL_PLOT, FACTORIAL_MODEL, ACTIVITY)}
 
 
 def offered(focus: "Focus") -> list[Requirement]:
-    """The conditional analyses *focus*'s definition makes relevant."""
-    return [r for r in REQUIREMENTS.values() if r.relevant(focus)[0]]
+    """The conditional analyses *focus*'s definition makes relevant — the
+    comparisons and the Factorial Battery; the activity analysis follows the
+    data source, not the Focus."""
+    return [r for r in REQUIREMENTS.values()
+            if not r.needs_activity and r.relevant(focus)[0]]
 
 
 def describe_offer(focus: "Focus", shape: "FocusShape | None" = None) -> str:
@@ -953,6 +970,9 @@ class FocusShape:
     #: Level pairs of two varying factors with no individuals, e.g.
     #: ``"Genotype=mut × Diet=DR"`` — what makes an interaction inestimable.
     crossing_gaps: tuple[str, ...] = ()
+    #: The data record each individual's movement over time (a DAM
+    #: recording): what the activity analysis and figures need.
+    activity: bool = False
 
     @property
     def n_implied(self) -> int:
@@ -971,7 +991,7 @@ class FocusShape:
         if req is None:
             return True, ""
         return req._relevant(self.focus_name, [f for f, _ in self.varying],
-                             self.n_implied)
+                             self.n_implied, self.activity)
 
     def admits(self, spec) -> tuple[bool, str]:
         """Relevant *and* computable — what a run needs to perform the action."""
@@ -1005,9 +1025,11 @@ def _crossing_gaps(focus: Focus, populated: Iterable[str]) -> tuple[str, ...]:
     return tuple(gaps)
 
 
-def shape_of(focus: Focus, populated: Iterable[str]) -> FocusShape:
+def shape_of(focus: Focus, populated: Iterable[str], *,
+             activity: bool = False) -> FocusShape:
     """The Shape of *focus* given the treatment labels that hold individuals —
-    from a frame, or from a Run Summary's record of one."""
+    from a frame, or from a Run Summary's record of one. *activity*: the data
+    record movement (a DAM recording)."""
     present = set(populated)
     implied = focus.implied_labels()
     have = tuple(t for t in implied if t in present)
@@ -1017,12 +1039,13 @@ def shape_of(focus: Focus, populated: Iterable[str]) -> FocusShape:
         have,
         tuple(t for t in implied if t not in present),
         _crossing_gaps(focus, have),
+        activity,
     )
 
 
-def focus_shape(focus: Focus, frame) -> FocusShape:
+def focus_shape(focus: Focus, frame, *, activity: bool = False) -> FocusShape:
     """The Shape of *focus* over a frame it has already been applied to."""
-    return shape_of(focus, populated_labels(frame))
+    return shape_of(focus, populated_labels(frame), activity=activity)
 
 
 # ---------------------------------------------------------------------------
@@ -1182,6 +1205,9 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
     ``death_detection``
         a DAM recording's window and threshold, by which every death was
         found (ADR-0016);
+    ``activity``
+        a DAM recording's activity windows and bins (ADR-0017); a summary
+        that records none was written before activity was measured;
     ``omit``
         ``{"analyses": [...], "plots": [...]}`` — what the run left out.
     """
@@ -1242,6 +1268,15 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
         reasons.append(f"deaths were found with {_describe_detection(then_found)}, "
                        f"config now asks for {_describe_detection(now_found)}")
 
+    now_activity = current.get("activity")
+    if isinstance(now_activity, dict):
+        then_activity = payload.get("activity")
+        if not isinstance(then_activity, dict):
+            reasons.append("analysed before pySurv measured a DAM recording's activity")
+        elif _activity(then_activity) != _activity(now_activity):
+            reasons.append(f"activity was measured {_describe_activity(then_activity)}, "
+                           f"config now asks for {_describe_activity(now_activity)}")
+
     then_omit, now_omit = payload.get("omit"), current.get("omit")
     if isinstance(then_omit, dict) and isinstance(now_omit, dict):
         for kind in ("analyses", "plots"):
@@ -1270,6 +1305,31 @@ def _describe_detection(settings: dict) -> str:
     hours, threshold = _detection(settings)
     hours_text = f"{hours:g}" if isinstance(hours, float) else str(hours)
     return f"a {hours_text}-hour window and threshold {threshold}"
+
+
+def _activity(settings: dict) -> tuple:
+    """Activity settings as compared: windows and bins as numbers."""
+    def _num(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return value
+    windows = tuple(tuple(_num(v) for v in w) for w in settings.get("windows_hours") or ())
+    return (windows, _num(settings.get("bin_minutes")),
+            _num(settings.get("raster_bin_minutes")))
+
+
+def _describe_activity(settings: dict) -> str:
+    from ..activity import window_name
+
+    windows, bins, raster = _activity(settings)
+    try:
+        named = ", ".join(window_name(w) for w in windows) or "no window"
+    except (TypeError, ValueError):
+        named = str(windows)
+    return (f"over {named} in {bins:g}-minute bins (raster {raster:g} minutes)"
+            if isinstance(bins, float) and isinstance(raster, float)
+            else f"over {named}")
 
 
 # ---------------------------------------------------------------------------

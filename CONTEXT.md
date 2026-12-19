@@ -192,12 +192,13 @@ _Avoid_: DAM experiment type, activity file, TriKinetics workbook
 `dam_design.csv` beside a **DAM Recording**'s monitor files: one row per fly —
 `DAM`, `Channel`, then a level of **every** factor (`none` where one does not
 apply; never a blank). A tube with no fly is **empty**: no row, or a row with
-every factor blank. It plays the part a workbook's
+every factor blank or `Empty` — the lab's own mark, in any capitals, never a
+level. It plays the part a workbook's
 Design sheet plays (ADR-0011: the design comes from the data source), and it
 belongs to the recording, not to pySurv's config, because other analyses of
 the same recording (activity, sleep) need it too. Typed in the **About
-Editor**'s Design tab; DAMSurvival's `ExpDesign.csv` is read when there is
-none. A design that cannot be read is never overwritten.
+Editor**'s Design tab, or imported there from a CSV or Excel file of the same
+shape; DAMSurvival's `ExpDesign.csv` is read when there is none. A design that cannot be read is never overwritten.
 _Avoid_: layout file, plate map, design config
 
 **Death Detection**:
@@ -208,6 +209,23 @@ the last reading that was busy and moved, is censored if still busy at the
 last reading, and is left out (never alive) if no reading was both. Set in
 `input.death_detection`; a change makes the member's Focuses Out of Date.
 _Avoid_: death call, inactivity threshold (one half of the rule)
+
+**Activity**:
+How much a fly of a **DAM Recording** moved: its counts per hour **while
+alive** in each window of `input.activity.windows_hours`, hours from the start
+of its monitor's recording — the counts up to its death over the hours it was
+alive in the window. Treatments are compared per window (ANOVA, Kruskal-Wallis,
+pairwise Welch t-tests); over time, only flies alive through a whole bin count.
+Not DAMSurvival's measure, which summed a window's counts regardless of death
+(ADR-0017).
+_Avoid_: activity count (the raw readings), locomotion score
+
+**Tube Trace**:
+One DAM tube's movement counts against hours from the start of its monitor's
+recording, with its death (or a censored fly's last reading) marked — how a
+death found by **Death Detection** is checked by eye. Drawn in a figure and
+in the Chamber QC viewer, where a click excludes the tube.
+_Avoid_: actogram (a sleep figure, by day), activity plot
 
 **About**:
 The optional `about:` section of a recording's `survival_config.yaml`: what
@@ -283,7 +301,8 @@ relevant is **not offered** — no Hub button, no figure, no report section —
 because it is not a question the slice asks; one quiet line in the Hub says
 what is not offered and why. **Computability** is decided by the *data*: a
 relevant action the populated cells cannot support is **Not Applicable**,
-greyed in the Hub with the reason and recorded by the run. There are three:
+greyed in the Hub with the reason and recorded by the run. Of the lifespan
+questions there are three:
 **comparison** (relevant with two or more implied treatments, computable with
 two populated — log-rank, Gehan-Wilcoxon, hazard ratios and their forest, the
 log-log PH diagnostic); **factorial plot** (relevant with two or more varying
@@ -291,8 +310,12 @@ factors — the faceted KM and the interaction plot, where a missing cell is
 only a missing curve); and **factorial model** (relevant on the same
 condition, computable only when every pair of varying factors is fully
 crossed — the Cox and RMST models, whose interaction terms are not estimable
-across an empty cell). Everything else — KM, Nelson-Aalen, hazard, mortality,
-distribution, parametric fits — needs nothing.
+across an empty cell). A fourth, **activity**, is relevant only when the
+data holds each individual's movement — a **DAM Recording** — and computable
+with one populated treatment: the **Activity** analysis and its figures. For
+other data its items are not even named as not offered. Everything else — KM,
+Nelson-Aalen, hazard, mortality, distribution, parametric fits — needs
+nothing.
 _Avoid_: precondition, gate, criteria
 
 **Not Applicable**:

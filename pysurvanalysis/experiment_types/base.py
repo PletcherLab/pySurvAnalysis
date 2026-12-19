@@ -87,6 +87,12 @@ ALL_ANALYSIS_DEFS: tuple[AnalysisDef, ...] = (
                 "vs pairwise interactions, LR test, Schoenfeld PH check) and "
                 "its RMST companion, relative to the Focus's Reference Levels.",
                 requires="factorial_model"),
+    AnalysisDef("activity", "Activity",
+                "DAM recordings: each fly's movement counts per hour while "
+                "alive in each window of input.activity, by treatment, with a "
+                "one-way ANOVA, a Kruskal-Wallis test and Bonferroni-adjusted "
+                "Welch t-tests between pairs.",
+                requires="activity"),
 )
 
 
@@ -216,7 +222,7 @@ class ExperimentType:
         directory.
         """
         if shape is None:
-            return tuple(self.plot_set)
+            return tuple(p for p in self.plot_set if not _needs_activity(p))
         out = [p for p in self.plot_set if shape.relevant(p.requires)[0]]
         for plot in SHAPE_GATED_PLOT_DEFS:
             if plot not in out and plot not in self.plot_set \
@@ -229,15 +235,26 @@ class ExperimentType:
         those whose Requirement the Focus's definition makes relevant. A
         one-factor Focus is not offered the interaction analyses at all."""
         if shape is None:
-            return tuple(self.analysis_set)
+            return tuple(a for a in self.analysis_set if not _needs_activity(a))
         return tuple(a for a in self.analysis_set if shape.relevant(a.requires)[0])
 
     def plots_not_offered(self, shape) -> tuple[PlotDef, ...]:
         """Figures this type draws that a Focus of *shape* is not offered —
-        what the Hub names in its quiet "not offered" line."""
+        what the Hub names in its quiet "not offered" line. A DAM recording's
+        activity figures are not named for other data: they follow the data
+        source, and a lifespan's Hub listing them would only be noise."""
         offered = self.plot_set_for(shape)
+        activity = bool(getattr(shape, "activity", False))
         return tuple(p for p in (*self.plot_set, *SHAPE_GATED_PLOT_DEFS)
-                     if p not in offered)
+                     if p not in offered and (activity or not _needs_activity(p)))
+
+    def analyses_not_offered(self, shape) -> tuple[AnalysisDef, ...]:
+        """The analyses a Focus of *shape* is not offered, named as
+        :meth:`plots_not_offered` names figures."""
+        offered = self.analysis_set_for(shape)
+        activity = bool(getattr(shape, "activity", False))
+        return tuple(a for a in self.analysis_set
+                     if a not in offered and (activity or not _needs_activity(a)))
 
     def headline_for(self, shape=None) -> str | None:
         """The Headline Figure for a Focus of *shape*: the faceted KM when the
@@ -316,7 +333,38 @@ ALL_PLOT_DEFS: tuple[PlotDef, ...] = (
             "interval: the first varying factor on x, a line per level of the "
             "others. Non-parallel lines indicate interaction.",
             requires="factorial_plot"),
+    PlotDef("tube_traces", "Tube movement traces",
+            "Each fly's movement counts at every reading, a small panel per "
+            "tube grouped by treatment, its death marked in red (green: alive "
+            "at the last reading). Written to plots/ and shown in the Chamber "
+            "QC viewer; too many panels for a report page.",
+            requires="activity"),
+    PlotDef("activity_raster", "Activity raster",
+            "A row per fly, longest-lived at the bottom, its movement counts in "
+            "each bin as a colour, blank once it died; a panel per treatment, "
+            "one colour scale capped at the 99th percentile.",
+            requires="activity"),
+    PlotDef("activity_over_time", "Activity over time",
+            "Mean movement counts per hour of each treatment's flies alive "
+            "through each bin, with a band of ± one SEM, drawn while three or "
+            "more of them are alive.",
+            requires="activity"),
+    PlotDef("activity_by_treatment", "Activity by treatment",
+            "Each treatment's mean counts per hour while alive in each window, "
+            "± one SEM, with a dot per fly.",
+            requires="activity", needs=("activity",)),
 )
+
+#: The figures of a DAM recording's activity (ADR-0017): in a type's base
+#: Plot Set, offered only when the data record movement.
+ACTIVITY_PLOT_IDS = ("tube_traces", "activity_raster", "activity_over_time",
+                     "activity_by_treatment")
+
+
+def _needs_activity(item) -> bool:
+    """Whether an analysis or figure needs data that record movement."""
+    return item.requires == "activity"
+
 
 #: The figures a Focus earns by crossing factors — never in a type's base
 #: Plot Set, added to a run's when the Focus makes them relevant.
