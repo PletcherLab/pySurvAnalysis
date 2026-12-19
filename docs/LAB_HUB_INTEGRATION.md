@@ -388,8 +388,12 @@ and "The `about:` section").
     the monitor's number; a tube's chamber ID is `M<monitor>-<channel, 2 digits>`, such
     as `M2-05`;
   - `data/dam_design.csv`: `DAM`, `Channel`, then one column per factor, one row per
-    tube with a fly. pySurv's About Editor writes it, and nothing else in `data/`. The R
-    code's `ExpDesign.csv` is read when there is none;
+    tube with a fly, with a level of every factor: a declared level such as `none` where
+    a factor does not apply, its meaning in the About. An empty tube has no row, and a
+    row with every factor blank is read the same way; a row with some factors blank is
+    refused, naming the row, the tube and the factors (Scott, 2026-12-19; pySurv
+    `de7262c`). pySurv's About Editor writes it, never a blank cell, and nothing else in
+    `data/`. The R code's `ExpDesign.csv` is read when there is none;
   - `survival_config.yaml`: `input.format: dam` and `input.death_detection`
     (`window_hours`, `threshold`). A DAM starvation assay is `experiment_type:
     starvation`. `about:` is unchanged;
