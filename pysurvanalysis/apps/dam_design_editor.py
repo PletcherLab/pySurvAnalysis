@@ -17,6 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -40,9 +41,16 @@ INTRO = ("Which flies are in which tube. The monitor files record only how much 
          "each tube's fly moved, so the design is typed here: the factors and "
          "their levels, then each monitor's tubes. Save writes it as "
          f"{dam.DESIGN_FILENAME} beside the monitor files: it is the recording's "
-         "own design, read by any app that reads them. A tube with no levels is "
-         "empty and is not analysed.")
-EMPTY = "(empty)"
+         "own design, read by any app that reads them. A tube that holds a fly "
+         "needs a level of every factor: where a factor does not apply, give it "
+         "a level such as none. A tube with no fly is empty, needs no level, "
+         "and is not analysed.")
+#: A tube's level of a factor, not chosen yet.
+UNCHOSEN = "—"
+#: What the last column says a tube holds.
+HOLDS_HEADER = "Tube holds"
+NO_FLY = "no fly (empty)"
+A_FLY = "a fly"
 
 
 def _levels_text(levels: list[str]) -> str:
@@ -153,7 +161,8 @@ class DamDesignEditor(QWidget):
             "Give these tubes of this monitor the levels chosen beside them.")
         self.assign_button.clicked.connect(self._assign_range)
         self.clear_button = QPushButton("Empty")
-        self.clear_button.setToolTip("Make these tubes of this monitor empty: no fly.")
+        self.clear_button.setToolTip(
+            "Mark these tubes of this monitor empty: no fly, so no levels.")
         self.clear_button.clicked.connect(self._clear_range)
         assign.addWidget(self.assign_button)
         assign.addWidget(self.clear_button)
@@ -321,8 +330,8 @@ class DamDesignEditor(QWidget):
             self._assign_combos_row.addWidget(combo)
             self._assign_combos.append(combo)
         names = [name for name, _ in self._factors]
-        self.tubes_table.setColumnCount(1 + len(names))
-        self.tubes_table.setHorizontalHeaderLabels(["Tube", *names])
+        self.tubes_table.setColumnCount(2 + len(names))
+        self.tubes_table.setHorizontalHeaderLabels(["Tube", *names, HOLDS_HEADER])
         self.tubes_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents)
         self._show_tubes()
@@ -336,7 +345,7 @@ class DamDesignEditor(QWidget):
             levels = self._tubes.get((monitor, channel), (None,) * n_factors)
             for i in range(n_factors):
                 combo = QComboBox()
-                combo.addItem(EMPTY, None)
+                combo.addItem(UNCHOSEN, None)
                 for level in self._factors[i][1]:
                     combo.addItem(level, level)
                 at = combo.findData(levels[i]) if levels[i] is not None else 0
@@ -345,7 +354,27 @@ class DamDesignEditor(QWidget):
                 combo.currentIndexChanged.connect(
                     lambda _i, ch=channel, f=i, c=combo: self._on_tube_edited(ch, f, c))
                 self.tubes_table.setCellWidget(r, i + 1, combo)
+            self._show_holds(channel)
         self._show_summary()
+
+    def holds(self, monitor: int, channel: int) -> str:
+        """What the tube holds, as its row says it: no fly, a fly, or a fly
+        that still needs a level of a factor."""
+        levels = self._tubes.get((monitor, channel))
+        if levels is None:
+            return NO_FLY
+        missing = [name for (name, _), level in zip(self._factors, levels) if level is None]
+        return f"{A_FLY}: choose {', '.join(missing)}" if missing else A_FLY
+
+    def _show_holds(self, channel: int) -> None:
+        monitor = self.current_monitor()
+        text = self.holds(monitor, channel) if monitor is not None else NO_FLY
+        item = _fixed(text)
+        if text == NO_FLY:
+            item.setForeground(Qt.GlobalColor.gray)
+        elif text != A_FLY:
+            item.setForeground(QColor("#d97706"))
+        self.tubes_table.setItem(channel - 1, len(self._factors) + 1, item)
 
     def _on_tube_edited(self, channel: int, factor: int, combo: QComboBox) -> None:
         monitor = self.current_monitor()
@@ -361,12 +390,14 @@ class DamDesignEditor(QWidget):
             self._tubes[(monitor, channel)] = tuple(value)
         else:
             self._tubes.pop((monitor, channel), None)
+        if monitor == self.current_monitor():
+            self._show_holds(channel)
         self._show_summary()
         self.changed.emit()
 
     def assign(self, monitor: int, first: int, last: int, levels: list[str | None]) -> None:
-        """Tubes *first* to *last* of *monitor* hold *levels*, one per factor;
-        all ``None`` empties them."""
+        """Tubes *first* to *last* of *monitor* hold a fly of *levels*, one
+        per factor; all ``None`` marks them empty."""
         first, last = sorted((int(first), int(last)))
         for channel in range(max(first, 1), min(last, dam.CHANNELS) + 1):
             if any(level is not None for level in levels):

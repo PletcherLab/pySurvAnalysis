@@ -31,7 +31,12 @@ pySurv's config would not survive filing.
   means the time scale and the words.
 - **The design is a file of the recording:** `dam_design.csv` beside the
   monitor files, with columns `DAM`, `Channel`, then one per factor, and one
-  row per tube that holds a fly. The lab's older `ExpDesign.csv`, of the same
+  row per tube that holds a fly. Every fly has a level of every factor: where
+  a factor does not apply, a level such as `none` says so, and a row with some
+  factors blank is refused (decided 2026-12-19, so that every value is a
+  declared level, as LabData's unit map needs, and no treatment label has a
+  hole in it). A tube with no fly is empty: no row, or a row with every
+  factor blank; pySurv writes no row for it and no blank cell. The lab's older `ExpDesign.csv`, of the same
   shape, is read when there is no `dam_design.csv`. Like a workbook's Design
   sheet, it is discovered and never declared in the config, so ADR-0011's
   rule holds: the design comes with the data. What changes is that pySurv

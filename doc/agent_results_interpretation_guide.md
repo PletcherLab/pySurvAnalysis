@@ -343,7 +343,9 @@ Factors are **discovered from the data file**, never declared:
 - **CSV/TSV wide format:** exactly two factors named by `input.factor_names`;
   each column holds the ages of one factor-level combination and outcome.
 - **DAM recording:** every column of `data/dam_design.csv` after `DAM` and
-  `Channel` is a factor, one row per tube.
+  `Channel` is a factor, one row per fly, each with a level of every factor.
+  A level such as `none` means the factor does not apply to that fly: read
+  its meaning in the About rather than assume it. Empty tubes have no row.
 
 Levels are listed in **order of first appearance** in the Design sheet or
 file — never alphabetically. Experimenters usually enter the control first,

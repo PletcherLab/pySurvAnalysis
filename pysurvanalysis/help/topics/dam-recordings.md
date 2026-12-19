@@ -9,7 +9,7 @@ A DAM recording is a folder, usually the experiment's `data/`, holding:
 | File | What it is |
 |---|---|
 | `Monitor<N>.txt` | One per monitor, as DAMSystem writes it; `N` is the monitor's number. Tab-separated, 42 columns: the reading's index, date, time, status, five unused columns, light, then the movement counts of tubes 1 to 32. |
-| `dam_design.csv` | The design: which flies are in which tube. Columns `DAM` (the monitor's number) and `Channel` (the tube, 1 to 32), then one column per factor. One row per tube that holds a fly. |
+| `dam_design.csv` | The design: which flies are in which tube. Columns `DAM` (the monitor's number) and `Channel` (the tube, 1 to 32), then one column per factor. One row per tube that holds a fly, with a level of every factor. |
 
 ```
 DAM,Channel,Sex,Genotype
@@ -19,7 +19,8 @@ DAM,Channel,Sex,Genotype
 16,1,f,fic
 ```
 
-- A tube with no row in the design is **empty** and is not read.
+- Every tube that holds a fly has a level of **every** factor. Where a factor does not apply to a fly, give it a level that says so, such as `none`, and say what that level means in the About. A row with some factors blank and others filled is refused, naming the row, the tube and the factors.
+- A tube with no fly is **empty** and needs no level: leave it out of the design, or give it a row with every factor blank. An empty tube is not read.
 - The levels of each factor are listed in the order the rows first give them, as a workbook's Design sheet lists them. Put the control first if it should be the Reference Level.
 - A design file called `ExpDesign.csv`, the lab's older name for the same shape, is read when there is no `dam_design.csv`. `Monitor` is read as `DAM`, and column names ignore case.
 - Other files beside the monitors (notes, a spreadsheet) are not data files. A folder holding `Monitor<N>.txt` files is read as one recording, whatever else is in it.
@@ -32,7 +33,7 @@ The design belongs to the recording, not to pySurv's config, so any app that rea
 Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in the Hub). For a DAM recording, its **Design** tab is where the design is typed:
 
 1. **Factors and levels:** **Add factor**, then type its name and its levels, separated by commas, in the order they should be listed. Changing a level's name renames it in every tube that holds it.
-2. **Tubes:** choose a **Monitor**, set **Tubes** *from* and *to*, choose each factor's level beside them, and press **Assign**. **Empty** takes the flies out of those tubes. Each tube's levels can also be changed in its own row.
+2. **Tubes:** choose a **Monitor**, set **Tubes** *from* and *to*, choose each factor's level beside them, and press **Assign**. **Empty** marks those tubes empty: no fly, so no levels. Each tube's levels can also be changed in its own row, where `—` is a level not chosen yet. The last column says what each tube holds: *no fly (empty)*, *a fly*, or a fly that still needs a level (*a fly: choose Diet*). **Save** refuses a design while any fly still needs one.
 3. **Save** writes `dam_design.csv` beside the monitor files, and the `about:` section if you changed it.
 
 The About tab's factor rows follow the design as you type it. A design file that cannot be read is said on the tab and is never overwritten. Fix it by hand, or delete it to type the design again.

@@ -44,7 +44,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## D
 
-**DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per tube with its monitor, channel and a level of each factor. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`. → [DAM activity monitor recordings](help:dam-recordings)
+**DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per fly with its monitor, channel and a level of every factor (a level such as `none` where one does not apply). A tube with no fly is empty and needs no level. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`. → [DAM activity monitor recordings](help:dam-recordings)
 
 **DAM Recording** – A data source made of TriKinetics DAM monitor files (`Monitor<N>.txt`) in `data/`, read with `input.format: dam`. Each fly's death is found from when its movement stops. → [DAM activity monitor recordings](help:dam-recordings)
 

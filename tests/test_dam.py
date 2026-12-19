@@ -200,12 +200,31 @@ def test_the_lab_s_older_design_file_is_read_and_dam_design_comes_first(tmp_path
     assert dam.read_design(tmp_path).factors == {"Diet": ["sugar"]}
 
 
-def test_a_blank_level_is_none_and_blank_rows_are_skipped(tmp_path):
+def test_a_tube_with_every_factor_blank_is_empty_and_blank_rows_are_skipped(tmp_path):
+    """A tube with no fly needs no level: a row that gives none is an empty
+    tube, as is a tube with no row."""
     (tmp_path / "dam_design.csv").write_text(
-        "DAM,Channel,Sex,Diet,Unnamed: 4\n2,1,m,,\n2,2,f,sugar,\n,,,,\n")
+        "DAM,Channel,Sex,Diet,Unnamed: 4\n2,1,m,none,\n2,2,,,\n2,3,f,sugar,\n,,,,\n")
     design = dam.read_design(tmp_path)
-    assert design.factors == {"Sex": ["m", "f"], "Diet": ["sugar"]}
-    assert design.tubes == {(2, 1): ("m", None), (2, 2): ("f", "sugar")}
+    assert design.factors == {"Sex": ["m", "f"], "Diet": ["none", "sugar"]}
+    assert design.tubes == {(2, 1): ("m", "none"), (2, 3): ("f", "sugar")}
+
+
+def test_a_fly_with_a_blank_level_is_refused_naming_the_row_and_factor(tmp_path):
+    """Every fly has a level of every factor; where one does not apply, a
+    level such as none says so."""
+    (tmp_path / "dam_design.csv").write_text(
+        "DAM,Channel,Sex,Diet,Age\n2,1,m,sugar,5\n2,2,f,,\n")
+    with pytest.raises(dam.DamError) as caught:
+        dam.read_design(tmp_path)
+    assert "row 3: M2-02 has no level of Diet, Age" in str(caught.value)
+    assert "such as none" in str(caught.value)
+
+
+def test_an_empty_tube_listed_again_is_listed_twice(tmp_path):
+    (tmp_path / "dam_design.csv").write_text("DAM,Channel,Sex\n2,1,\n2,1,m\n")
+    with pytest.raises(dam.DamError, match="M2-01 is listed twice"):
+        dam.read_design(tmp_path)
 
 
 @pytest.mark.parametrize("text, words", [
@@ -214,7 +233,8 @@ def test_a_blank_level_is_none_and_blank_rows_are_skipped(tmp_path):
     ("DAM,Channel,Sex\n2,33,m\n", "channels 1 to 32"),
     ("DAM,Channel,Sex\n2,x,m\n", "whole numbers"),
     ("DAM,Channel,Sex\n2,1,m\n2,1,f\n", "M2-01 is listed twice"),
-    ("DAM,Channel,Sex\n", "lists no tube"),
+    ("DAM,Channel,Sex\n", "lists no fly"),
+    ("DAM,Channel,Sex\n2,1,\n", "lists no fly"),
 ])
 def test_a_design_file_that_cannot_be_read_says_which_row(tmp_path, text, words):
     (tmp_path / "dam_design.csv").write_text(text)
@@ -230,7 +250,7 @@ def test_no_design_file_says_where_to_make_one(tmp_path):
 def test_a_written_design_reads_back_the_same(tmp_path):
     design = dam.DamDesign({"Sex": ["m", "f"], "Diet": ["sugar", "yeast"]},
                            {(16, 2): ("f", "yeast"), (2, 1): ("m", "sugar"),
-                            (2, 3): ("m", None)})
+                            (2, 3): ("m", "sugar")})
     path = dam.write_design(tmp_path, design)
     assert path.name == "dam_design.csv"
     assert path.read_text().splitlines()[:2] == ["DAM,Channel,Sex,Diet", "2,1,m,sugar"]
@@ -246,6 +266,8 @@ def test_a_written_design_reads_back_the_same(tmp_path):
     ({"Sex": []}, {}, "no levels"),
     ({"Sex": ["m"]}, {(2, 1): ("f",)}, "not a level of Sex"),
     ({"Sex": ["m"]}, {(2, 40): ("m",)}, "channels 1 to 32"),
+    ({"Sex": ["m"], "Diet": ["none"]}, {(2, 1): ("m", None), (2, 2): ("m", None)},
+     r"2 tube\(s\) hold a fly but no level of Diet \(M2-01, M2-02\)"),
 ])
 def test_a_design_that_cannot_be_saved_is_refused(tmp_path, factors, tubes, words):
     with pytest.raises(dam.DamError, match=words):

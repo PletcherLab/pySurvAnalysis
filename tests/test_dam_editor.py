@@ -112,6 +112,40 @@ def test_renaming_a_level_renames_it_in_every_tube(editors, tmp_path):
     assert editor.design().tubes[(2, 5)] == ("m", None)
 
 
+def test_a_fly_needs_a_level_of_every_factor_and_an_empty_tube_none(editors, tmp_path,
+                                                                     warnings):
+    """Every tube is a fly with a level of every factor, or empty with none."""
+    from pysurvanalysis.apps.dam_design_editor import A_FLY, NO_FLY
+
+    write_recording(tmp_path / "R-1" / "data")
+    window = editors(tmp_path / "R-1")
+    editor = window.dam_editor
+    editor.add_factor("Diet", ["none", "sugar"])
+    assert editor.holds(2, 1) == f"{A_FLY}: choose Diet"
+    assert editor.holds(2, 20) == NO_FLY
+    assert "no level of Diet" in " ".join(editor.problems())
+    assert not window.save()
+    assert "no level of Diet" in warnings[0]
+    assert (tmp_path / "R-1" / "data" / "dam_design.csv").read_text().startswith(
+        "DAM,Channel,Sex,Genotype\n")                  # untouched
+
+    editor.assign(2, 1, 32, ["m", "fic", "none"])    # every tube a fly...
+    editor.assign(2, 20, 32, [None, None, None])     # ...then 20-32 empty
+    for monitor, channel in editor.design().tubes:
+        if monitor == 16:
+            editor.set_tube(16, channel, 2, "sugar")
+    assert editor.holds(2, 1) == A_FLY
+    assert editor.holds(2, 20) == NO_FLY
+    status = editor.tubes_table.item(19, editor.tubes_table.columnCount() - 1)
+    assert status.text() == NO_FLY
+    assert editor.problems() == []
+    assert window.save()
+    rows = (tmp_path / "R-1" / "data" / "dam_design.csv").read_text().splitlines()
+    assert rows[0] == "DAM,Channel,Sex,Genotype,Diet"
+    assert len(rows) == 1 + 19 + sum(1 for m, _ in TUBES if m == 16)
+    assert all(cell for row in rows for cell in row.split(","))   # no blank cell
+
+
 def test_a_design_with_something_to_fix_is_not_saved(editors, tmp_path, warnings):
     folder = _undesigned(tmp_path)
     window = editors(folder)

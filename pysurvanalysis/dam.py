@@ -171,8 +171,11 @@ class DamDesign:
     """Which flies are in which tube.
 
     *factors* is each factor's levels, in order. *tubes* maps
-    ``(monitor, channel)`` to the tube's level of each factor, in factor
-    order; a blank level is ``None``.
+    ``(monitor, channel)`` to the fly's level of each factor, in factor order.
+    A tube with no fly is **empty** and is not in *tubes*. A fly has a level
+    of every factor (one such as ``none`` where a factor does not apply); a
+    ``None`` is a level not chosen yet, which :meth:`problems` names and the
+    design file never holds.
     """
 
     factors: dict[str, list[str]] = field(default_factory=dict)
@@ -200,7 +203,7 @@ class DamDesign:
 
     def problems(self) -> list[str]:
         """What stops this design being saved or read: factor names, levels,
-        and tubes outside 1-32."""
+        tubes outside 1-32, and a fly with no level of a factor."""
         out: list[str] = []
         seen: set[str] = set()
         for name, levels in self.factors.items():
@@ -222,6 +225,7 @@ class DamDesign:
             if len(set(cleaned)) != len(cleaned):
                 out.append(f"Factor {text!r} lists a level twice.")
         names = self.factor_names
+        unchosen: dict[str, list[str]] = {}
         for (monitor, channel), levels in sorted(self.tubes.items()):
             where = chamber_id(monitor, channel)
             if not 1 <= channel <= CHANNELS:
@@ -232,8 +236,16 @@ class DamDesign:
                 out.append(f"{where}: {len(levels)} level(s) for {len(names)} factor(s).")
                 continue
             for name, level in zip(names, levels):
-                if level is not None and level not in self.factors[name]:
+                if level is None:
+                    unchosen.setdefault(name, []).append(where)
+                elif level not in self.factors[name]:
                     out.append(f"{where}: {level!r} is not a level of {name}.")
+        for name, where in unchosen.items():
+            shown = ", ".join(where[:6]) + (f" and {len(where) - 6} more"
+                                            if len(where) > 6 else "")
+            out.append(f"{len(where)} tube(s) hold a fly but no level of {name} "
+                       f"({shown}): give each one (a level such as none where {name} "
+                       f"does not apply), or mark the tube empty.")
         return out
 
 
@@ -242,8 +254,10 @@ def read_design(folder: str | Path) -> DamDesign:
 
     Factors are the columns after ``DAM`` and ``Channel`` (case ignored;
     ``Monitor`` is read as ``DAM``), their levels the values in the order the
-    rows first give them, as a workbook's Design sheet is read. Raises
-    :class:`DamError` naming the file and the rows to change.
+    rows first give them, as a workbook's Design sheet is read. A tube with
+    no row, or a row with every factor blank, is empty. Raises
+    :class:`DamError` naming the file and the rows to change, among them a
+    row with some factors blank and not others.
     """
     from .data_loader import read_csv
 
@@ -280,7 +294,8 @@ def design_from_table(raw: pd.DataFrame, source: str = DESIGN_FILENAME) -> DamDe
         raise DamError(f"{source}: has no factor columns — add one column per factor "
                        f"after {MONITOR_COLUMN} and {CHANNEL_COLUMN}.")
     factors: dict[str, list[str]] = {c: [] for c in factor_cols}
-    tubes: dict[tuple[int, int], tuple[str | None, ...]] = {}
+    tubes: dict[tuple[int, int], tuple[str, ...]] = {}
+    seen: set[tuple[int, int]] = set()
     problems: list[str] = []
     for i, row in enumerate(raw.to_dict("records"), start=2):
         texts = {c: str(row.get(c, "") or "").strip() for c in raw.columns}
@@ -296,23 +311,30 @@ def design_from_table(raw: pd.DataFrame, source: str = DESIGN_FILENAME) -> DamDe
             problems.append(f"row {i}: channel {channel} — a monitor has channels 1 "
                             f"to {CHANNELS}")
             continue
-        if (monitor, channel) in tubes:
-            problems.append(f"row {i}: {chamber_id(monitor, channel)} is listed twice")
+        where = chamber_id(monitor, channel)
+        if (monitor, channel) in seen:
+            problems.append(f"row {i}: {where} is listed twice")
             continue
-        levels = []
+        seen.add((monitor, channel))
+        blank = [c for c in factor_cols if not texts[c]]
+        if len(blank) == len(factor_cols):
+            continue                                    # an empty tube
+        if blank:
+            problems.append(f"row {i}: {where} has no level of {', '.join(blank)} — "
+                            f"give it one (such as none where it does not apply), or "
+                            f"leave every factor blank if the tube has no fly")
+            continue
         for c in factor_cols:
-            level = texts[c] or None
-            if level is not None and level not in factors[c]:
-                factors[c].append(level)
-            levels.append(level)
-        tubes[(monitor, channel)] = tuple(levels)
+            if texts[c] not in factors[c]:
+                factors[c].append(texts[c])
+        tubes[(monitor, channel)] = tuple(texts[c] for c in factor_cols)
     if problems:
         shown = "; ".join(problems[:5])
         more = f"; and {len(problems) - 5} more" if len(problems) > 5 else ""
         raise DamError(f"{source}: {shown}{more}.")
     if not tubes:
-        raise DamError(f"{source}: lists no tube — add one row per tube that holds "
-                       f"a fly.")
+        raise DamError(f"{source}: lists no fly — add one row per tube that holds "
+                       f"a fly, with a level of every factor.")
     return DamDesign(factors, tubes)
 
 
@@ -327,8 +349,9 @@ def _whole(text: str) -> int | None:
 
 
 def write_design(folder: str | Path, design: DamDesign) -> Path:
-    """Write *design* as ``dam_design.csv`` in *folder*, one row per tube in
-    monitor and channel order, and return its path. An older
+    """Write *design* as ``dam_design.csv`` in *folder*, one row per fly in
+    monitor and channel order (an empty tube has none, and no cell is
+    blank), and return its path. An older
     ``ExpDesign.csv`` is left as it is; ``dam_design.csv`` is read before it
     from now on. Raises :class:`DamError` for a design :meth:`DamDesign.problems`
     refuses."""
@@ -345,7 +368,7 @@ def write_design(folder: str | Path, design: DamDesign) -> Path:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow([MONITOR_COLUMN, CHANNEL_COLUMN, *design.factor_names])
         for (monitor, channel), levels in sorted(design.tubes.items()):
-            writer.writerow([monitor, channel, *("" if v is None else v for v in levels)])
+            writer.writerow([monitor, channel, *levels])
     os.replace(tmp, path)
     return path
 

@@ -54,6 +54,9 @@ A wide-format CSV needs `factor_names` (two of them) and either `factor_levels` 
 **`Chamber <id>: RawData records <n> deaths and censorings but its SampleSize is <s> …`** (log, report's Data quality section)
 More individuals were scored in that chamber than the Design sheet says were set up. The run uses the recorded count. Correct `SampleSize` or the RawData rows.
 
+**`dam_design.csv: row N: M2-05 has no level of Diet — give it one (such as none where it does not apply), or leave every factor blank if the tube has no fly.`**
+A DAM recording's design gives a fly a level of some factors and not others. Every fly needs a level of every factor; a factor that does not apply gets a level such as `none`. A tube with no fly is empty: every factor blank, or no row. Fix it in the Design tab of `pysurv-config`, or in the file. In the Design tab the same thing reads *N tube(s) hold a fly but no level of Diet*. See [DAM activity monitor recordings](help:dam-recordings).
+
 **`Chamber <id>: in RawData (<n> deaths and censorings) but not in the Design sheet …`** (log, report's Data quality section)
 RawData scores a chamber the Design sheet has no row for, so it has no treatment and its flies are not analysed. Add the chamber's row to the Design sheet, or correct the chamber number in RawData.
 

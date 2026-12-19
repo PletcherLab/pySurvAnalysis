@@ -189,8 +189,10 @@ recording's content fingerprint covers its design and the monitors it names.
 _Avoid_: DAM experiment type, activity file, TriKinetics workbook
 
 **DAM Design**:
-`dam_design.csv` beside a **DAM Recording**'s monitor files: one row per tube —
-`DAM`, `Channel`, then a level of each factor. It plays the part a workbook's
+`dam_design.csv` beside a **DAM Recording**'s monitor files: one row per fly —
+`DAM`, `Channel`, then a level of **every** factor (`none` where one does not
+apply; never a blank). A tube with no fly is **empty**: no row, or a row with
+every factor blank. It plays the part a workbook's
 Design sheet plays (ADR-0011: the design comes from the data source), and it
 belongs to the recording, not to pySurv's config, because other analyses of
 the same recording (activity, sleep) need it too. Typed in the **About

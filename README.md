@@ -54,7 +54,8 @@ found dead at the last reading at which it was still moving, by DAMSurvival's
 R rule (`input.death_detection`: `window_hours: 6`, `threshold: 3`). Which fly
 is in which tube is the recording's own `data/dam_design.csv` (`DAM`,
 `Channel`, then one column per factor), which `pysurv-config`'s Design tab
-types for you. A DAM starvation assay is a **Starvation** experiment, analysed
+types for you. Every fly has a level of every factor (`none` where one does
+not apply); a tube with no fly is marked empty and needs none. A DAM starvation assay is a **Starvation** experiment, analysed
 in hours ([ADR-0016](docs/adr/0016-dam-recordings-are-an-input.md)). Deaths are
 all this reads for now; activity and sleep are not analysed yet.
 
