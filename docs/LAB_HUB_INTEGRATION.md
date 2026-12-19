@@ -379,6 +379,21 @@ and "The `about:` section").
   workbook that is not filed is filed as a new run, as before; in an AI submission it is
   refused when the workbook lies outside the Project. Two members that name one run are
   refused, naming both, and nothing is written in a run filed already.
+- **DAM activity monitors** (2026-12-18, pySurv `104408b`, its ADR-0016): an input, not
+  yet a format LabData knows, so a DAM member is analysed but not filed until LabData's
+  request Part 18 is built. It was built on made-up monitor files only: the lab has no
+  sample yet. Its layout is pySurv's proposal and may change to meet LabData's:
+  - `data/Monitor<N>.txt`, DAMSystem's file (tab-separated, no header, 42 columns), N
+    the monitor's number; a tube's chamber ID is `M<monitor>-<channel, 2 digits>`, such
+    as `M2-05`;
+  - `data/dam_design.csv`: `DAM`, `Channel`, then one column per factor, one row per
+    tube with a fly. pySurv's About Editor writes it, and nothing else in `data/`. The R
+    code's `ExpDesign.csv` is read when there is none;
+  - `survival_config.yaml`: `input.format: dam` and `input.death_detection`
+    (`window_hours`, `threshold`). A DAM starvation assay is `experiment_type:
+    starvation`. `about:` is unchanged;
+  - the Run Summary records `death_detection` and `time_unit`. A DAM member's
+    `data_sha256` fingerprints the design and the monitor files together, not one file.
 
 ### Integration tests in this repository
 
