@@ -20,6 +20,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -29,7 +30,9 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -54,6 +57,10 @@ UNCHOSEN = "—"
 HOLDS_HEADER = "Tube holds"
 NO_FLY = "no fly (empty)"
 A_FLY = "a fly"
+#: Factor rows the table shows before it scrolls, and the Levels column's
+#: least width, so there is room to type a level more.
+FACTOR_ROWS_SHOWN = 6
+LEVELS_MIN_PX = 240
 
 
 def _levels_text(levels: list[str]) -> str:
@@ -125,15 +132,19 @@ class DamDesignEditor(QWidget):
                       "every tube that has it.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        ## As wide and as tall as its factors need, no more: it scrolls past
+        ## FACTOR_ROWS_SHOWN rows (:meth:`_fit_factors`).
         self.factors_table = QTableWidget(0, 2)
         self.factors_table.setHorizontalHeaderLabels(["Factor", "Levels"])
         self.factors_table.verticalHeader().setVisible(False)
-        header = self.factors_table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.factors_table.setMaximumHeight(180)
+        self.factors_table.horizontalHeader().setStretchLastSection(False)
+        self.factors_table.setSizeAdjustPolicy(
+            QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
+        self.factors_table.setSizePolicy(QSizePolicy.Policy.Maximum,
+                                         QSizePolicy.Policy.Maximum)
+        self.factors_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.factors_table.itemChanged.connect(self._on_factor_edited)
-        layout.addWidget(self.factors_table)
+        layout.addWidget(self.factors_table, 0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
         self.add_factor_button = QPushButton("Add factor")
         self.add_factor_button.setToolTip("Add a factor, then type its name and levels.")
@@ -231,6 +242,7 @@ class DamDesignEditor(QWidget):
         self.monitor_combo.clear()
         for monitor in self._monitors:
             self.monitor_combo.addItem(f"Monitor {monitor}", monitor)
+        _fit_combo(self.monitor_combo)
         self.monitor_combo.blockSignals(False)
         self._rebuild_tubes()
 
@@ -312,6 +324,27 @@ class DamDesignEditor(QWidget):
             self.factors_table.setItem(r, 0, QTableWidgetItem(name))
             self.factors_table.setItem(r, 1, QTableWidgetItem(_levels_text(levels)))
         self._showing = False
+        self._fit_factors()
+
+    def _fit_factors(self) -> None:
+        """The factors table as wide as its columns' text (Levels at least
+        :data:`LEVELS_MIN_PX`) and as tall as its rows, up to
+        :data:`FACTOR_ROWS_SHOWN` of them; past that it scrolls."""
+        table = self.factors_table
+        table.resizeColumnsToContents()
+        if table.columnWidth(1) < LEVELS_MIN_PX:
+            table.setColumnWidth(1, LEVELS_MIN_PX)
+        scrolls = table.rowCount() > FACTOR_ROWS_SHOWN
+        ## Always on while it scrolls, so the width counts the scroll bar
+        ## and no sideways one appears for want of it.
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn if scrolls
+                                         else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        rows = min(max(table.rowCount(), 1), FACTOR_ROWS_SHOWN)
+        height = (table.horizontalHeader().sizeHint().height()
+                  + rows * table.verticalHeader().defaultSectionSize()
+                  + 2 * table.frameWidth())
+        table.setMaximumHeight(height)
+        table.updateGeometry()
 
     def add_factor(self, name: str = "", levels: list[str] | None = None) -> None:
         """A factor more, its level of every tube blank."""
@@ -366,6 +399,7 @@ class DamDesignEditor(QWidget):
         name = name_item.text().strip() if name_item else ""
         levels = _split_levels(levels_item.text() if levels_item else "")
         self.set_factor(r, name, levels)
+        self._fit_factors()
 
     # -- tubes ---------------------------------------------------------------
 
@@ -378,12 +412,16 @@ class DamDesignEditor(QWidget):
         while self._assign_combos_row.count():
             widget = self._assign_combos_row.takeAt(0).widget()
             if widget is not None:
+                ## Hidden now: deleted only when the event loop comes round,
+                ## it would be drawn where it stood until then.
+                widget.hide()
                 widget.deleteLater()
         self._assign_combos = []
         for name, levels in self._factors:
             combo = QComboBox()
             combo.setToolTip(f"The level of {name or 'this factor'} to assign.")
             combo.addItems(levels)
+            _fit_combo(combo)
             self._assign_combos_row.addWidget(QLabel(f"{name}:"))
             self._assign_combos_row.addWidget(combo)
             self._assign_combos.append(combo)
@@ -408,6 +446,7 @@ class DamDesignEditor(QWidget):
                     combo.addItem(level, level)
                 at = combo.findData(levels[i]) if levels[i] is not None else 0
                 combo.setCurrentIndex(max(at, 0))
+                _fit_combo(combo)
                 combo.setEnabled(self._editable)
                 combo.currentIndexChanged.connect(
                     lambda _i, ch=channel, f=i, c=combo: self._on_tube_edited(ch, f, c))
@@ -494,6 +533,24 @@ class DamDesignEditor(QWidget):
         if problems:
             text += "\nTo fix before saving: " + " ".join(problems[:3])
         self.summary.setText(text)
+
+
+def _fit_combo(combo: QComboBox) -> QComboBox:
+    """*combo* as wide as its longest item, and its open list too, with no
+    empty check-mark column left of the text: the style's own list is only
+    as wide as the closed box, so it cut ``Monitor 40`` to ``Monitor 4``."""
+    combo.setItemDelegate(QStyledItemDelegate(combo))
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+    view = combo.view()
+    ## The text's own width, measured: the theme's item padding is not in
+    ## the view's size hint, so a margin is added for it on both sides.
+    text = max((view.fontMetrics().horizontalAdvance(combo.itemText(i))
+                for i in range(combo.count())), default=0)
+    width = text + 2 * view.frameWidth() + 32
+    if combo.count() > combo.maxVisibleItems():
+        width += view.verticalScrollBar().sizeHint().width()
+    view.setMinimumWidth(max(width, combo.sizeHint().width()))
+    return combo
 
 
 def _heading(text: str) -> QLabel:

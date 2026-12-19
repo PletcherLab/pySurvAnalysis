@@ -170,6 +170,13 @@ class _CloseWatcher(QObject):
         return False
 
 
+#: The Active group picker's first item, always there: no group, so no
+#: chamber is excluded. A group saved with no chambers has no row in
+#: remove_chambers.csv, so without it the picker could be empty, with nothing
+#: to choose for "exclude nothing".
+NO_GROUP_LABEL = "none: exclude no chambers"
+
+
 class HubWindow(QMainWindow):
     """The Hub. One selection, at most one loaded experiment, one open panel."""
 
@@ -837,7 +844,8 @@ class HubWindow(QMainWindow):
             "The Exclusion Groups found in this experiment's "
             "qc/remove_chambers.csv. Groups are created in the Chamber QC "
             "viewer (flag chambers, then Save Exclusions… under a name) — "
-            "setting a name no group carries excludes nothing.")
+            "setting a name no group carries excludes nothing. The first "
+            f"item, {NO_GROUP_LABEL!r}, is no group: every chamber is analysed.")
         row.addWidget(self._group_combo, 1)
         row.addWidget(HelpButton("exclusions"))
         card.add_body(row)
@@ -1993,14 +2001,16 @@ class HubWindow(QMainWindow):
         from .. import exclusions
 
         groups = exclusions.list_groups(self._experiment.directory)
+        self._group_combo.addItem(NO_GROUP_LABEL)
         self._group_combo.addItems(groups)
         if hint is not None:
             if groups:
                 hint.setText("")
             else:
                 hint.setText(
-                    "No groups yet — open the Chamber QC viewer, flag "
-                    "chambers, and Save Exclusions… under a name; it will be "
+                    "No group excludes any chamber yet, so every chamber is "
+                    "analysed. To leave some out, open the Chamber QC viewer, "
+                    "flag them, and Save Exclusions… under a name; it will be "
                     "listed here. (Long-format data has no chambers, and "
                     "then there is nothing to exclude.)")
         active = self._experiment.exclusion_group
@@ -2010,9 +2020,11 @@ class HubWindow(QMainWindow):
                 self._group_combo.setCurrentIndex(idx)
             else:
                 self._group_combo.setEditText(active)
+        else:
+            self._group_combo.setCurrentIndex(0)
         ## A name typed here that no saved group carries excludes NOTHING —
         ## warn beside the picker rather than let it look like a policy.
-        if active and groups and active not in groups and hint is not None:
+        if active and active not in groups and hint is not None:
             hint.setText(
                 f"The active group {active!r} is not in "
                 f"qc/remove_chambers.csv — it currently excludes no chambers.")
@@ -3178,6 +3190,8 @@ class HubWindow(QMainWindow):
             self._warn("Load an experiment first.")
             return
         group = self._group_combo.currentText().strip()
+        if group == NO_GROUP_LABEL:
+            group = ""
         ## From disk, not the cached raw_config: writing the copy the
         ## experiment was loaded with would undo any edit made since — a
         ## script saved in the Script Editor, say.

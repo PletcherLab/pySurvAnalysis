@@ -286,3 +286,38 @@ def test_a_design_file_of_another_kind_is_refused(tmp_path, name, words):
     path.write_text("not a design")
     with pytest.raises(dam.DamError, match=words):
         dam.read_design_file(path)
+
+
+def test_the_factors_table_is_only_as_big_as_its_factors(editors, tmp_path):
+    from PyQt6.QtCore import Qt
+
+    from pysurvanalysis.apps import dam_design_editor as ed
+
+    write_recording(tmp_path / "R-1" / "data")
+    window = editors(tmp_path / "R-1")
+    window.resize(1200, 850)
+    window.show()
+    table = window.dam_editor.factors_table
+    two_rows = table.maximumHeight()
+    assert table.sizeHint().width() < 600                   # not the window's width
+    assert table.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    for i in range(ed.FACTOR_ROWS_SHOWN):
+        window.dam_editor.add_factor(f"F{i}", ["a", "b"])
+    ## Taller with each factor up to FACTOR_ROWS_SHOWN rows, then it scrolls.
+    assert table.maximumHeight() > two_rows
+    assert table.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOn
+    rows_shown = table.maximumHeight()
+    window.dam_editor.add_factor("One more", ["a"])
+    assert table.maximumHeight() == rows_shown
+
+
+def test_a_dropdown_s_list_shows_each_monitor_whole(editors, tmp_path):
+    from PyQt6.QtWidgets import QStyledItemDelegate
+
+    write_recording(tmp_path / "R-1" / "data", extra_monitors=(140,))
+    combo = editors(tmp_path / "R-1").dam_editor.monitor_combo
+    ## No check-mark column before the text, and the list as wide as it.
+    assert type(combo.itemDelegate()) is QStyledItemDelegate
+    longest = max(combo.view().fontMetrics().horizontalAdvance(combo.itemText(i))
+                  for i in range(combo.count()))
+    assert combo.view().minimumWidth() > longest + 2 * combo.view().frameWidth()

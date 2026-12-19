@@ -786,3 +786,46 @@ def test_a_broken_plot_specs_file_is_said_not_raised(qapp, tmp_path, monkeypatch
         assert warned and "plot_specs.yaml" in warned[0]
     finally:
         hub.close()
+
+
+# ── the Active group picker always offers "exclude nothing" ───────────────
+
+def test_the_group_picker_always_offers_no_group(hub):
+    from pysurvanalysis.apps.hub import NO_GROUP_LABEL
+
+    _load(hub)
+    assert _groups(hub)[0] == NO_GROUP_LABEL
+    assert hub._group_combo.currentText() == NO_GROUP_LABEL
+    assert "every chamber is analysed" in hub._group_hint.text()
+
+
+def test_a_group_saved_with_no_chambers_leaves_none_to_choose(hub):
+    """Saving "default" with nothing excluded writes no row, so no group is
+    listed — and "exclude nothing" is still there to choose (Scott, DAM QC)."""
+    from pysurvanalysis import exclusions
+    from pysurvanalysis.apps.hub import NO_GROUP_LABEL
+
+    _load(hub)
+    exclusions.write_exclusions(hub._experiment.directory, "default", [])
+    hub._refresh_all()
+    assert _groups(hub) == [NO_GROUP_LABEL]
+    hub._group_combo.setCurrentIndex(0)
+    hub._action_set_exclusion_group()
+    assert "exclusions" not in cfgmod.load_config(hub._experiment.directory)
+    assert hub._experiment.exclusion_group is None
+
+
+def test_choosing_no_group_clears_an_active_one(hub):
+    from pysurvanalysis import exclusions
+    from pysurvanalysis.apps.hub import NO_GROUP_LABEL
+
+    _load(hub)
+    exclusions.write_exclusions(hub._experiment.directory, "strict", ["x"])
+    hub._refresh_all()
+    hub._group_combo.setEditText("strict")
+    hub._action_set_exclusion_group()
+    assert hub._experiment.exclusion_group == "strict"
+    assert hub._group_combo.currentText() == "strict"
+    hub._group_combo.setCurrentIndex(hub._group_combo.findText(NO_GROUP_LABEL))
+    hub._action_set_exclusion_group()
+    assert hub._experiment.exclusion_group is None

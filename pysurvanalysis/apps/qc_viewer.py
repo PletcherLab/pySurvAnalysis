@@ -860,7 +860,12 @@ class QcViewerWindow(QMainWindow):
             return
         QMessageBox.information(
             self, "Saved",
-            f"Saved {len(self._excluded)} chamber(s) to {path.name} (group '{group}').",
+            f"Saved {len(self._excluded)} chamber(s) to {path.name} (group '{group}')."
+            if self._excluded else
+            f"Group '{group}' now excludes no chambers, so every chamber is "
+            f"analysed. A group with no chambers leaves no row in {path.name}; "
+            f"on the Hub, the Active group 'none: exclude no chambers' means "
+            f"the same.",
         )
         self._fill_groups(group)
 
