@@ -374,6 +374,12 @@ and "The `about:` section").
   **Experiment type:** in the dialog **Initialize existing directory…** opens, and every
   member follows the Project's: when it loads, and in the check before a config is copied
   over a member (`Project.type_problems_for`, the Lab Hub's PW1).
+- **A Project's Data** (2026-12-19, pySurv `534def4`): **Data:**, under **Experiment
+  type:** in the Project dialog, is **DLife workbook** (the default) or **DAM monitor
+  files**, and **Initialize existing directory…** infers it from the members' data. **DAM
+  monitor files** writes `defaults.input.format: dam` in `project.yaml`, a new value of
+  the existing `defaults.input` section, and every member then reads its `data/` folder as
+  a DAM recording.
 - **Filed by LabData as an analysis of runs** (T26 step 8):
   `labdata file-project`, and so **Add Package Project...** and an AI submission of kind
   `analysis`, files a Project whose members' `data_file:` name runs' workbooks already
