@@ -6,13 +6,13 @@ in seconds and never depends on a workbook that might move.
 The shell's fixtures come from pyLabKit's plugin (``labkit.testing``): Qt
 offscreen and pyplot on Agg, one session ``qapp``, each test's own config
 folder (so the Hub's recent list never reaches the user's ``ui.json``), no AI
-keys, and the excepthook put back. pySurv adds one of its own: the windows a
-test leaves behind are deleted when it ends (``_delete_windows_left_behind``).
+keys, and the excepthook put back. The plugin also deletes the windows a test
+leaves behind when it ends (``delete_windows_left_behind``), which pySurv turns
+on for every test with ``usefixtures`` in ``pyproject.toml``.
 """
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -174,57 +174,3 @@ def analysed_project(tmp_path_factory):
     project = Project(root)
     results = {m.name: m.run_analysis() for m in project.members()}
     return project, results
-
-
-def _top_level_windows() -> list:
-    """The QApplication's top-level widgets; none when no test has used Qt."""
-    if "PyQt6.QtWidgets" not in sys.modules:
-        return []
-    from PyQt6.QtWidgets import QApplication
-
-    if QApplication.instance() is None:
-        return []
-    return QApplication.topLevelWidgets()
-
-
-@pytest.fixture(autouse=True)
-def _delete_windows_left_behind():
-    """Delete the windows a test made and left, once the test is over.
-
-    ``close()`` hides a window; it does not delete it, and the lambdas its
-    signals hold keep the Python object alive, so every Hub, Focus window and
-    editor a test made stayed until the QApplication went. Then PyQt deletes
-    each window Python still owns *while it walks sip's table of wrapped
-    objects*. Deleting a Hub runs Python code (its event filters, its slots)
-    that wraps new objects, sip reorganises the table under the walk, and the
-    walk reads freed memory: the suite ended in "Fatal Python error:
-    Segmentation fault" after every test had passed. Deleted here, one test at
-    a time, the windows go while nothing walks the table.
-
-    Only windows Python owns and this test made: a dialog with a parent goes
-    with its parent, and Qt's own (a tooltip) are Qt's. Addresses, not the
-    wrappers, are remembered, so the remembering keeps nothing alive.
-    """
-    before = _top_level_windows()
-    if before:
-        from PyQt6 import sip
-
-        known = {sip.unwrapinstance(w) for w in before}
-    else:
-        known = set()
-    del before
-    yield
-    after = _top_level_windows()
-    if not after:
-        return
-    from PyQt6 import sip
-    from PyQt6.QtCore import QCoreApplication, QEvent
-
-    left = [w for w in after
-            if sip.unwrapinstance(w) not in known and sip.ispyowned(w)]
-    del after
-    for window in left:
-        window.close()
-        window.deleteLater()
-    del left
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
