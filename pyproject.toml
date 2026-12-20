@@ -65,6 +65,9 @@ pysurv-config = "pysurvanalysis.apps.config_editor:main"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# pyLabKit's fixture (labkit.testing): the windows a test leaves behind are
+# deleted when it ends, or the suite can end in a segmentation fault.
+usefixtures = ["delete_windows_left_behind"]
 filterwarnings = [
     "ignore::DeprecationWarning",
     "ignore::UserWarning",
