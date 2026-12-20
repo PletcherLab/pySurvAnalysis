@@ -1097,16 +1097,27 @@ class FocusOutputs:
     cannot disagree about a filename.
     """
 
+    #: Whether the Markdown report carries its member's name as the PDF does.
+    _md_by_member = False
+
     def __init__(self, analysis_dir: str | Path, focus: Focus | str):
         self.slug = focus.slug if isinstance(focus, Focus) else slugify(str(focus))
         self._set_root(Path(analysis_dir) / self.slug)
 
     @classmethod
-    def at(cls, root: str | Path, focus: Focus | str) -> "FocusOutputs":
+    def at(cls, root: str | Path, focus: Focus | str, *,
+           by_member: bool = False) -> "FocusOutputs":
         """The layout rooted at an explicit directory (a caller-chosen
-        ``output_dir``), files still carrying the Focus's name."""
+        ``output_dir``), files still carrying the Focus's name.
+
+        *by_member* names the Markdown report after its member too,
+        ``<member>_report_<focus>.md`` with its ``_figures/`` beside it, as
+        the PDF always is: one folder collecting several members' reports
+        kept only the last member's Markdown, every member's default Focus
+        being called ``Unfiltered``."""
         out = cls.__new__(cls)
         out.slug = focus.slug if isinstance(focus, Focus) else slugify(str(focus))
+        out._md_by_member = by_member
         out._set_root(Path(root))
         return out
 
@@ -1139,7 +1150,8 @@ class FocusOutputs:
         return self.root / self.name("run_summary", ".json")
 
     def report(self, experiment_name: str, suffix: str) -> Path:
-        stem = "report" if suffix == ".md" else f"{experiment_name}_report"
+        by_member = suffix != ".md" or self._md_by_member
+        stem = f"{experiment_name}_report" if by_member else "report"
         return self.root / self.name(stem, suffix)
 
 

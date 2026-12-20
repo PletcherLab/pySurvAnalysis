@@ -17,7 +17,7 @@ from typing import Any
 
 from labkit.ui.theme import Category
 
-from .spec import Action, ParamSpec, ProjectRunContext, RunContext
+from .spec import Action, ParamSpec, ProjectRunContext, RunContext, step_problems
 
 
 def _parse_list(value: Any) -> list[str]:
@@ -26,6 +26,31 @@ def _parse_list(value: Any) -> list[str]:
     if isinstance(value, (list, tuple)):
         return [str(v).strip() for v in value if str(v).strip()]
     return [v.strip() for v in str(value).split(",") if v.strip()]
+
+
+def provider_choices() -> tuple[str, ...]:
+    """The AI providers a step may name: blank (the first one set up), then
+    each of pyLabKit's (``labkit.ai.PROVIDERS``) by name, so a provider the
+    library gains is offered here too, never a list typed in."""
+    import labkit.ai
+
+    return ("", *(provider.name for provider in labkit.ai.PROVIDERS))
+
+
+def single_script(scripts: list, name: str, where: str, level: str) -> dict | None:
+    """The one script in *scripts* called *name*; ``None`` when none is.
+
+    Two of one name raise ``ValueError`` naming *where* they are: which one
+    ran depended on the level — a Project Script the last, an Experiment
+    Script the first — and nothing said there were two (decision 3 of the Lab
+    Hub's batch plan). *level* is ``"Project"`` or ``"Experiment"``.
+    """
+    named = [s for s in scripts if s.get("name") == name]
+    if len(named) > 1:
+        raise ValueError(
+            f"{where} has two {level} Scripts named {name!r}: rename one in the "
+            f"Script Editor, so a run does not pick one by its place in the file.")
+    return named[0] if named else None
 
 
 # ---------------------------------------------------------------------------
@@ -44,47 +69,95 @@ def _exec_validate_project(_params: dict, ctx: ProjectRunContext) -> None:
 
 
 def _exec_run_in_experiments(params: dict, ctx: ProjectRunContext) -> None:
+    """Run the named Experiment Script in each member, continue-on-error.
+
+    Every member's script is found and checked before the first runs: a
+    script that cannot run stops the step (ADR-0002) before an hour of
+    analysis, not after. A member that cannot be read or whose type is
+    unknown fails alone, named. A **Blocked** member, as the Batch Preflight
+    lists it (no data, a config that is not YAML, …), is not run, and is
+    reported rather than counted as a failure: the Batch already counts it as
+    not analysed. The line closing the step counts this step's members only.
+    """
     from . import actions as experiment_actions
+    from ..domain import layout
 
     name = str(params.get("script") or "").strip()
     if not name:
         raise RuntimeError("run_in_experiments: no script named.")
     only = set(_parse_list(params.get("only")))
+    try:
+        ## Two central scripts of one name refuse every member alike: said
+        ## once, before any of them runs.
+        single_script(ctx.project.experiment_scripts(), name,
+                      f"{ctx.project.name}'s experiment_scripts:", "Experiment")
+    except ValueError as exc:
+        raise RuntimeError(f"run_in_experiments: {exc}") from None
 
     members = [m for m in ctx.project.members() if not only or m.name in only]
+    failed: list[str] = []
     unknown = only - {m.name for m in ctx.project.members()}
     for missing in sorted(unknown):
         ctx.log(f"  {missing}: not a member of this Project — skipped.")
-        ctx.failures.append(missing)
+        failed.append(missing)
     if not members:
         ctx.log("run_in_experiments: no members to run.")
+        ctx.failures.extend(failed)
         return
 
+    layouts = {m.name: m for m in layout.members_in(ctx.project.directory)}
+    not_run: list[str] = []
+    runs: list[tuple] = []
     for member in members:
         prefix = f"  [{member.name}] "
-        steps = resolve_experiment_script(member, ctx.project, name)
+        where = layouts.get(member.name)
+        if where is not None and where.blocked:
+            ctx.log(f"{prefix}not run — {where.describe()}")
+            not_run.append(f"{member.name} ({where.status})")
+            continue
+        try:
+            steps = resolve_experiment_script(member, ctx.project, name)
+            member_type = member.type
+        except ValueError as exc:
+            ## An unknown experiment_type, two scripts of one name: this
+            ## member's, so the others still run.
+            ctx.log(f"{prefix}FAILED: {exc}")
+            failed.append(member.name)
+            continue
         if steps is None:
             ctx.log(f"{prefix}no Experiment Script named {name!r} — skipped.")
-            ctx.failures.append(member.name)
+            failed.append(member.name)
             continue
-        problems = experiment_actions.validate_steps(steps, member.type)
+        problems = experiment_actions.validate_steps(steps, member_type)
         if problems:
             # ADR-0002: a hard error, and the Project's run stops here rather
             # than producing a report that looks complete.
+            ctx.failures.extend(failed)
             raise RuntimeError(
                 f"{member.name}: script {name!r} cannot run as a "
-                f"{member.type.label}:\n  - " + "\n  - ".join(problems)
+                f"{member_type.label}:\n  - " + "\n  - ".join(problems)
             )
+        runs.append((member, steps, prefix))
+
+    for member, steps, prefix in runs:
         try:
             run_experiment_script(member, steps,
                                   log=lambda m, p=prefix: ctx.log(f"{p}{m}"))
         except Exception as exc:  # noqa: BLE001 - continue-on-error across members
             ctx.log(f"{prefix}FAILED: {exc}")
-            ctx.failures.append(member.name)
+            failed.append(member.name)
 
-    done = len(members) - len([f for f in ctx.failures if f in
-                               {m.name for m in members}])
-    ctx.log(f"run_in_experiments({name}): {done}/{len(members)} member(s) completed.")
+    ctx.failures.extend(failed)
+    ## This step's members only: ctx.failures holds every step's, and a
+    ## second step that ran everywhere said 0/2 after a first that failed.
+    failed_here = sorted({n for n in failed if n in {m.name for m in members}})
+    done = len(members) - len(failed_here) - len(not_run)
+    line = f"run_in_experiments({name}): {done}/{len(members)} member(s) completed"
+    if failed_here:
+        line += f"; failed: {', '.join(failed_here)}"
+    if not_run:
+        line += f"; not run: {', '.join(not_run)}"
+    ctx.log(line + ".")
 
 
 def _exec_render_publication_figures(params: dict, ctx: ProjectRunContext) -> None:
@@ -195,7 +268,7 @@ PROJECT_ACTIONS: dict[str, Action] = {
         category=Category.SCRIPTS,
         icon_name="script",
         params=(
-            ParamSpec("script", "string", "Experiment script name"),
+            ParamSpec("script", "string", "Experiment script name", required=True),
             ParamSpec("only", "list", "Only these members (blank = all)"),
         ),
         execute_fn=_exec_run_in_experiments,
@@ -242,7 +315,7 @@ PROJECT_ACTIONS: dict[str, Action] = {
             ParamSpec("with_narrative", "bool", "Include AI narrative",
                       default=False),
             ParamSpec("provider", "choice", "Narrative provider", default="",
-                      choices=("", "anthropic", "openai"),
+                      choices=provider_choices(),
                       enabled_when="with_narrative"),
         ),
         execute_fn=_exec_project_report,
@@ -259,7 +332,7 @@ PROJECT_ACTIONS: dict[str, Action] = {
         icon_name="ai",
         params=(
             ParamSpec("provider", "choice", "Provider", default="",
-                      choices=("", "anthropic", "openai")),
+                      choices=provider_choices()),
         ),
         execute_fn=_exec_generate_ai_narrative,
     ),
@@ -422,16 +495,21 @@ def resolve_experiment_script(member, project, name: str) -> list[dict] | None:
     Hub's Experiment scripts card — because two rules meant the same name ran
     one recipe from the Hub and another in a Batch Run. *project* may be
     ``None`` for a standalone Experiment Directory.
+
+    Raises ``ValueError`` when the place the name resolves from holds two
+    scripts of that name (:func:`single_script`).
     """
     if project is not None:
-        for script in project.experiment_scripts():
-            if script.get("name") == name:
-                return list(script.get("steps") or [])
+        script = single_script(project.experiment_scripts(), name,
+                               f"{project.name}'s experiment_scripts:", "Experiment")
+        if script is not None:
+            return list(script.get("steps") or [])
     from ..domain import config as cfgmod
 
-    for script in cfgmod.scripts_of(member.raw_config, "scripts"):
-        if script.get("name") == name:
-            return list(script.get("steps") or [])
+    script = single_script(cfgmod.scripts_of(member.raw_config, "scripts"), name,
+                           f"{member.name}'s {cfgmod.CONFIG_FILENAME}", "Experiment")
+    if script is not None:
+        return list(script.get("steps") or [])
     steps = BUILTIN_EXPERIMENT_SCRIPTS.get(name)
     return list(steps) if steps else None
 
@@ -439,6 +517,15 @@ def resolve_experiment_script(member, project, name: str) -> list[dict] | None:
 # ---------------------------------------------------------------------------
 # Running
 # ---------------------------------------------------------------------------
+
+def _close_figure(_title: str, figure: Any) -> None:
+    """Where a quick-look figure goes when nobody is watching: closed, since
+    pyplot holds every figure it made until it is (12 were left open after
+    four steps in three members)."""
+    import matplotlib.pyplot as plt
+
+    plt.close(figure)
+
 
 def _split_at_bridge(steps: list[dict]) -> tuple[list[dict], dict | None, list[dict]]:
     """``(before, run_in_focuses step or None, after)``."""
@@ -511,7 +598,7 @@ def run_experiment_script(experiment, steps, log=None, figure=None,
         project_dir=experiment.directory,
         experiment=experiment,
         log=emit,
-        figure=figure or (lambda _t, _f: None),
+        figure=figure or _close_figure,
         assume_censored=experiment.type.resolve_assume_censored(experiment.config),
         exclusion_group=experiment.exclusion_group,
     )
@@ -539,7 +626,18 @@ def run_experiment_script(experiment, steps, log=None, figure=None,
 
     ctx.focus = focus if bridge is not None else None
     for i, step in enumerate(before, 1):
-        _run(step, i)
+        ## The same rule as after the bridge: a step that does not apply here
+        ## is said and skipped, and a Blocked Focus is said and stops these
+        ## steps. Either used to end the whole script.
+        try:
+            _run(step, i)
+        except NotApplicable as exc:
+            emit(f"  Not applicable — {registry[step['action']].title}: {exc.reason}")
+        except BlockedFocusError as exc:
+            emit(f"  Focus {exc.focus.name!r}: BLOCKED")
+            for reason in exc.reasons:
+                emit(f"    - {reason}")
+            break
 
     offset = len(before) + (1 if bridge is not None else 0)
     failed: dict[str, str] = {}
@@ -606,20 +704,16 @@ def run_script(project, steps, log=None, figure=None) -> ProjectRunContext:
         params = {k: v for k, v in step.items() if k != "action"}
         action.execute(params, ctx)
     if ctx.failures:
-        emit(f"Completed with {len(ctx.failures)} member failure(s): "
-             f"{', '.join(sorted(set(ctx.failures)))}")
+        ## Each member once, however many steps it failed in.
+        names = sorted(set(ctx.failures))
+        emit(f"Completed with {len(names)} member failure(s): {', '.join(names)}")
     return ctx
 
 
 def validate_project_steps(steps) -> list[str]:
-    problems: list[str] = []
-    for i, step in enumerate(steps or [], 1):
-        key = (step or {}).get("action")
-        if not key:
-            problems.append(f"Step {i} has no action.")
-        elif key not in PROJECT_ACTIONS:
-            problems.append(
-                f"Step {i} uses project action {key!r}, which does not exist. "
-                f"Available: {', '.join(sorted(PROJECT_ACTIONS))}."
-            )
-    return problems
+    """Problems that must stop a Project Script before its first step: the
+    experiment level's check (:func:`~.spec.step_problems`), over the
+    Project registry."""
+    return step_problems(steps, PROJECT_ACTIONS, lambda i, key: (
+        f"Step {i} uses project action {key!r}, which does not exist. "
+        f"Available: {', '.join(sorted(PROJECT_ACTIONS))}."))

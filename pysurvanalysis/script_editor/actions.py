@@ -12,7 +12,7 @@ from typing import Any
 from labkit.ui.theme import Category
 
 from ..plotting import SMOOTHED_HAZARD_SIGMA
-from .spec import Action, ParamSpec, ProjectRunContext, RunContext  # noqa: F401
+from .spec import Action, ParamSpec, ProjectRunContext, RunContext, step_problems  # noqa: F401
 
 
 # ---------------------------------------------------------------------------
@@ -217,7 +217,20 @@ def _exec_apply_exclusions(params: dict, ctx: RunContext) -> None:
         raise RuntimeError("apply_exclusions: no experiment directory in context")
     group = str(params.get("group") or "default").strip()
     chambers = exclusions.chambers_for_group(directory, group, strict=True)
+    ## A group the file does not hold is a mistyped name, not an empty group:
+    ## recorded, it excluded nothing yet renamed the run ("base + typo") and
+    ## marked its results Out of Date.
+    groups = exclusions.list_groups(directory)
+    if group not in groups:
+        raise RuntimeError(
+            f"apply_exclusions: no Exclusion Group named {group!r} in "
+            f"{exclusions.read_path(directory).name} "
+            f"({'groups: ' + ', '.join(groups) if groups else 'it holds none'}).")
     ctx.excluded_chambers = (ctx.excluded_chambers or set()) | chambers
+    ## Whatever was computed from the frame before (life tables a figure step
+    ## cached, an analysis) no longer describes it.
+    ctx.lifetables = None
+    ctx.result = None
     if group not in ctx.script_groups:
         ctx.script_groups.append(group)
     ctx.exclusion_group = applied_exclusion_group(ctx)
@@ -237,16 +250,25 @@ def _exec_apply_exclusions(params: dict, ctx: RunContext) -> None:
             ctx.log(f"  dropped {int((~keep).sum())} rows from in-memory data.")
 
 
+def _text(value: Any) -> str:
+    """A text setting as text: YAML reads a level written ``2.5`` as a number."""
+    return "" if value is None else str(value).strip()
+
+
 def _exec_filter(params: dict, ctx: RunContext) -> None:
     _require_data(ctx, "filter")
-    factor = (params.get("factor") or "").strip()
-    value = (params.get("value") or "").strip()
+    factor = _text(params.get("factor"))
+    value = _text(params.get("value"))
     if not factor:
         raise RuntimeError("filter: 'factor' is required")
     if factor not in ctx.data.columns:
         raise RuntimeError(f"filter: unknown column {factor!r}")
     before = len(ctx.data)
     ctx.data = ctx.data[ctx.data[factor].astype(str) == value].reset_index(drop=True)
+    ## Life tables a figure step cached, and an analysis, were of the frame
+    ## before the filter: a later figure drew them, beside a test of this one.
+    ctx.lifetables = None
+    ctx.result = None
     ctx.log(f"filter: kept {len(ctx.data)}/{before} rows where {factor}={value!r}")
 
 
@@ -417,37 +439,99 @@ def _exec_parametric(_params: dict, ctx: RunContext) -> None:
         ctx.log("Best model: " + "; ".join(f"{t}: {m}" for t, m in best.items()))
 
 
+def _qc_frame(ctx: RunContext) -> tuple:
+    """``(frame, excluded)`` for the chamber QC overlay: every chamber of the
+    treatments in ``ctx.data``, excluded ones included, and the ids of those
+    excluded — the config's Exclusion Group and the workbook's ChamberFlags,
+    with whatever this script's ``apply_exclusions`` steps added.
+
+    The QC Viewer's frame (``load(apply_exclusions=False)``): ``ctx.data``
+    has lost the excluded chambers already, so marking them there marked
+    nothing. A chamber an earlier ``filter`` step dropped stays out, unless
+    it is one of the excluded.
+    """
+    from ..domain.focus import norm_chamber
+
+    script_excluded = {norm_chamber(c) for c in ctx.excluded_chambers or ()}
+    if ctx.experiment is None:
+        return ctx.data, script_excluded
+    frame, _factors = ctx.experiment.load(focus=ctx.focus, apply_exclusions=False)
+    excluded = {norm_chamber(c) for c in ctx.experiment.all_excluded_chambers()}
+    excluded |= script_excluded
+    kept = {norm_chamber(c) for c in ctx.data["chamber"]} | excluded
+    treatments = {str(t) for t in ctx.data["treatment"].unique()}
+    keep = (frame["chamber"].map(norm_chamber).isin(kept)
+            & frame["treatment"].astype(str).isin(treatments))
+    return frame[keep].reset_index(drop=True), excluded
+
+
+def _tube_overlay(tubes: list, excluded: set, treatment: str):
+    """A treatment's DAM tubes, one small movement trace each with its death
+    marked, an excluded tube shaded and titled so: what the QC Viewer shows
+    for a recording whose every chamber is one fly (ADR-0017)."""
+    import matplotlib.pyplot as plt
+
+    from .. import activity_plots
+    from ..domain.focus import norm_chamber
+
+    cols = max(1, min(8, len(tubes)))
+    rows = max(1, -(-len(tubes) // cols))
+    fig, axes = plt.subplots(rows, cols, squeeze=False,
+                             figsize=(2.6 * cols, 1.5 * rows + 0.6))
+    for ax in axes.flat[len(tubes):]:
+        ax.set_visible(False)
+    for ax, tube in zip(axes.flat, tubes):
+        activity_plots.draw_tube(ax, tube, compact=True)
+        out = norm_chamber(tube.chamber) in excluded
+        ax.set_facecolor("#fee2e2" if out else "white")
+        ax.set_title(f"{tube.chamber}{' — excluded' if out else ''}", fontsize=7,
+                     color="#dc2626" if out else "black")
+    fig.suptitle(f"{treatment} — movement of each tube", fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
 def _exec_chamber_qc(params: dict, ctx: RunContext) -> None:
-    from .. import lifetable, plotting
+    """Every chamber of each treatment, the excluded ones marked
+    (:func:`_qc_frame`). A DAM recording draws each tube's movement trace,
+    since a chamber of one fly has a survival curve of one step."""
+    from .. import lifetable, plotting, statistics
+    from ..domain.focus import norm_chamber
 
     _require_data(ctx, "chamber_overlay_qc")
     if "chamber" not in ctx.data.columns:
         ctx.log("chamber_overlay_qc: data has no chamber column — skipping.")
         return
-    treatment = (params.get("treatment") or "").strip()
-    pcl = lifetable.compute_lifetables_per_chamber(ctx.data)
-    label = _figure_options(ctx)["time_label"]
-    if not treatment:
-        ## In the Focus's display order, as every other figure — not
-        ## alphabetical.
-        from .. import statistics
+    frame, excluded = _qc_frame(ctx)
+    ## In the Focus's display order, as every other figure — not alphabetical.
+    present = {str(t) for t in frame["treatment"].unique()}
+    treatments = [t for t in statistics.treatment_order(frame) if str(t) in present]
+    wanted = _text(params.get("treatment"))
+    if wanted:
+        treatments = [wanted]
 
-        present = {str(t) for t in pcl["treatment"].unique()}
-        treatments = [t for t in statistics.treatment_order(ctx.data)
-                      if str(t) in present]
+    data_file = ctx.experiment.data_file() if ctx.experiment is not None else None
+    if data_file is not None and data_file.is_dir():
+        from .. import dam
+        from ..domain import config as cfgmod
+
+        tubes, _notes = dam.tubes(data_file, detection=cfgmod.input_options(
+            ctx.experiment.config).get(dam.DETECTION_KEY))
         for t in treatments:
-            ctx.figure(
-                f"QC chamber overlay: {t}",
-                plotting.plot_chamber_overlay_km(
-                    pcl, t, excluded_chambers=ctx.excluded_chambers,
-                    time_label=label),
-            )
-    else:
+            chambers = frame.loc[frame["treatment"].astype(str) == str(t), "chamber"]
+            flies = sorted((tubes[str(c)] for c in chambers if str(c) in tubes),
+                           key=lambda tube: (tube.monitor, tube.channel))
+            ctx.figure(f"QC chamber overlay: {t}", _tube_overlay(flies, excluded, t))
+        return
+
+    pcl = lifetable.compute_lifetables_per_chamber(frame)
+    marked = {c for c in pcl["chamber"].unique() if norm_chamber(c) in excluded}
+    label = _figure_options(ctx)["time_label"]
+    for t in treatments:
         ctx.figure(
-            f"QC chamber overlay: {treatment}",
+            f"QC chamber overlay: {t}",
             plotting.plot_chamber_overlay_km(
-                pcl, treatment, excluded_chambers=ctx.excluded_chambers,
-                time_label=label),
+                pcl, t, excluded_chambers=marked, time_label=label),
         )
 
 
@@ -493,9 +577,11 @@ def _exec_render_publication_figures(params: dict, ctx: RunContext) -> None:
 
 
 def _report_copy(result, directory) -> dict:
-    """Write *result*'s report into *directory* as well, named as in its
-    Focus's folder (``report_<focus>.md``, ``<member>_report_<focus>.pdf``)
-    so several Focuses can share one folder."""
+    """Write *result*'s report into *directory* as well, every file named by
+    its member and its Focus (``<member>_report_<focus>.md`` and ``.pdf``),
+    so several members and Focuses can share one folder. The Markdown copy
+    used to be ``report_<focus>.md``, and a central Experiment Script writing
+    every member's report into one folder left the last member's alone."""
     import copy
     from pathlib import Path
 
@@ -504,7 +590,7 @@ def _report_copy(result, directory) -> dict:
 
     moved = copy.copy(result)
     if getattr(result, "focus", None) is not None:
-        moved.outputs = FocusOutputs.at(Path(directory), result.focus)
+        moved.outputs = FocusOutputs.at(Path(directory), result.focus, by_member=True)
     return report_builder.write_experiment_report(moved, Path(directory))
 
 
@@ -518,17 +604,22 @@ def _exec_report(params: dict, ctx: RunContext) -> None:
     out = str(params.get("output_dir") or "").strip() or None
     if ctx.experiment is not None:
         results = []
+        failed: dict = {}
         if ctx.result is None:
             experiment, extra = applied_experiment(ctx)
-            targets = ([ctx.focus] if ctx.focus is not None
-                       else ctx.experiment.focuses())
-            for focus in targets:
-                result = experiment.run_analysis(
-                    focus=focus, log=ctx.log, extra_excluded=extra)
-                ctx.log(f"Report: {result.output_dir}")
-                results.append(result)
-            if ctx.focus is not None and results:
+            if ctx.focus is not None:
+                results.append(experiment.run_analysis(
+                    focus=ctx.focus, log=ctx.log, extra_excluded=extra))
                 ctx.result = results[-1]
+            else:
+                ## Every Focus, by run_analysis's own rule: a Blocked Focus is
+                ## said and skipped, and one that fails does not stop the
+                ## others. One Blocked Focus used to end the whole script.
+                outcome = experiment.run_all(log=ctx.log, extra_excluded=extra)
+                results = list(outcome["results"].values())
+                failed = outcome["failed"]
+            for result in results:
+                ctx.log(f"Report: {result.output_dir}")
         else:
             report_builder.write_experiment_report(
                 ctx.result, ctx.result.output_dir, log=ctx.log)
@@ -539,6 +630,8 @@ def _exec_report(params: dict, ctx: RunContext) -> None:
                 written = _report_copy(result, out)
                 for path in written.values():
                     ctx.log(f"  also written to {path}")
+        if failed:
+            raise RuntimeError("; ".join(f"{n}: {m}" for n, m in failed.items()))
         return
 
     if ctx.project_dir is None:
@@ -585,8 +678,8 @@ POOL: dict[str, Action] = {
         category=Category.LOAD,
         icon_name="filter",
         params=(
-            ParamSpec("factor", "factor", "Factor"),
-            ParamSpec("value", "string", "Value"),
+            ParamSpec("factor", "factor", "Factor", required=True),
+            ParamSpec("value", "string", "Value", required=True),
         ),
         execute_fn=_exec_filter,
     ),
@@ -705,6 +798,8 @@ POOL: dict[str, Action] = {
             ParamSpec("tau", "float", "τ (in the time unit, 0 = auto)", default=0.0, min=0.0, max=1e6),
         ),
         execute_fn=_exec_rmst,
+        ## Older scripts carry it (script-actions.md says so): let through.
+        retired=("include_interactions",),
     ),
     "parametric_aft": Action(
         key="parametric_aft",
@@ -718,7 +813,10 @@ POOL: dict[str, Action] = {
     "chamber_overlay_qc": Action(
         key="chamber_overlay_qc",
         title="Chamber QC overlay",
-        description="Per-chamber KM overlay (one figure per treatment).",
+        description=(
+            "Per-chamber KM overlay, one figure per treatment, with every "
+            "excluded chamber drawn and marked. For a DAM recording, each "
+            "tube's movement trace, as the QC Viewer shows it."),
         category=Category.QC,
         icon_name="chamber",
         params=(
@@ -851,23 +949,19 @@ def validate_steps(steps, exp_type=None) -> list[str]:
     """Problems that must stop a run before its first step executes.
 
     Unknown actions are a hard error rather than a skip: a silently skipped
-    analysis step produces a report that looks complete and is not.
+    analysis step produces a report that looks complete and is not. So is
+    everything else decision 3 of the Lab Hub's batch plan lists
+    (:func:`~pysurvanalysis.script_editor.spec.step_problems`): a misspelt
+    setting used to be dropped without a word, and a wrong value failed only
+    when its step was reached.
     """
     registry = registry_for(exp_type)
     label = getattr(exp_type, "label", "Standard Lifespan")
-    problems: list[str] = []
-    bridges = 0
-    for i, step in enumerate(steps or [], 1):
-        key = (step or {}).get("action")
-        if not key:
-            problems.append(f"Step {i} has no action.")
-        elif key not in registry:
-            problems.append(
-                f"Step {i} uses action {key!r}, which a {label} does not provide. "
-                f"Available: {', '.join(sorted(registry))}."
-            )
-        elif key == "run_in_focuses":
-            bridges += 1
+    problems = step_problems(steps, registry, lambda i, key: (
+        f"Step {i} uses action {key!r}, which a {label} does not provide. "
+        f"Available: {', '.join(sorted(registry))}."))
+    bridges = sum(1 for step in (steps if isinstance(steps, (list, tuple)) else ())
+                  if isinstance(step, dict) and step.get("action") == "run_in_focuses")
     if bridges > 1:
         problems.append(
             "run_in_focuses appears more than once; it repeats everything "
