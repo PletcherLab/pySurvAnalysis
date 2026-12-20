@@ -391,11 +391,14 @@ and "The `about:` section").
   workbook that is not filed is filed as a new run, as before; in an AI submission it is
   refused when the workbook lies outside the Project. Two members that name one run are
   refused, naming both, and nothing is written in a run filed already.
-- **DAM activity monitors** (2026-12-18, pySurv `104408b`, its ADR-0016): an input, not
-  yet a format LabData knows, so a DAM member is analysed but not filed until LabData's
-  request Part 18 is built. It was built on made-up monitor files, and since 2026-12-19
-  pySurv reads the lab's first real recording unchanged (six monitors, 30-second
-  readings). Its layout is pySurv's proposal and may change to meet LabData's:
+- **DAM activity monitors** (2026-12-18, pySurv `104408b`, its ADR-0016). pySurv reads
+  the lab's first real recording unchanged (six monitors, 30-second readings), as well as
+  the made-up files it was built on. Since 2026-12-19 LabData files a described DAM
+  recording as a run of assay `dam` with **New run from a folder** (decision CT, step 1,
+  labdata `04ada90`; `specs/SOURCE_FORMATS.md`, "DAM recording"), one unit per tube. A
+  pySurv analysis of DAM runs is step 2, still to come. Its members will state `input:
+  {format: dam}`. One analysis may hold DLife runs and DAM runs (Scott, 2026-12-19): a
+  mixed one is a DLife Project. The layout LabData reads:
   - `data/Monitor<N>.txt`, DAMSystem's file (tab-separated, no header, 42 columns), N
     the monitor's number; a tube's chamber ID is `M<monitor>-<channel, 2 digits>`, such
     as `M2-05`;
