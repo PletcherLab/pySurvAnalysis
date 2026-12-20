@@ -163,6 +163,8 @@ ABOUT_LABELS = AboutLabels(
     sex_tooltips={
         "female": "Every fly in the recording is female.",
         "male": "Every fly in the recording is male.",
+        "hermaphrodite": ("Every animal in the recording is a hermaphrodite, as "
+                          "C. elegans usually is."),
         "mixed": ("More than one sex in this recording: the Sex factor says which "
                   "chambers are which. Saved as the word 'mixed'. A chamber housing "
                   "both sexes is a level of that factor, described under Factors "

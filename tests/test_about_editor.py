@@ -155,7 +155,9 @@ def test_sex_is_one_of_female_male_or_mixed(editors, recording):
     """One word: the sex every fly is, or mixed for more than one sex."""
     window = editors(recording)
     form = window.about_form
-    assert list(form.sex_buttons) == ["female", "male", "mixed"]
+    from labkit.about import SEX_CHOICES
+    assert list(form.sex_buttons) == [*SEX_CHOICES, "mixed"]
+    assert {"female", "male", "mixed"} <= set(form.sex_buttons)
     assert form.sex() == ""                       # no Sex factor: not said
     form.sex_buttons["female"].setChecked(True)
     form.sex_buttons["mixed"].setChecked(True)
