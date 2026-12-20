@@ -213,6 +213,20 @@ A typo or unknown action. This is a hard error: the script refuses to start, and
 
 **`Step N has no action.`** Give the step an action, or delete it.
 
+**`Step N is not written as a mapping: 'run_analysis' …`** The step is a bare word. Write it `- action: run_analysis`, with each setting on its own line below it.
+
+**`Step N (<action>): '<setting>' is not one of its settings (…)`** A misspelt or made-up setting. The message lists the action's settings; correct the name, or delete the line. It used to be ignored without a word, so the step ran with its default.
+
+**`Step N (<action>): '<setting>' must be a number, not 'abc'`** (or *one of svg, pdf, png*, *true or false*, …) The value is not of the setting's kind, or not one of its choices. Correct it in the Script Editor, whose form offers only what the setting takes.
+
+**`Step N (<action>): '<setting>' is required (…)`** The step cannot run without it: `script` on `run_in_experiments`, `factor` and `value` on `filter`.
+
+**`The script has no steps.`** Add a step, or delete the script.
+
+**`… has two Project Scripts named 'batch': rename one in the Script Editor …`** (or *two Experiment Scripts*) Two scripts in one file share the name being run, and which one ran used to depend on its place in the file. Rename one. In a Batch Run that Project is counted as failed; under `run_in_experiments`, two in a member's own `scripts:` fail that member, and two in the Project's `experiment_scripts:` stop the step.
+
+**`apply_exclusions: no Exclusion Group named 'x' in remove_chambers.csv (groups: …)`** The group is mistyped, or was never saved. Use a name the message lists, or save the group on the QC panel first.
+
 **`run_in_focuses appears more than once; …`** Keep only one `run_in_focuses` step.
 
 **`run_in_focuses can only run inside an Experiment Script — …`** The step was used where it cannot split the script (for example as a one-off action).

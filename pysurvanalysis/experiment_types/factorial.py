@@ -160,6 +160,14 @@ def _log_factorial(ctx, result: dict[str, Any], title: str) -> None:
     coefs = result.get("coefficients")
     if coefs is not None and len(coefs):
         ctx.log(coefs.to_string(index=False))
+    ## The Cox model's proportional-hazards check, which the step's
+    ## description promises and the saved report shows: it was fitted and
+    ## never logged. Small p-values say the assumption does not hold.
+    ph = result.get("ph_test")
+    if ph is not None and len(ph):
+        ctx.log("  Proportional-hazards check (Schoenfeld residuals; a small "
+                "p says the assumption does not hold):")
+        ctx.log(ph.to_string(index=False))
     for warning in result.get("warnings") or []:
         ctx.log(f"  Warning: {warning}")
     if getattr(ctx, "result", None) is not None:

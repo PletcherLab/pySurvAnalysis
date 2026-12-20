@@ -415,9 +415,13 @@ class ScriptEditorWindow(QMainWindow):
         self._dirty = True
         self._update_preview()
 
-    def _on_step_selected(self, idx: int, step: dict) -> None:
-        action = self._registry().get(step.get("action", "")) if step else None
-        self._inspector.show_step(idx, action, step or {})
+    def _on_step_selected(self, idx: int, step) -> None:
+        ## A step written as a bare word has no settings to show: the form
+        ## is left empty, and Validate names the step.
+        settings = step if isinstance(step, dict) else {}
+        key = settings.get("action", "")
+        action = self._registry().get(key) if isinstance(key, str) else None
+        self._inspector.show_step(idx, action, settings)
 
     def _on_step_edited(self, idx: int, step: dict) -> None:
         if self._active_idx < 0:

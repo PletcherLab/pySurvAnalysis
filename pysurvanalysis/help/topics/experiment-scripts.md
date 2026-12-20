@@ -26,7 +26,7 @@ What happens depends on whether the script contains a `run_in_focuses` step.
 
 The script is split at that step:
 
-- Steps **before** it run once. From the Hub they run under the Active Focus; unattended they run with no Focus (a `run_analysis` placed here analyses every Focus).
+- Steps **before** it run once. From the Hub they run under the Active Focus; unattended they run with no Focus (a `run_analysis` placed here analyses every Focus). As after it, a step that does not apply is logged as *Not applicable* and the next one runs, and a Blocked Active Focus is reported and stops these steps without ending the script.
 - Steps **after** it run once for each Focus — every declared Focus when its `only` parameter is blank, or just the Focuses it names. A name in `only` that the experiment does not declare is logged and skipped.
 
 When there is more than one Focus, the log marks each with a line such as `── Focus 'diet' ──`. A script may contain at most one `run_in_focuses` step.

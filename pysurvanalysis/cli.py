@@ -229,25 +229,34 @@ def _print_summary(result) -> None:
 
 
 def _cmd_project(args: argparse.Namespace) -> int:
+    """Run one Project Script: the one named, else the Project's own
+    ``batch`` script — what a Batch Run runs in it, resolved by the same rule
+    (``resolve_designated_script``). It used to default to the built-in
+    Report pipeline, so the command and a Batch Run ran different recipes.
+    Exit 1 when a member failed, as a Batch Run fails the Project."""
     from pysurvanalysis.domain import Project
+    from pysurvanalysis.domain.batch import resolve_designated_script
     from pysurvanalysis.script_editor import project_actions
 
     project = Project(Path(args.path))
-    name = args.script or "Report pipeline"
-    steps = None
-    for script in project.scripts():
-        if script.get("name") == name:
-            steps = list(script.get("steps") or [])
-    steps = steps if steps is not None else project_actions.builtin_steps(name)
+    name = args.script or None
+    steps, _source, note = resolve_designated_script(name, [], project)
     if steps is None:
-        print(f"No Project Script named {name!r}. Available: "
-              f"{', '.join([s['name'] for s in project.scripts()] + project_actions.builtin_names())}")
+        available = [s["name"] for s in project.scripts()] + project_actions.builtin_names()
+        wanted = (f"No Project Script named {name!r}" if name else
+                  "This Project has no Project Script to run (the default is "
+                  f"named {project_actions.DEFAULT_PROJECT_SCRIPT_NAME!r})")
+        print(f"{wanted}. Available: {', '.join(available)}")
         return 2
-    project_actions.run_script(project, steps, log=print)
-    return 0
+    if note:
+        print(f"! {note}")
+    ctx = project_actions.run_script(project, steps, log=print)
+    return 1 if ctx.failures else 0
 
 
 def _cmd_batch(args: argparse.Namespace) -> int:
+    """Run a Batch. Exit 1 when any Project failed, a Project whose members
+    failed included."""
     from pysurvanalysis.domain import Batch
 
     batch = Batch(Path(args.path))
@@ -331,7 +340,8 @@ def main() -> None:
     sp_project = sub.add_parser("project", help="Run a Project Script.")
     sp_project.add_argument("path", help="Project directory.")
     sp_project.add_argument("--script", default=None,
-                            help="Project Script name (default: Report pipeline).")
+                            help="Project Script name (default: the Project's own "
+                                 "'batch' script, as a Batch Run runs it).")
 
     sp_batch = sub.add_parser("batch", help="Run a Project Script in every Project.")
     sp_batch.add_argument("path", help="Batch directory.")

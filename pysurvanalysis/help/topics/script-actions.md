@@ -8,7 +8,7 @@ Every action a script step can name, with its parameters. In YAML a step is the 
   sigma: 3.0
 ```
 
-A parameter left out takes its default. "List" parameters accept either a YAML list or a comma-separated string (`treatments: A, B`); blank means "all". Actions marked **Requires** are offered only when the Focus Shape admits them; reached anyway, the step is **Not Applicable** for that Focus — logged, recorded, and the script carries on (see [Not Applicable and Left Out](help:not-applicable)). A step naming an action not listed for its level stops the script before it starts.
+A parameter left out takes its default. "List" parameters accept either a YAML list or a comma-separated string (`treatments: A, B`); blank means "all". Actions marked **Requires** are offered only when the Focus Shape admits them; reached anyway, the step is **Not Applicable** for that Focus — logged, recorded, and the script carries on (see [Not Applicable and Left Out](help:not-applicable)). A step naming an action not listed for its level stops the script before it starts, and so does a setting the action does not list here, a value of the wrong kind or not among its choices, or a required one left out (see [Checking a script before it runs](help:scripts-overview)).
 
 ## Experiment actions
 
@@ -56,7 +56,7 @@ The requirements: **comparison** needs at least two populated treatments in the 
 |---|---|---|---|
 | `group` | text | `default` | Name of a group in `qc/remove_chambers.csv` |
 
-Adds that group's chambers to the set this run excludes, *in addition to* the config's active Exclusion Group. Every later `load_data`, `run_analysis` and `report` step leaves them out. If data is already loaded and has a chamber column, the chambers are also dropped from it — from the whole loaded file as well as the current Focus's slice, so a Focus cut later under `run_in_focuses` does not get them back. Logs how many chambers the group lists; a name with no saved group excludes nothing.
+Adds that group's chambers to the set this run excludes, *in addition to* the config's active Exclusion Group. Every later `load_data`, `run_analysis` and `report` step leaves them out. If data is already loaded and has a chamber column, the chambers are also dropped from it — from the whole loaded file as well as the current Focus's slice, so a Focus cut later under `run_in_focuses` does not get them back. Logs how many chambers the group lists. A name that is not a group of the file fails the step, naming the groups the file holds: a mistyped name used to exclude nothing, yet mark the results Out of Date under "base + typo". Anything an earlier step computed from the data (life tables, an analysis) is dropped, so a later figure or test is of the data without them.
 
 The report and Run Summary of every analysis the script then runs name **both** groups, joined with `+` (for example `default + extra`), and count the chambers of both. Because the config's active group alone would not reproduce that run, the Hub shows its results as **Out of Date** ("analysed under exclusion group 'default + extra' …"). To make a group part of every run, set it as the active group on the QC panel instead. See [Exclusion Groups](help:exclusions).
 
@@ -65,9 +65,9 @@ The report and Run Summary of every analysis the script then runs name **both** 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `factor` | factor (drop-down) | none — required | Column to filter on |
-| `value` | text | none | Value to keep (compared as text) |
+| `value` | text | none — required | Value to keep (compared as text) |
 
-Keeps only the rows where the column equals the value, and logs how many rows remain. Fails if `factor` is blank or not a column of the loaded data. Needs loaded data. It affects only the quick-look steps after it in the same Focus; `run_analysis` reloads from the file and ignores it. To analyse a subset with saved results, declare a Focus instead.
+Keeps only the rows where the column equals the value, and logs how many rows remain. A script that leaves `factor` or `value` out is refused before it starts; the step fails if `factor` is not a column of the loaded data. Needs loaded data. Life tables an earlier figure step drew are drawn again from the rows kept. It affects only the quick-look steps after it in the same Focus; `run_analysis` reloads from the file and ignores it. To analyse a subset with saved results, declare a Focus instead.
 
 ### Structure
 
@@ -89,7 +89,7 @@ Splits the script: steps before it run once, steps after it run once per Focus (
 |---|---|---|---|
 | `output_dir` | folder | blank | A folder to write a copy of each report into as well; blank = only `analysis/<focus>/` |
 
-If an earlier `run_analysis` in this Focus produced a result, rewrites that Focus's report (PDF and Markdown) from it. Otherwise it runs the full analysis — which writes the report — for the step's Focus, or for every Focus when none is in force. The report always goes to `analysis/<focus>/`; with `output_dir`, each report is also written there, under the same Focus-suffixed names (`report_<focus>.md`, `<member>_report_<focus>.pdf`), so several Focuses can share the folder. The analysis outputs themselves stay in `analysis/<focus>/`.
+If an earlier `run_analysis` in this Focus produced a result, rewrites that Focus's report (PDF and Markdown) from it. Otherwise it runs the full analysis — which writes the report — for the step's Focus, or for every Focus when none is in force. The report always goes to `analysis/<focus>/`; with `output_dir`, each report is also written there, named by the member and the Focus (`<member>_report_<focus>.md` with its `<member>_report_<focus>_figures/`, and `<member>_report_<focus>.pdf`), so several members and Focuses can share the folder: a central Experiment Script that writes every member's report into one folder keeps each one. The analysis outputs themselves stay in `analysis/<focus>/`.
 
 **`render_publication_figures` — Render publication figures.**
 
@@ -107,7 +107,7 @@ Renders the curated Publication Figures (those saved in `plot_specs.yaml` from t
 |---|---|---|---|
 | `treatment` | text | blank = every treatment | One treatment to draw |
 
-Draws one figure per treatment, in the Focus's display order, overlaying the Kaplan-Meier curve of each chamber, so an aberrant vial stands out. The time axis carries the experiment's time label. Chambers excluded by earlier `apply_exclusions` steps are marked. If the data has no chamber column (long-format CSV), it logs that and does nothing. See [The Chamber QC viewer](help:qc-viewer).
+Draws one figure per treatment, in the Focus's display order, overlaying the Kaplan-Meier curve of each chamber, so an aberrant vial stands out. The time axis carries the experiment's time label. Every excluded chamber is drawn and marked, whether the config's active Exclusion Group, the workbook's ChamberFlags or an earlier `apply_exclusions` step excluded it, as the QC Viewer shows them. On a [DAM recording](help:dam-recordings), where each chamber is one fly, it draws each tube's movement trace with its death marked instead, one small panel per tube, an excluded tube shaded and titled *excluded*. If the data has no chamber column (long-format CSV), it logs that and does nothing. See [The Chamber QC viewer](help:qc-viewer).
 
 ### Quick-look figures
 
@@ -169,7 +169,7 @@ Fits a Cox proportional-hazards model on the Focus's data, with each factor's Re
 
 Restricted mean survival time pseudo-value regression with full-factorial interactions; logs τ and the coefficient table. The model always includes every pairwise interaction. (Older scripts may carry an `include_interactions` key on this step; it never had an effect and is now ignored.) See [The RMST factorial model](help:rmst-factorial).
 
-**`cox_interaction` — Cox factorial model.** No parameters. Requires factorial model. The Factorial Battery's Cox model on the Focus's varying factors: main effects plus every pairwise interaction, relative to the Reference Levels. Logs the formula, the Reference Levels, the interaction likelihood-ratio test and the coefficients.
+**`cox_interaction` — Cox factorial model.** No parameters. Requires factorial model. The Factorial Battery's Cox model on the Focus's varying factors: main effects plus every pairwise interaction, relative to the Reference Levels. Logs the formula, the Reference Levels, the interaction likelihood-ratio test, the coefficients and the proportional-hazards check (Schoenfeld residuals; a small p says the assumption does not hold for that term).
 
 **`rmst_interaction` — RMST factorial model.** `tau` (number ≥ 0, default 0 = automatic). Requires factorial model. The RMST companion to the Cox factorial model, with no proportional-hazards assumption. See [Interaction analyses](help:analysis-interaction).
 
@@ -195,7 +195,7 @@ These are available only in Project Scripts (`project.yaml` → `scripts:`).
 | `script` | text | none — required | Name of the Experiment Script to run |
 | `only` | list | blank = every member | Member names to run |
 
-Runs the named Experiment Script in each member, continue-on-error, with each log line prefixed `[member]`. The name is looked up in the Project's central `experiment_scripts:`, then the member's own `scripts:`, then the built-ins. A member with no script of that name, or a name in `only` that is not a member, is logged, counted as a failure and skipped; a member whose run fails is counted and the next member runs. A script that names an action the member's type does not provide is a hard error that **stops the Project Script**. Ends with `n/m member(s) completed`.
+Runs the named Experiment Script in each member, continue-on-error, with each log line prefixed `[member]`. The name is looked up in the Project's central `experiment_scripts:`, then the member's own `scripts:`, then the built-ins. Every member's script is found and checked before the first runs. A member with no script of that name, one whose `experiment_type` is not known, or a name in `only` that is not a member, is logged, counted as a failure and skipped; a member whose run fails is counted and the next member runs. A **Blocked** member is named *not run* and not counted as a failure. A script the check refuses in any member (an action the member's type does not provide, a misspelt setting, …) is a hard error that **stops the Project Script** before any member runs. Ends with `n/m member(s) completed`, then the members that failed and those not run; a member that failed makes the Project Script fail when it ends.
 
 **`render_publication_figures` — Render publication figures.** `format` (choice `svg`, `pdf`, `png`; default `svg`). For each member with curated figure specs, renders them for each of its current Focuses into the member's `figures/<focus>/`. Members with nothing curated are skipped; a Project with nothing curated renders nothing and says so.
 
@@ -207,7 +207,7 @@ Runs the named Experiment Script in each member, continue-on-error, with each lo
 |---|---|---|---|
 | `formats` | list | `pdf,md` | Which files to write (`pdf`, `md`) |
 | `with_narrative` | on/off | off | Generate the AI narrative first (saving it) and include it |
-| `provider` | choice: blank, `anthropic`, `openai` | blank (first configured provider) | The narrative's provider; used only when `with_narrative` is on |
+| `provider` | choice: blank, or an AI provider the app offers (`anthropic`, `openai`) | blank (first configured provider) | The narrative's provider; used only when `with_narrative` is on |
 
 Writes `<project>_report.pdf` and/or `<project>_report.md` in the Project folder from each Focus's saved results. Fails if nothing was written. See [The Project Report](help:project-report).
 
@@ -215,7 +215,7 @@ Writes `<project>_report.pdf` and/or `<project>_report.md` in the Project folder
 
 | Parameter | Type | Default | Choices |
 |---|---|---|---|
-| `provider` | choice | blank (first configured provider) | blank, `anthropic`, `openai` |
+| `provider` | choice | blank (first configured provider) | blank, or an AI provider the app offers (`anthropic`, `openai`) |
 
 Asks the AI provider for a paragraph per current Focus and an across-Focuses paragraph, saves them to `<project>_narrative.json` in the Project folder, and logs how many sections were written and where. Never fails the script: a provider problem is logged and the script continues. It does not put the text in a report; to include the narrative in the Project Report, use `project_report` with `with_narrative: true`. See [The AI narrative](help:ai-narrative).
 

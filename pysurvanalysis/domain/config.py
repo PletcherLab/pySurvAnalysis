@@ -254,12 +254,21 @@ def read_yaml(path: str | Path) -> dict:
 
 
 def write_yaml(path: str | Path, data: dict) -> Path:
-    """Write a YAML mapping, preserving key order."""
+    """Write a YAML mapping, preserving key order.
+
+    Through pyLabKit's ``atomic_write_text``: a temporary file beside it,
+    then renamed over it, so a write that fails part-way (a value YAML cannot
+    hold, a full disk) leaves the file as it was. A plain write emptied the
+    file first, and every config, ``project.yaml`` and ``batch.yaml`` — the
+    scripts in them too — is written here.
+    """
+    from labkit.io_utils import atomic_write_text
+
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("w", encoding="utf-8", newline="\n") as fh:
-        yaml.safe_dump(data, fh, sort_keys=False, indent=2,
-                       default_flow_style=False, allow_unicode=True)
+    atomic_write_text(p, lambda fh: yaml.safe_dump(
+        data, fh, sort_keys=False, indent=2, default_flow_style=False,
+        allow_unicode=True))
     return p.resolve()
 
 

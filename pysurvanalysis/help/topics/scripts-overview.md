@@ -72,13 +72,15 @@ The Hub card lists them in the same order: central scripts first, then the exper
 
 A named Project Script is looked up in the Batch's central `project_scripts:` (Batch Runs only), then the Project's own `scripts:`, then the built-ins.
 
+Two scripts of one name in the place a name is found (two Project Scripts called `batch` in `project.yaml`, say) are refused, never one of them picked by its place in the file: the run says where they are, and you rename one in the Script Editor.
+
 ## Three kinds of problem, three behaviours
 
-- **Unknown action — the script refuses to start.** A step naming an action that does not exist at that level (a typo, or a project action in an Experiment Script) is a hard error before the first step runs. A silently skipped step would produce a report that looks complete and is not. In a Batch Run the Project is logged as failed and the Batch continues.
+- **A script the check refuses — it refuses to start.** A step naming an action that does not exist at that level (a typo, or a project action in an Experiment Script), a misspelt setting, a value of the wrong kind, and the rest of what the check below covers, is a hard error before the first step runs. A silently skipped step or setting would produce a report that looks complete and is not. In a Batch Run the Project is logged as failed and the Batch continues.
 - **Not Applicable — recorded, the run goes on.** A real action that the current Focus's shape does not admit (a log-rank test on a single-treatment Focus, the Cox factorial model on a Focus with an empty cell) is logged as *Not applicable — reason*, written into that Focus's Run Summary when the script analysed that Focus, and the next step runs. See [Not Applicable and Left Out](help:not-applicable).
-- **Failure — that Focus or member stops, the others continue.** Any other error stops the current Focus only; the remaining Focuses still run, and the error is raised at the end so the member counts as failed. One level up, `run_in_experiments` carries on with the next member.
+- **Failure — that Focus or member stops, the others continue.** Any other error stops the current Focus only; the remaining Focuses still run, and the error is raised at the end so the member counts as failed. One level up, `run_in_experiments` carries on with the next member, and a member whose `experiment_type` is not known fails alone the same way. A run in which a member failed is never shown as a success: the Hub marks the Project Script or the Batch Run failed and names the members, a Batch Run counts the Project as failed, and the command line exits with code 1.
 
-A **Blocked** Focus is reported and skipped; the member's other Focuses run normally.
+A **Blocked** Focus is reported and skipped; the member's other Focuses run normally. That holds for the steps before a `run_in_focuses` step too: one that does not apply is logged as *Not applicable* and the next runs, and a Blocked Focus stops those steps without ending the script. A **Blocked** member (no data, a config that is not valid YAML, …) is not run: `run_in_experiments` names it as *not run*, and it is not counted as a failure, as the Batch counts it as not analysed.
 
 ## Scripts and the Hub's tick boxes
 
@@ -89,6 +91,18 @@ This holds for every Experiment Type and every input. A Starvation experiment ha
 ## Checking a script before it runs
 
 The same check stops a script before its first step, wherever it is run from: **Validate** in the [Script Editor](help:script-editor), **Run script** in the Hub, `run_in_experiments` for each member, and the command line. Before a Batch Run, the [Batch preflight](help:preflight) runs it on the script each Project will run, and on the Experiment Script each `run_in_experiments` step names in each member, so a mistake shows before the run rather than Project by Project during it.
+
+It refuses, naming the step:
+
+- a script with no steps;
+- a step not written as a mapping (`- run_analysis` on its own, where `- action: run_analysis` is meant), or with no `action:`;
+- an action that does not exist at that level;
+- a setting the action does not have (a misspelt `formats:` for `format:`, say). A setting an action no longer reads, such as `include_interactions` on `rmst`, is let through and ignored;
+- a value of the wrong kind (text where a number goes, a number where on/off goes) or not one of the setting's choices (`format: tiff`);
+- a required setting left out or blank: `script` on `run_in_experiments`, `factor` and `value` on `filter`;
+- two scripts of the name it runs, in the place the name is found.
+
+`run_in_experiments` checks every member's Experiment Script before the first member runs, so a script that cannot run in one member stops the step before an hour of analysis rather than after it.
 
 ## See also
 

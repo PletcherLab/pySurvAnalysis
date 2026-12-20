@@ -2485,9 +2485,13 @@ class HubWindow(QMainWindow):
 
         batch = self._batch
         label = name or f"each project's own {DEFAULT_PROJECT_SCRIPT_NAME!r} script"
+        ## checked_summary raises with the summary when a Project failed, a
+        ## Project whose members failed included, so the task is shown failed
+        ## and says what failed (decision 2 of the Lab Hub's batch plan): it
+        ## was ticked done with every member failed.
         self._spawn(f"Batch run: {label}",
                     lambda: batch.run(name, log=print,
-                                      project_names=keys).summary(),
+                                      project_names=keys).checked_summary(),
                     batch=True)
 
     def _on_batch_script_chosen(self, _index: int) -> None:
@@ -2600,7 +2604,11 @@ class HubWindow(QMainWindow):
         ## Same resolver a Batch Run uses — no central scripts here, so it
         ## reads the Project's own first, then the built-ins, and reports a
         ## conditionally dropped step the same way.
-        steps, _source, note = resolve_designated_script(name, [], project)
+        try:
+            steps, _source, note = resolve_designated_script(name, [], project)
+        except ValueError as exc:                 # two scripts of the name
+            self._warn(str(exc))
+            return
         if steps is None:
             self._warn(f"No Project Script named {name!r}.")
             return
@@ -2608,7 +2616,10 @@ class HubWindow(QMainWindow):
             self._log.append_line(f"! {note}")
 
         def _job():
-            project_actions.run_script(project, steps, log=print)
+            ## The script goes on past a member that fails; the task does
+            ## not end as done when one did (decision 2).
+            ctx = project_actions.run_script(project, steps, log=print)
+            ctx.raise_for_failures()
             return f"Project script {name!r} complete."
 
         self._spawn(f"Project script: {name}", _job)
@@ -3460,8 +3471,12 @@ class HubWindow(QMainWindow):
         ## The resolver run_in_experiments uses — central, then the member's
         ## own, then the built-ins — so a name means the same recipe here as
         ## in a Batch Run.
-        steps = project_actions.resolve_experiment_script(
-            experiment, experiment.project, name)
+        try:
+            steps = project_actions.resolve_experiment_script(
+                experiment, experiment.project, name)
+        except ValueError as exc:                 # two scripts of the name
+            self._warn(str(exc))
+            return
         if steps is None:
             self._warn(f"No Experiment Script named {name!r}.")
             return

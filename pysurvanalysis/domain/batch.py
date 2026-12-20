@@ -365,11 +365,21 @@ class ProjectOutcome:
     total: int = 0
     #: Focuses that could not run as declared — reported, never a refusal.
     blocked_focuses: int = 0
+    #: Members whose run failed: the Project Script went on past them, and
+    #: the Project is then not ``ok`` (decision 2 of the Lab Hub's batch plan).
+    failed_members: tuple[str, ...] = ()
 
     @property
     def partial(self) -> bool:
         return self.ok and ((self.total > 0 and self.usable < self.total)
                             or self.blocked_focuses > 0)
+
+    def failure_text(self) -> str:
+        """The Project's key and why it failed, for the summary's last line."""
+        if self.failed_members:
+            return (f"{self.name} ({len(self.failed_members)} member(s) failed: "
+                    f"{', '.join(self.failed_members)})")
+        return self.name
 
 
 @dataclass
@@ -400,9 +410,18 @@ class BatchResult:
                     + ", ".join(f"{o.name} ({_detail(o)})" for o in partial))
         if not bad:
             return f"Batch run: {total} Project(s) completed{tail}."
-        names = ", ".join(o.name for o in self.failures)
+        names = ", ".join(o.failure_text() for o in self.failures)
         return (f"Batch run: {total - bad}/{total} Projects completed; "
                 f"failed: {names}{tail}.")
+
+    def checked_summary(self) -> str:
+        """:meth:`summary`, or ``RuntimeError`` carrying it when any Project
+        failed: what a window's task returns, so a run with a failure is
+        marked failed and says what failed, never ticked as done."""
+        text = self.summary()
+        if self.failures:
+            raise RuntimeError(text)
+        return text
 
 
 class Batch:
@@ -544,7 +563,11 @@ class Batch:
 
         A Project whose script refuses to start (ADR-0002: a step naming an
         action its Experiment Type does not provide is a hard error) is logged,
-        counted as a failure, and the Batch moves to the next Project.
+        counted as a failure, and the Batch moves to the next Project. So is a
+        Project in which a member failed: its script goes on past the member,
+        and the Project's outcome names it (``failed_members``), so a run with
+        a failure never reads as a success (decision 2 of the Lab Hub's batch
+        plan). A Blocked member is reported and not a failure.
         """
         from ..script_editor import project_actions
 
@@ -592,8 +615,14 @@ class Batch:
                 result.outcomes.append(ProjectOutcome(entry.key, False, str(exc)))
                 continue
 
-            steps, _source, note = resolve_designated_script(
-                wanted, self.project_scripts(), project)
+            try:
+                steps, _source, note = resolve_designated_script(
+                    wanted, self.project_scripts(), project)
+            except ValueError as exc:
+                ## Two scripts of the name: which one would run is a guess.
+                emit(f"{prefix}skipped: {exc}")
+                result.outcomes.append(ProjectOutcome(entry.key, False, str(exc)))
+                continue
             if steps is None:
                 msg = (f"no Project Script named {wanted!r} in this Project, in "
                        f"{cfgmod.BATCH_FILENAME}, or among the built-ins"
@@ -608,16 +637,24 @@ class Batch:
             if note:
                 emit(f"{prefix}{note}")
             try:
-                project_actions.run_script(
+                ctx = project_actions.run_script(
                     project, steps, log=lambda m, p=prefix: emit(f"{p}{m}")
                 )
             except Exception as exc:  # noqa: BLE001 - continue-on-error is the point
                 emit(f"{prefix}FAILED: {exc}")
                 result.outcomes.append(ProjectOutcome(entry.key, False, str(exc)))
-            else:
-                result.outcomes.append(ProjectOutcome(
-                    entry.key, True, usable=len(entry.usable),
-                    total=len(entry.members), blocked_focuses=len(stuck)))
+                continue
+            ## A member that failed fails its Project: the script went on past
+            ## it, and "completed" with no member analysed read as a success.
+            failed = tuple(sorted(set(ctx.failures)))
+            message = ""
+            if failed:
+                message = f"{len(failed)} member(s) failed: {', '.join(failed)}"
+                emit(f"{prefix}FAILED: {message}")
+            result.outcomes.append(ProjectOutcome(
+                entry.key, not failed, message, usable=len(entry.usable),
+                total=len(entry.members), blocked_focuses=len(stuck),
+                failed_members=failed))
 
         emit(result.summary())
         return result
@@ -651,25 +688,31 @@ def resolve_designated_script(name: str | None, central_scripts: list[dict],
     run, and says so.
 
     Returns ``(steps, source, note)``; ``(None, "", None)`` when the name
-    resolves nowhere. *note* explains a conditionally dropped step.
+    resolves nowhere. *note* explains a conditionally dropped step. Raises
+    ``ValueError`` when the place the name resolves from holds two scripts of
+    that name (``project_actions.single_script``): the last of them used to
+    run, and nothing said there were two.
     """
     from ..script_editor import project_actions
 
-    own = {str(s.get("name")): s for s in project.scripts()}
+    own_scripts = project.scripts()
+    where = f"{project.name}'s {cfgmod.PROJECT_FILENAME}"
     if not name:
-        script = own.get(project_actions.DEFAULT_PROJECT_SCRIPT_NAME)
+        script = project_actions.single_script(
+            own_scripts, project_actions.DEFAULT_PROJECT_SCRIPT_NAME, where, "Project")
         if script is None:
-            scripts = project.scripts()
-            script = scripts[0] if scripts else None
+            script = own_scripts[0] if own_scripts else None
         if script is None:
             return None, "", None
         return list(script.get("steps") or []), "project.yaml scripts", None
 
-    for script in central_scripts:
-        if script.get("name") == name:
-            return list(script.get("steps") or []), f"{cfgmod.BATCH_FILENAME} project_scripts", None
-    if name in own:
-        return list(own[name].get("steps") or []), "project.yaml scripts", None
+    script = project_actions.single_script(
+        central_scripts, name, f"{cfgmod.BATCH_FILENAME} (project_scripts:)", "Project")
+    if script is not None:
+        return list(script.get("steps") or []), f"{cfgmod.BATCH_FILENAME} project_scripts", None
+    script = project_actions.single_script(own_scripts, name, where, "Project")
+    if script is not None:
+        return list(script.get("steps") or []), "project.yaml scripts", None
     if name == "Report pipeline":
         steps, note = project_actions.report_pipeline_for(project)
         return steps, "built-in", note

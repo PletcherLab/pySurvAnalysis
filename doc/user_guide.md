@@ -2272,7 +2272,7 @@ A **Project Script** is a saved, re-runnable list of project-level steps, stored
 ### The Scripts card
 
 - **The script picker** lists the Project's own scripts first (from `project.yaml`), then the built-ins **Standard pipeline** and **Report pipeline**, unless the Project already has scripts with those names.
-- **Run script** runs the picked script in the background. Progress streams to the Output tab as `[1/3] Run in experiments`, `[2/3] …`, with each member's lines prefixed `[member]`. A script with a step naming an unknown action refuses to start. With no Project open it warns *No Project selected.*
+- **Run script** runs the picked script in the background. Progress streams to the Output tab as `[1/3] Run in experiments`, `[2/3] …`, with each member's lines prefixed `[member]`. A script the [check](#scripts-overview) refuses (an unknown action, a misspelt setting, a value of the wrong kind, …) does not start, nor does a pick that two of the Project's scripts are named. When a member fails, the script goes on with the others and then ends as failed, naming them (`✘ … failed: 2 member(s) failed: rep1, rep3`). With no Project open it warns *No Project selected.*
 - **Edit scripts…** opens the [Script Editor](#script-editor) on the Project's `project.yaml`, at the *Project scripts* level, whether or not an experiment is loaded. Switch the level to *Central experiment scripts* to edit `experiment_scripts:`. When you save, the Hub re-reads the Project, so the picker lists the saved scripts at once.
 
 ### The `batch` script
@@ -2301,11 +2301,11 @@ It is an ordinary script: you can edit, rename or replace it. A Project whose `s
 | Action (YAML key) | Parameters | What it does |
 |---|---|---|
 | **Validate project** (`validate_project`) | none | Checks every member shares the Project's Experiment Type and that each config is valid. Any problem **fails the script**. Divergences are logged without failing. |
-| **Run in experiments** (`run_in_experiments`) | `script`: an Experiment Script name; `only`: member names (blank = every member) | Runs the named Experiment Script in each member, continue-on-error: a failing member is logged and the others still run. |
+| **Run in experiments** (`run_in_experiments`) | `script`: an Experiment Script name (required); `only`: member names (blank = every member) | Runs the named Experiment Script in each member, continue-on-error: a failing member is logged and the others still run, and the script then ends as failed. |
 | **Render publication figures** (`render_publication_figures`) | `format`: `svg` (default), `pdf` or `png` | Same as the Actions card button: curated figures for every member and current Focus. |
 | **Test across experiments** (`test_across_experiments`) | none | With **Treat each experiment as a factor** on: for each Focus two or more experiments share, a log-rank test stratified by experiment and a Cox model with the experiment as strata, written to the Project's `analysis/`. With the option off it logs one line and does nothing. A value of `experiment_factor:` that is neither true nor false **fails the script**. See [Tests across experiments](#across-experiments). |
-| **Project report** (`project_report`) | `formats`: default `pdf,md`; `with_narrative`: true/false | Writes the Project Report from saved results. Fails the script if nothing was written. |
-| **Generate AI narrative** (`generate_ai_narrative`) | `provider`: blank, `anthropic` or `openai` | Writes the narrative. A provider failure is logged and the script continues. |
+| **Project report** (`project_report`) | `formats`: default `pdf,md`; `with_narrative`: true/false; `provider`: as for the narrative below | Writes the Project Report from saved results. Fails the script if nothing was written. |
+| **Generate AI narrative** (`generate_ai_narrative`) | `provider`: blank (the first provider set up) or one of the AI providers the app offers: `anthropic` or `openai` | Writes the narrative. A provider failure is logged and the script continues. |
 
 ### How run_in_experiments finds the Experiment Script
 
@@ -2317,7 +2317,7 @@ For each member, the named Experiment Script is looked up in this order:
 
 Every new `survival_config.yaml` is created with its own `Standard analysis` script (the same two steps), so you can see and edit it per member. Because `run_in_focuses` runs the rest of the script once per Focus, the `batch` script analyses **every Focus of every member**, not just the Active Focus.
 
-A member with no script of that name is logged as skipped and counted as a failure. A member whose script contains a step its Experiment Type does not provide **stops the whole Project's run**: this is a hard error, not a skip. At the end, the log reports `run_in_experiments(<name>): k/n member(s) completed`, and the script reports `Completed with N member failure(s): …` when any member failed.
+Every member's script is found and checked before the first member runs. A member with no script of that name is logged as skipped and counted as a failure, and so is a member whose `experiment_type` is not known or whose own `scripts:` holds two of that name. A member whose script the [check](#scripts-overview) refuses (a step its Experiment Type does not provide, a misspelt setting, …) **stops the whole Project's run** before any member runs: this is a hard error, not a skip, and so are two central scripts of that name. A **Blocked** member (no data, a config that is not valid YAML, …) is not run, and is named rather than counted as a failure. At the end, the step logs what happened to its own members, for example `run_in_experiments(<name>): 2/4 member(s) completed; failed: rep3; not run: rep4 (no data).`, and the script reports `Completed with N member failure(s): …` when any member failed.
 
 ### The built-in Project Scripts
 
@@ -2387,16 +2387,16 @@ If `batch.yaml` designates a script (`script:`), the picker starts on it, even w
 
 **Run batch** always opens the [Batch preflight](#preflight) first. It lists exactly which Projects will run, with their blocked members and Blocked Focuses, checks the script each Project will run (the one the picker names), and lets you repair what it can, uncheck Projects, or cancel. Nothing runs until you confirm there. Projects you leave unchecked are not touched at all.
 
-During the run, every log line is prefixed with the Project's key (`[Sept2026/ProjA] …`). Before each Project's script starts, its blocked members and Blocked Focuses are named (*will not be analysed*). A failing Project is logged (`FAILED: …`) and the Batch moves on to the next.
+During the run, every log line is prefixed with the Project's key (`[Sept2026/ProjA] …`). Before each Project's script starts, its blocked members and Blocked Focuses are named (*will not be analysed*). A failing Project is logged (`FAILED: …`) and the Batch moves on to the next. A Project in which a member failed is a failed Project too: its script goes on to the other members, and the Project is then logged `FAILED: 1 member(s) failed: …`.
 
 The run ends with one summary line, for example:
 
 ```
 Batch run: 3 Project(s) completed; incomplete: ProjB (3/4 members, 1 Focus(es) blocked).
-Batch run: 2/3 Projects completed; failed: ProjC.
+Batch run: 2/3 Projects completed; failed: ProjC, ProjD (2 member(s) failed: rep1, rep3).
 ```
 
-*Incomplete* lists Projects that succeeded while leaving members or Focuses out, so "completed" is never read as "analysed everything".
+*Incomplete* lists Projects that succeeded while leaving members or Focuses out, so "completed" is never read as "analysed everything". *Failed* names each Project that failed, and the members that failed in it. When any Project failed, the run itself is shown as failed in the log (`✘ … failed: Batch run: …`), and the command line's `batch` exits with code 1.
 
 A Batch Run opens no figure tab. What it saves (each member's analysis, figures and report, and the Project's) is on disk, and **View reports** opens the reports. A quick-look figure step in a script shows nothing in an unattended run.
 
@@ -6106,13 +6106,15 @@ The Hub card lists them in the same order: central scripts first, then the exper
 
 A named Project Script is looked up in the Batch's central `project_scripts:` (Batch Runs only), then the Project's own `scripts:`, then the built-ins.
 
+Two scripts of one name in the place a name is found (two Project Scripts called `batch` in `project.yaml`, say) are refused, never one of them picked by its place in the file: the run says where they are, and you rename one in the Script Editor.
+
 ### Three kinds of problem, three behaviours
 
-- **Unknown action — the script refuses to start.** A step naming an action that does not exist at that level (a typo, or a project action in an Experiment Script) is a hard error before the first step runs. A silently skipped step would produce a report that looks complete and is not. In a Batch Run the Project is logged as failed and the Batch continues.
+- **A script the check refuses — it refuses to start.** A step naming an action that does not exist at that level (a typo, or a project action in an Experiment Script), a misspelt setting, a value of the wrong kind, and the rest of what the check below covers, is a hard error before the first step runs. A silently skipped step or setting would produce a report that looks complete and is not. In a Batch Run the Project is logged as failed and the Batch continues.
 - **Not Applicable — recorded, the run goes on.** A real action that the current Focus's shape does not admit (a log-rank test on a single-treatment Focus, the Cox factorial model on a Focus with an empty cell) is logged as *Not applicable — reason*, written into that Focus's Run Summary when the script analysed that Focus, and the next step runs. See [Not Applicable and Left Out](#not-applicable).
-- **Failure — that Focus or member stops, the others continue.** Any other error stops the current Focus only; the remaining Focuses still run, and the error is raised at the end so the member counts as failed. One level up, `run_in_experiments` carries on with the next member.
+- **Failure — that Focus or member stops, the others continue.** Any other error stops the current Focus only; the remaining Focuses still run, and the error is raised at the end so the member counts as failed. One level up, `run_in_experiments` carries on with the next member, and a member whose `experiment_type` is not known fails alone the same way. A run in which a member failed is never shown as a success: the Hub marks the Project Script or the Batch Run failed and names the members, a Batch Run counts the Project as failed, and the command line exits with code 1.
 
-A **Blocked** Focus is reported and skipped; the member's other Focuses run normally.
+A **Blocked** Focus is reported and skipped; the member's other Focuses run normally. That holds for the steps before a `run_in_focuses` step too: one that does not apply is logged as *Not applicable* and the next runs, and a Blocked Focus stops those steps without ending the script. A **Blocked** member (no data, a config that is not valid YAML, …) is not run: `run_in_experiments` names it as *not run*, and it is not counted as a failure, as the Batch counts it as not analysed.
 
 ### Scripts and the Hub's tick boxes
 
@@ -6123,6 +6125,18 @@ This holds for every Experiment Type and every input. A Starvation experiment ha
 ### Checking a script before it runs
 
 The same check stops a script before its first step, wherever it is run from: **Validate** in the [Script Editor](#script-editor), **Run script** in the Hub, `run_in_experiments` for each member, and the command line. Before a Batch Run, the [Batch preflight](#preflight) runs it on the script each Project will run, and on the Experiment Script each `run_in_experiments` step names in each member, so a mistake shows before the run rather than Project by Project during it.
+
+It refuses, naming the step:
+
+- a script with no steps;
+- a step not written as a mapping (`- run_analysis` on its own, where `- action: run_analysis` is meant), or with no `action:`;
+- an action that does not exist at that level;
+- a setting the action does not have (a misspelt `formats:` for `format:`, say). A setting an action no longer reads, such as `include_interactions` on `rmst`, is let through and ignored;
+- a value of the wrong kind (text where a number goes, a number where on/off goes) or not one of the setting's choices (`format: tiff`);
+- a required setting left out or blank: `script` on `run_in_experiments`, `factor` and `value` on `filter`;
+- two scripts of the name it runs, in the place the name is found.
+
+`run_in_experiments` checks every member's Experiment Script before the first member runs, so a script that cannot run in one member stops the step before an hour of analysis rather than after it.
 
 ### See also
 
@@ -6162,7 +6176,7 @@ What happens depends on whether the script contains a `run_in_focuses` step.
 
 The script is split at that step:
 
-- Steps **before** it run once. From the Hub they run under the Active Focus; unattended they run with no Focus (a `run_analysis` placed here analyses every Focus).
+- Steps **before** it run once. From the Hub they run under the Active Focus; unattended they run with no Focus (a `run_analysis` placed here analyses every Focus). As after it, a step that does not apply is logged as *Not applicable* and the next one runs, and a Blocked Active Focus is reported and stops these steps without ending the script.
 - Steps **after** it run once for each Focus — every declared Focus when its `only` parameter is blank, or just the Focuses it names. A name in `only` that the experiment does not declare is logged and skipped.
 
 When there is more than one Focus, the log marks each with a line such as `── Focus 'diet' ──`. A script may contain at most one `run_in_focuses` step.
@@ -6285,7 +6299,7 @@ Every action a script step can name, with its parameters. In YAML a step is the 
   sigma: 3.0
 ```
 
-A parameter left out takes its default. "List" parameters accept either a YAML list or a comma-separated string (`treatments: A, B`); blank means "all". Actions marked **Requires** are offered only when the Focus Shape admits them; reached anyway, the step is **Not Applicable** for that Focus — logged, recorded, and the script carries on (see [Not Applicable and Left Out](#not-applicable)). A step naming an action not listed for its level stops the script before it starts.
+A parameter left out takes its default. "List" parameters accept either a YAML list or a comma-separated string (`treatments: A, B`); blank means "all". Actions marked **Requires** are offered only when the Focus Shape admits them; reached anyway, the step is **Not Applicable** for that Focus — logged, recorded, and the script carries on (see [Not Applicable and Left Out](#not-applicable)). A step naming an action not listed for its level stops the script before it starts, and so does a setting the action does not list here, a value of the wrong kind or not among its choices, or a required one left out (see [Checking a script before it runs](#scripts-overview)).
 
 ### Experiment actions
 
@@ -6333,7 +6347,7 @@ The requirements: **comparison** needs at least two populated treatments in the 
 |---|---|---|---|
 | `group` | text | `default` | Name of a group in `qc/remove_chambers.csv` |
 
-Adds that group's chambers to the set this run excludes, *in addition to* the config's active Exclusion Group. Every later `load_data`, `run_analysis` and `report` step leaves them out. If data is already loaded and has a chamber column, the chambers are also dropped from it — from the whole loaded file as well as the current Focus's slice, so a Focus cut later under `run_in_focuses` does not get them back. Logs how many chambers the group lists; a name with no saved group excludes nothing.
+Adds that group's chambers to the set this run excludes, *in addition to* the config's active Exclusion Group. Every later `load_data`, `run_analysis` and `report` step leaves them out. If data is already loaded and has a chamber column, the chambers are also dropped from it — from the whole loaded file as well as the current Focus's slice, so a Focus cut later under `run_in_focuses` does not get them back. Logs how many chambers the group lists. A name that is not a group of the file fails the step, naming the groups the file holds: a mistyped name used to exclude nothing, yet mark the results Out of Date under "base + typo". Anything an earlier step computed from the data (life tables, an analysis) is dropped, so a later figure or test is of the data without them.
 
 The report and Run Summary of every analysis the script then runs name **both** groups, joined with `+` (for example `default + extra`), and count the chambers of both. Because the config's active group alone would not reproduce that run, the Hub shows its results as **Out of Date** ("analysed under exclusion group 'default + extra' …"). To make a group part of every run, set it as the active group on the QC panel instead. See [Exclusion Groups](#exclusions).
 
@@ -6342,9 +6356,9 @@ The report and Run Summary of every analysis the script then runs name **both** 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `factor` | factor (drop-down) | none — required | Column to filter on |
-| `value` | text | none | Value to keep (compared as text) |
+| `value` | text | none — required | Value to keep (compared as text) |
 
-Keeps only the rows where the column equals the value, and logs how many rows remain. Fails if `factor` is blank or not a column of the loaded data. Needs loaded data. It affects only the quick-look steps after it in the same Focus; `run_analysis` reloads from the file and ignores it. To analyse a subset with saved results, declare a Focus instead.
+Keeps only the rows where the column equals the value, and logs how many rows remain. A script that leaves `factor` or `value` out is refused before it starts; the step fails if `factor` is not a column of the loaded data. Needs loaded data. Life tables an earlier figure step drew are drawn again from the rows kept. It affects only the quick-look steps after it in the same Focus; `run_analysis` reloads from the file and ignores it. To analyse a subset with saved results, declare a Focus instead.
 
 #### Structure
 
@@ -6366,7 +6380,7 @@ Splits the script: steps before it run once, steps after it run once per Focus (
 |---|---|---|---|
 | `output_dir` | folder | blank | A folder to write a copy of each report into as well; blank = only `analysis/<focus>/` |
 
-If an earlier `run_analysis` in this Focus produced a result, rewrites that Focus's report (PDF and Markdown) from it. Otherwise it runs the full analysis — which writes the report — for the step's Focus, or for every Focus when none is in force. The report always goes to `analysis/<focus>/`; with `output_dir`, each report is also written there, under the same Focus-suffixed names (`report_<focus>.md`, `<member>_report_<focus>.pdf`), so several Focuses can share the folder. The analysis outputs themselves stay in `analysis/<focus>/`.
+If an earlier `run_analysis` in this Focus produced a result, rewrites that Focus's report (PDF and Markdown) from it. Otherwise it runs the full analysis — which writes the report — for the step's Focus, or for every Focus when none is in force. The report always goes to `analysis/<focus>/`; with `output_dir`, each report is also written there, named by the member and the Focus (`<member>_report_<focus>.md` with its `<member>_report_<focus>_figures/`, and `<member>_report_<focus>.pdf`), so several members and Focuses can share the folder: a central Experiment Script that writes every member's report into one folder keeps each one. The analysis outputs themselves stay in `analysis/<focus>/`.
 
 **`render_publication_figures` — Render publication figures.**
 
@@ -6384,7 +6398,7 @@ Renders the curated Publication Figures (those saved in `plot_specs.yaml` from t
 |---|---|---|---|
 | `treatment` | text | blank = every treatment | One treatment to draw |
 
-Draws one figure per treatment, in the Focus's display order, overlaying the Kaplan-Meier curve of each chamber, so an aberrant vial stands out. The time axis carries the experiment's time label. Chambers excluded by earlier `apply_exclusions` steps are marked. If the data has no chamber column (long-format CSV), it logs that and does nothing. See [The Chamber QC viewer](#qc-viewer).
+Draws one figure per treatment, in the Focus's display order, overlaying the Kaplan-Meier curve of each chamber, so an aberrant vial stands out. The time axis carries the experiment's time label. Every excluded chamber is drawn and marked, whether the config's active Exclusion Group, the workbook's ChamberFlags or an earlier `apply_exclusions` step excluded it, as the QC Viewer shows them. On a [DAM recording](#dam-recordings), where each chamber is one fly, it draws each tube's movement trace with its death marked instead, one small panel per tube, an excluded tube shaded and titled *excluded*. If the data has no chamber column (long-format CSV), it logs that and does nothing. See [The Chamber QC viewer](#qc-viewer).
 
 #### Quick-look figures
 
@@ -6446,7 +6460,7 @@ Fits a Cox proportional-hazards model on the Focus's data, with each factor's Re
 
 Restricted mean survival time pseudo-value regression with full-factorial interactions; logs τ and the coefficient table. The model always includes every pairwise interaction. (Older scripts may carry an `include_interactions` key on this step; it never had an effect and is now ignored.) See [The RMST factorial model](#rmst-factorial).
 
-**`cox_interaction` — Cox factorial model.** No parameters. Requires factorial model. The Factorial Battery's Cox model on the Focus's varying factors: main effects plus every pairwise interaction, relative to the Reference Levels. Logs the formula, the Reference Levels, the interaction likelihood-ratio test and the coefficients.
+**`cox_interaction` — Cox factorial model.** No parameters. Requires factorial model. The Factorial Battery's Cox model on the Focus's varying factors: main effects plus every pairwise interaction, relative to the Reference Levels. Logs the formula, the Reference Levels, the interaction likelihood-ratio test, the coefficients and the proportional-hazards check (Schoenfeld residuals; a small p says the assumption does not hold for that term).
 
 **`rmst_interaction` — RMST factorial model.** `tau` (number ≥ 0, default 0 = automatic). Requires factorial model. The RMST companion to the Cox factorial model, with no proportional-hazards assumption. See [Interaction analyses](#analysis-interaction).
 
@@ -6472,7 +6486,7 @@ These are available only in Project Scripts (`project.yaml` → `scripts:`).
 | `script` | text | none — required | Name of the Experiment Script to run |
 | `only` | list | blank = every member | Member names to run |
 
-Runs the named Experiment Script in each member, continue-on-error, with each log line prefixed `[member]`. The name is looked up in the Project's central `experiment_scripts:`, then the member's own `scripts:`, then the built-ins. A member with no script of that name, or a name in `only` that is not a member, is logged, counted as a failure and skipped; a member whose run fails is counted and the next member runs. A script that names an action the member's type does not provide is a hard error that **stops the Project Script**. Ends with `n/m member(s) completed`.
+Runs the named Experiment Script in each member, continue-on-error, with each log line prefixed `[member]`. The name is looked up in the Project's central `experiment_scripts:`, then the member's own `scripts:`, then the built-ins. Every member's script is found and checked before the first runs. A member with no script of that name, one whose `experiment_type` is not known, or a name in `only` that is not a member, is logged, counted as a failure and skipped; a member whose run fails is counted and the next member runs. A **Blocked** member is named *not run* and not counted as a failure. A script the check refuses in any member (an action the member's type does not provide, a misspelt setting, …) is a hard error that **stops the Project Script** before any member runs. Ends with `n/m member(s) completed`, then the members that failed and those not run; a member that failed makes the Project Script fail when it ends.
 
 **`render_publication_figures` — Render publication figures.** `format` (choice `svg`, `pdf`, `png`; default `svg`). For each member with curated figure specs, renders them for each of its current Focuses into the member's `figures/<focus>/`. Members with nothing curated are skipped; a Project with nothing curated renders nothing and says so.
 
@@ -6484,7 +6498,7 @@ Runs the named Experiment Script in each member, continue-on-error, with each lo
 |---|---|---|---|
 | `formats` | list | `pdf,md` | Which files to write (`pdf`, `md`) |
 | `with_narrative` | on/off | off | Generate the AI narrative first (saving it) and include it |
-| `provider` | choice: blank, `anthropic`, `openai` | blank (first configured provider) | The narrative's provider; used only when `with_narrative` is on |
+| `provider` | choice: blank, or an AI provider the app offers (`anthropic`, `openai`) | blank (first configured provider) | The narrative's provider; used only when `with_narrative` is on |
 
 Writes `<project>_report.pdf` and/or `<project>_report.md` in the Project folder from each Focus's saved results. Fails if nothing was written. See [The Project Report](#project-report).
 
@@ -6492,7 +6506,7 @@ Writes `<project>_report.pdf` and/or `<project>_report.md` in the Project folder
 
 | Parameter | Type | Default | Choices |
 |---|---|---|---|
-| `provider` | choice | blank (first configured provider) | blank, `anthropic`, `openai` |
+| `provider` | choice | blank (first configured provider) | blank, or an AI provider the app offers (`anthropic`, `openai`) |
 
 Asks the AI provider for a paragraph per current Focus and an across-Focuses paragraph, saves them to `<project>_narrative.json` in the Project folder, and logs how many sections were written and where. Never fails the script: a provider problem is logged and the script continues. It does not put the text in a report; to include the narrative in the Project Report, use `project_report` with `with_narrative: true`. See [The AI narrative](#ai-narrative).
 
@@ -7136,7 +7150,7 @@ uv run pysurvanalysis batch Projects/
 
 ### Exit codes
 
-`0` success; `1` a Focus, a member or a Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist.
+`0` success; `1` a Focus, a member or a Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist (with no `--script`, a Project with no script of its own), or, for `project`, two scripts have the name it resolves to.
 
 ### See also
 - [Installing and launching](#installation)
@@ -7361,6 +7375,20 @@ Some individuals have a blank level for a factor the Focus names. They are not a
 A typo or unknown action. This is a hard error: the script refuses to start, and in a Batch Run that Project is counted as failed while the Batch continues. A real action that merely does not fit the Focus is *Not Applicable* instead. See [Script action reference](#script-actions).
 
 **`Step N has no action.`** Give the step an action, or delete it.
+
+**`Step N is not written as a mapping: 'run_analysis' …`** The step is a bare word. Write it `- action: run_analysis`, with each setting on its own line below it.
+
+**`Step N (<action>): '<setting>' is not one of its settings (…)`** A misspelt or made-up setting. The message lists the action's settings; correct the name, or delete the line. It used to be ignored without a word, so the step ran with its default.
+
+**`Step N (<action>): '<setting>' must be a number, not 'abc'`** (or *one of svg, pdf, png*, *true or false*, …) The value is not of the setting's kind, or not one of its choices. Correct it in the Script Editor, whose form offers only what the setting takes.
+
+**`Step N (<action>): '<setting>' is required (…)`** The step cannot run without it: `script` on `run_in_experiments`, `factor` and `value` on `filter`.
+
+**`The script has no steps.`** Add a step, or delete the script.
+
+**`… has two Project Scripts named 'batch': rename one in the Script Editor …`** (or *two Experiment Scripts*) Two scripts in one file share the name being run, and which one ran used to depend on its place in the file. Rename one. In a Batch Run that Project is counted as failed; under `run_in_experiments`, two in a member's own `scripts:` fail that member, and two in the Project's `experiment_scripts:` stop the step.
+
+**`apply_exclusions: no Exclusion Group named 'x' in remove_chambers.csv (groups: …)`** The group is mistyped, or was never saved. Use a name the message lists, or save the group on the QC panel first.
 
 **`run_in_focuses appears more than once; …`** Keep only one `run_in_focuses` step.
 
