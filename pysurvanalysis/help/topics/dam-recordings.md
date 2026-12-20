@@ -28,6 +28,10 @@ DAM,Channel,Sex,Genotype
 
 The design belongs to the recording, not to pySurv's config, so any app that reads the same monitor files reads the same design, and the lab's catalogue keeps it with the recording.
 
+## A Project of DAM recordings
+
+In **Create project…** (or **Initialize existing directory…**, or **Project design…** for a Project you have), choose **Data: DAM monitor files**. It is written as `input: {format: dam}` in the Project Defaults, so each new member reads its `data/` folder as a DAM recording without saying so itself, and a member with no files yet is told what is missing: `No DAM monitor files (Monitor<N>.txt) in <member>'s data/ folder yet.` Copy each recording's `Monitor<N>.txt` files into its member's `data/`, then make the design below. The Experiment Type is chosen apart from it: Starvation for a starvation assay, Standard Lifespan for a lifespan. See [Creating or editing a Project](help:project-create).
+
 ## Making the design
 
 Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in the Hub). For a DAM recording, its **Design** tab is where the design is typed, or imported:

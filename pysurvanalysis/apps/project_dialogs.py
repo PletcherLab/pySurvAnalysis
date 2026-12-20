@@ -98,6 +98,7 @@ class ProjectInfoDialog(QDialog):
         self._global_values: dict = {}
         self._global_widgets: dict[str, QWidget] = {}
         self._type_touched = False
+        self._data_touched = False
         #: The type whose defaults the Global form was last built from.
         self._shown_type = None
         #: Whether the file on disk had the test across experiments on, so a
@@ -181,6 +182,19 @@ class ProjectInfoDialog(QDialog):
             "shape, time unit, censoring and report sections.")
         self.type_combo.currentIndexChanged.connect(self._on_type_changed)
         dform.addRow("Experiment type:", with_help(self.type_combo, "experiment-types"))
+
+        ## What the members' data is: separate from the type, since a DAM
+        ## recording can be a lifespan or a starvation assay alike.
+        self.data_combo = QComboBox()
+        for key, label in cfgmod.DATA_SOURCES.items():
+            self.data_combo.addItem(label, key)
+        self.data_combo.setToolTip(
+            "What each member's data is: a DLife workbook, or a folder of DAM "
+            "monitor files (Monitor<N>.txt) with its design. DAM is written as "
+            "input.format: dam in the Project Defaults, so every member reads "
+            "its data folder as a DAM recording.")
+        self.data_combo.currentIndexChanged.connect(self._on_data_changed)
+        dform.addRow("Data:", with_help(self.data_combo, "dam-recordings"))
         design_note = QLabel(
             "No factors here: they are discovered from each member's data "
             "file, and each member names its own Focuses — members rarely "
@@ -251,6 +265,7 @@ class ProjectInfoDialog(QDialog):
             ## Nothing to load, but its subdirectories may already agree on a
             ## type — a study started before Projects existed.
             self._infer_type_from_members(target)
+            self._infer_data_from_members(target)
 
     def _load_existing(self, directory: Path) -> None:
         """Fill the form from a ``project.yaml`` that is already there."""
@@ -275,6 +290,7 @@ class ProjectInfoDialog(QDialog):
         self._carried_defaults = {k: v for k, v in defaults.items()
                                   if k not in _MANAGED_DEFAULT_KEYS}
         self._set_type(defaults.get("experiment_type"))
+        self._set_data(cfgmod.data_source(defaults))
         section = defaults.get("global")
         self._global_values = dict(section) if isinstance(section, dict) else {}
         self._rebuild_global_form()
@@ -304,6 +320,41 @@ class ProjectInfoDialog(QDialog):
             ## offered Standard Lifespan's days.
             self._carry_globals_to_type()
             return
+
+    def _infer_data_from_members(self, directory: Path) -> None:
+        """DAM when the first subdirectory holding data holds DAM monitor
+        files, whether or not it has a config yet: the folder says what its
+        data is better than a default does."""
+        if self._data_touched:
+            return
+        from .. import dam
+        from ..domain import layout
+
+        try:
+            entries = sorted(directory.iterdir(), key=lambda p: p.name)
+        except OSError:
+            return
+        for path in entries:
+            if not path.is_dir() or path.name.startswith("."):
+                continue
+            try:
+                found = layout.data_location(path).path
+            except Exception:  # noqa: BLE001 - an unreadable folder says nothing
+                continue
+            if found is None:
+                continue
+            self._set_data("dam" if dam.is_recording(found) else "dlife")
+            return
+
+    def _set_data(self, key: str) -> None:
+        index = self.data_combo.findData(key)
+        if index >= 0:
+            blocked = self.data_combo.blockSignals(True)
+            self.data_combo.setCurrentIndex(index)
+            self.data_combo.blockSignals(blocked)
+
+    def _on_data_changed(self) -> None:
+        self._data_touched = True
 
     # ── the type and its globals ───────────────────────────────────────────
 
@@ -460,7 +511,8 @@ class ProjectInfoDialog(QDialog):
             return
 
         exp_type = self._current_type()
-        defaults = dict(self._carried_defaults)
+        defaults = cfgmod.with_data_source(self._carried_defaults,
+                                           self.data_combo.currentData())
         globals_ = self._read_global_form()
         if globals_:
             defaults["global"] = globals_

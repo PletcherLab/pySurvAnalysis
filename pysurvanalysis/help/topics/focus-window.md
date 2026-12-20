@@ -9,6 +9,8 @@ Load an experiment (double-click its row in the Project panel's members table, o
 - **New…** opens the window and immediately adds a new Focus.
 - **Edit…** opens the window with the Active Focus selected.
 
+To delete just the Active Focus, you do not need this window: the Focus card's **Delete…** deletes it at once and asks whether its results go too (see [the Experiment panel](help:experiment-panel)).
+
 The window title is `Focuses — <experiment name>`. If the data file cannot be read, the window does not open and the Hub says why ("The Focus window could not read this experiment's data").
 
 Opening the window writes any *implicit* Focus into `survival_config.yaml` before you edit anything: Unfiltered, or a migrated Interaction Focus. This makes it a declared Focus you can see and rename, and freezes the data file's level order so a later re-sort of the Design sheet cannot move a Reference Level. It happens even if you then press Cancel: it is part of opening the Focuses for editing, not one of your edits.
@@ -104,7 +106,7 @@ The log records `[focus] <experiment>: saved N Focus(es)` and any renames.
 ## Pitfalls
 
 - Changing a Focus's levels, level order or Reference Level after analysing it makes its saved results [Out of Date](help:focus-status).
-- Deleting a Focus does not delete its results. Clear them from the Focus card in the Hub (**Delete…**).
+- Deleting a Focus here does not delete its results: they become Orphaned Results. Clear them from the Focus card in the Hub (the orphans' **Delete…**), or delete the Focus from the Focus card instead (its own **Delete…** offers to delete the results with it).
 
 ## See also
 

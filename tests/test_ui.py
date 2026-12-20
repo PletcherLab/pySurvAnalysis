@@ -566,6 +566,54 @@ def test_orphaned_results_are_listed_in_the_focus_card(own_hub):
     assert "Factorial" in hub._orphan_label.text()
 
 
+def test_the_focus_card_deletes_the_active_focus(own_hub, monkeypatch):
+    """Delete… removes the Active Focus in one step: kept, its results are
+    listed as orphans; asked, they go with it; the last Focus stays."""
+    from pysurvanalysis.domain.focus import Focus
+
+    hub = own_hub
+    _load_first_member(hub)
+    member = hub._experiment
+    member.save_focuses(member.focuses()
+                        + [Focus("Geno", {"Genotype": ["wt", "mut"]}),
+                           Focus("Diet", {"Treatment": ["ctrl", "drug"]})])
+    for name in ("Factorial", "Geno"):
+        (member.analysis_dir / name).mkdir(parents=True)
+    hub._refresh_all()
+    assert hub._focus_delete_btn.isEnabled()
+    asked = []
+
+    def answer(reply):
+        def ask(name, folder, has_results):
+            asked.append((name, folder, has_results))
+            return reply
+        return ask
+
+    monkeypatch.setattr(hub, "_ask_delete_focus", answer(None))       # Cancel
+    hub._action_delete_focus()
+    assert [f.name for f in member.focuses()] == ["Factorial", "Geno", "Diet"]
+
+    monkeypatch.setattr(hub, "_ask_delete_focus", answer("keep"))
+    hub._action_delete_focus()
+    assert [f.name for f in hub._experiment.focuses()] == ["Geno", "Diet"]
+    assert "Factorial" in hub._orphan_label.text()
+    assert hub._focus_combo.currentData() == "Geno"
+
+    monkeypatch.setattr(hub, "_ask_delete_focus", answer("results"))
+    hub._action_delete_focus()
+    assert not (member.analysis_dir / "Geno").exists()
+    assert [hub._focus_combo.itemData(i)
+            for i in range(hub._focus_combo.count())] == ["Diet"]
+    assert asked == [("Factorial", "Factorial", True)] * 2 + [("Geno", "Geno", True)]
+    ## One Focus left: the button is off, and the action refuses all the same.
+    assert not hub._focus_delete_btn.isEnabled()
+    warned = []
+    monkeypatch.setattr(hub, "_warn", warned.append)
+    hub._action_delete_focus()
+    assert "only Focus" in warned[0]
+    assert [f.name for f in hub._experiment.focuses()] == ["Diet"]
+
+
 def test_a_standalone_experiment_selects_and_loads_itself(qapp, tmp_path):
     from pysurvanalysis.apps.hub import HubWindow
     from tests.conftest import make_experiment_dir

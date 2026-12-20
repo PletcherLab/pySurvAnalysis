@@ -19,12 +19,18 @@ The drop-down lists every Focus of the experiment as `name — state`, where the
 
 A config with no `focuses:` block shows one Focus, `Unfiltered`. The Focus you pick is the **Active Focus**: the one the Analyze, Plots and QC viewer act on, and the one a script with no `run_in_focuses` step runs under. Switching it is navigation only. Nothing is written to disk, and every Focus's results stay where they are. The log records `Active Focus: <name>`. When you first load an experiment, the Active Focus is its first Focus.
 
-### New… and Edit…
+### New…, Edit… and Delete…
 
 - **New…** opens the [Focus window](help:focus-window) with a new Focus (named `New focus`) over every discovered factor, ready to narrow down.
 - **Edit…** opens the same window on the Active Focus, where you can edit, rename, duplicate or delete Focuses, import them from the workbook's DefinedPlots sheet, or copy them from another member.
+- **Delete…** deletes the Active Focus from `survival_config.yaml` in one step, without opening the window. If the Focus has results, you choose what happens to them:
+  - **Delete Focus and results** also deletes its `analysis/<focus>/` folder. This cannot be undone.
+  - **Delete Focus, keep results** leaves the folder on disk as [Orphaned Results](help:focus-status), which you can adopt into another Focus or delete later.
+  - **Cancel** changes nothing.
 
-Nothing is written until you click **Save** in that window. After a save, the Focus that was selected there becomes the Active Focus. If the data file cannot be read, the window does not open and a message says why.
+  The first remaining Focus becomes the Active Focus, and the log records what was deleted. The button is off when the experiment has only one Focus, because an experiment needs at least one. Create another with **New…** first.
+
+In the Focus window, nothing is written until you click **Save**. After a save, the Focus that was selected there becomes the Active Focus. If the data file cannot be read, the window does not open and a message says why.
 
 ### The shape line
 

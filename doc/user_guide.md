@@ -800,6 +800,10 @@ DAM,Channel,Sex,Genotype
 
 The design belongs to the recording, not to pySurv's config, so any app that reads the same monitor files reads the same design, and the lab's catalogue keeps it with the recording.
 
+### A Project of DAM recordings
+
+In **Create project…** (or **Initialize existing directory…**, or **Project design…** for a Project you have), choose **Data: DAM monitor files**. It is written as `input: {format: dam}` in the Project Defaults, so each new member reads its `data/` folder as a DAM recording without saying so itself, and a member with no files yet is told what is missing: `No DAM monitor files (Monitor<N>.txt) in <member>'s data/ folder yet.` Copy each recording's `Monitor<N>.txt` files into its member's `data/`, then make the design below. The Experiment Type is chosen apart from it: Starvation for a starvation assay, Standard Lifespan for a lifespan. See [Creating or editing a Project](#project-create).
+
 ### Making the design
 
 Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in the Hub). For a DAM recording, its **Design** tab is where the design is typed, or imported:
@@ -1525,7 +1529,7 @@ The Project Report is written to `<project>/<directory name>_report.pdf` (and `.
 |---|---|---|---|
 | `experiment_type` | string | `standard_lifespan` | The Project's [Experiment Type](#experiment-types). This is the one value checked across members: every member must resolve to the same type. |
 | `global` | mapping | the type's defaults | Merged key by key. See [The global: section](#config-global). |
-| `input` | mapping | none | Merged key by key. See [The input: section](#config-input). |
+| `input` | mapping | none | Merged key by key. See [The input: section](#config-input). `format: dam` is what the Project dialog's **Data: DAM monitor files** writes: every member that states no format reads its `data/` folder as a [DAM recording](#dam-recordings), and **Validate YAMLs** names a member whose data is not one. |
 | `exclusions` | mapping | none | Merged key by key. `group:` sets the default active Exclusion Group name. Each member has its own `qc/remove_chambers.csv`, so the name only removes chambers in members that define that group. |
 | `omit` | mapping | none | Merged per list (`analyses`, `plots`). See [The omit: section](#config-omit). |
 | any other key | any | none | Inherited as a whole value when the member does not state the key. (Experiment Scripts are the exception: share them through `experiment_scripts:` above, not `defaults:`.) |
@@ -1560,6 +1564,7 @@ Members of one Project rarely share factors. An inherited Focus would be a Block
 | `` project.yaml: `defaults: factors:` predates Focuses. Members that inherit it become an `Interaction` Focus on their next analysis; remove it once each has been analysed. `` | Analyse each member once (so the Focus is written into its config), then delete `factors:` from `defaults:`. |
 | `project.yaml: Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.` | Fix or remove `defaults: experiment_type`. |
 | `project.yaml: experiment_factor must be true or false, not '…'.` | Write `true` or `false`, or tick or untick **Treat each experiment as a factor** in **Project design…** and save. |
+| `<member> reads <file>, but the Project's data is DAM monitor files: put the member's Monitor<N>.txt files in its data/ folder, or make the Project's Data a DLife workbook (Project design…).` | The Project says DAM (`defaults: input: format: dam`) but this member holds a workbook or a table. Move the recording's monitor files in, or, if the Project is a DLife one, choose **Data: DLife workbook** in **Project design…** and save. |
 | `<member> is a <type> but the Project's type is <type>. Every Member Experiment must share the Project's Experiment Type …` | Make the member's `experiment_type` match, or remove it so it inherits. |
 
 ### See also
@@ -1722,6 +1727,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `global.assume_censored` must be true or false. `` | Use unquoted `true` or `false`. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | A whole number ≥ 0. |
 | `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` in `data/` or the directory root, or fix `data_file:`. |
+| `No DAM monitor files (Monitor<N>.txt) in <dir>'s data/ folder yet.` | The member reads DAM data (its own `input.format: dam`, or its Project's **Data: DAM monitor files**). Copy the recording's monitor files into its `data/`. See [DAM activity monitor recordings](#dam-recordings). |
 
 #### focuses: problems
 
@@ -1869,6 +1875,7 @@ The **Create/Load** card is the first card in the Project panel (click the **Pro
 - **Treat each experiment as a factor**: off by default. Ticked, the Project's experiments are tested together for each Focus they share — a log-rank test stratified by experiment and a Cox model with the experiment as strata — by **Test across experiments** on the Actions card, and the Project Report gains a section *Across experiments*. Curves stay one experiment at a time. It is written as `experiment_factor: true` at the top of `project.yaml`, not in the Project Defaults, so no member inherits it and no member's results go Out of Date. Ticking it on an existing Project also adds the step `test_across_experiments` to its `batch` script, before `project_report`, when the script does not have it. Unticked, a file that never had the key is left without it. See [Tests across experiments](#across-experiments).
 - **Project Defaults — seeded into every new member**:
   - **Experiment type**: the one value every member must share. In initialize mode it is preset to the type of the first subfolder that already has a config.
+  - **Data**: what each member's data is. **DLife workbook** (the default) writes nothing, so members read a workbook, or a table, as before. **DAM monitor files** writes `input: {format: dam}` into the Project Defaults, so every member that states no format of its own reads its `data/` folder as a [DAM recording](#dam-recordings): its `Monitor<N>.txt` files and its design. The choice is separate from the Experiment Type: a DAM recording can be a lifespan or a starvation assay. In initialize mode it is preset from the first subfolder that holds data: DAM when that data is a folder of monitor files. Switching an existing Project from DAM back to DLife takes `format: dam` away and leaves its other `input:` settings as they were. A DAM Project's members are checked by **Validate YAMLs**: a member whose data is a workbook is named. The Project card's summary line names a DAM Project's data (`… · Starvation · DAM monitor files · 3 member(s)`).
   - **Global**: one field for each of the type's `global:` settings. For Standard Lifespan these are `time_unit` (a list: `days`, the default, `hours` or `minutes`; a workbook's hours are converted into it, and an `Age (<unit>)` label follows it), `time_label` (default `Age (days)`), the `assume_censored` checkbox (default on) and `min_n_per_chamber` (default `5`). A text field left empty is not written, so the type's default applies.
 
 There are no factor fields. Factors are discovered from each member's data file, and each member names its own Focuses. Keys the dialog does not show (`scripts:`, `experiment_scripts:`, other `defaults:` entries, anything from a newer version) are carried through a save unchanged.
@@ -2408,12 +2415,18 @@ The drop-down lists every Focus of the experiment as `name — state`, where the
 
 A config with no `focuses:` block shows one Focus, `Unfiltered`. The Focus you pick is the **Active Focus**: the one the Analyze, Plots and QC viewer act on, and the one a script with no `run_in_focuses` step runs under. Switching it is navigation only. Nothing is written to disk, and every Focus's results stay where they are. The log records `Active Focus: <name>`. When you first load an experiment, the Active Focus is its first Focus.
 
-#### New… and Edit…
+#### New…, Edit… and Delete…
 
 - **New…** opens the [Focus window](#focus-window) with a new Focus (named `New focus`) over every discovered factor, ready to narrow down.
 - **Edit…** opens the same window on the Active Focus, where you can edit, rename, duplicate or delete Focuses, import them from the workbook's DefinedPlots sheet, or copy them from another member.
+- **Delete…** deletes the Active Focus from `survival_config.yaml` in one step, without opening the window. If the Focus has results, you choose what happens to them:
+  - **Delete Focus and results** also deletes its `analysis/<focus>/` folder. This cannot be undone.
+  - **Delete Focus, keep results** leaves the folder on disk as [Orphaned Results](#focus-status), which you can adopt into another Focus or delete later.
+  - **Cancel** changes nothing.
 
-Nothing is written until you click **Save** in that window. After a save, the Focus that was selected there becomes the Active Focus. If the data file cannot be read, the window does not open and a message says why.
+  The first remaining Focus becomes the Active Focus, and the log records what was deleted. The button is off when the experiment has only one Focus, because an experiment needs at least one. Create another with **New…** first.
+
+In the Focus window, nothing is written until you click **Save**. After a save, the Focus that was selected there becomes the Active Focus. If the data file cannot be read, the window does not open and a message says why.
 
 #### The shape line
 
@@ -2581,6 +2594,8 @@ Load an experiment (double-click its row in the Project panel's members table, o
 - **New…** opens the window and immediately adds a new Focus.
 - **Edit…** opens the window with the Active Focus selected.
 
+To delete just the Active Focus, you do not need this window: the Focus card's **Delete…** deletes it at once and asks whether its results go too (see [the Experiment panel](#experiment-panel)).
+
 The window title is `Focuses — <experiment name>`. If the data file cannot be read, the window does not open and the Hub says why ("The Focus window could not read this experiment's data").
 
 Opening the window writes any *implicit* Focus into `survival_config.yaml` before you edit anything: Unfiltered, or a migrated Interaction Focus. This makes it a declared Focus you can see and rename, and freezes the data file's level order so a later re-sort of the Design sheet cannot move a Reference Level. It happens even if you then press Cancel: it is part of opening the Focuses for editing, not one of your edits.
@@ -2676,7 +2691,7 @@ The log records `[focus] <experiment>: saved N Focus(es)` and any renames.
 ### Pitfalls
 
 - Changing a Focus's levels, level order or Reference Level after analysing it makes its saved results [Out of Date](#focus-status).
-- Deleting a Focus does not delete its results. Clear them from the Focus card in the Hub (**Delete…**).
+- Deleting a Focus here does not delete its results: they become Orphaned Results. Clear them from the Focus card in the Hub (the orphans' **Delete…**), or delete the Focus from the Focus card instead (its own **Delete…** offers to delete the results with it).
 
 ### See also
 
@@ -2996,7 +3011,7 @@ A blocked Focus's section in the Project Report says it "is blocked — it canno
 
 ### Orphaned Results
 
-An **orphaned result** is a folder under `analysis/` that no declared Focus names. It appears when a Focus was deleted, or renamed by hand in the YAML. (Renaming in the Focus window moves the results along with the name, so it cannot orphan anything.) Orphaned results are never bound into a report.
+An **orphaned result** is a folder under `analysis/` that no declared Focus names. It appears when a Focus was deleted and its results were kept, or when a Focus was renamed by hand in the YAML. (Renaming in the Focus window moves the results along with the name, so it cannot orphan anything.) Orphaned results are never bound into a report.
 
 When an experiment has orphans, the Focus card shows `Orphaned results (no Focus names them): <folders>` with two buttons:
 
@@ -6887,7 +6902,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ### O
 
-**Orphaned Results** – A folder under `analysis/` that no declared Focus names, left behind when a Focus is deleted or renamed by hand in the YAML. Listed in the Focus card with *Adopt…* and *Delete…*, and never included in a report. → [Analysed, Out of Date, Blocked and Orphaned results](#focus-status)
+**Orphaned Results** – A folder under `analysis/` that no declared Focus names, left behind when a Focus is deleted and its results are kept, or renamed by hand in the YAML. Listed in the Focus card with *Adopt…* and *Delete…*, and never included in a report. → [Analysed, Out of Date, Blocked and Orphaned results](#focus-status)
 
 **Out of Date** – A Focus whose saved results were produced from something that has since changed: its definition (factors, levels, level order, Reference Levels), the Exclusion Group or the chambers it removes, the data file's contents, the censoring policy, or what the run left out. The report shows none of those results until the Focus is re-run. → [Analysed, Out of Date, Blocked and Orphaned results](#focus-status)
 
@@ -7058,6 +7073,9 @@ The member's `data/` exists, but the app is not allowed to list it. It will not 
 
 **`No input data file found in <name> (looked in data/ and the directory root).`**
 Shown by *Validate YAMLs* and in the Project Report when a member has a config but no data. Add the data file.
+
+**`No DAM monitor files (Monitor<N>.txt) in <name>'s data/ folder yet.`**
+The same, for a member that reads DAM data: its Project's **Data** is DAM monitor files, or its own config says `input.format: dam`. Copy the recording's `Monitor<N>.txt` files into its `data/`. If the member's data is a workbook after all, the Project's Data is wrong: choose **DLife workbook** in **Project design…**.
 
 **Members-table row reading `missing` in the Config column**
 That folder holds no `survival_config.yaml`, so it is not a member yet. Double-click it, or use *Initialize existing directory…*, to scaffold one from the Project Defaults. See [The Experiments card — members](#project-members).

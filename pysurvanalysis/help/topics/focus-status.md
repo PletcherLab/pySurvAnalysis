@@ -76,7 +76,7 @@ A blocked Focus's section in the Project Report says it "is blocked — it canno
 
 ## Orphaned Results
 
-An **orphaned result** is a folder under `analysis/` that no declared Focus names. It appears when a Focus was deleted, or renamed by hand in the YAML. (Renaming in the Focus window moves the results along with the name, so it cannot orphan anything.) Orphaned results are never bound into a report.
+An **orphaned result** is a folder under `analysis/` that no declared Focus names. It appears when a Focus was deleted and its results were kept, or when a Focus was renamed by hand in the YAML. (Renaming in the Focus window moves the results along with the name, so it cannot orphan anything.) Orphaned results are never bound into a report.
 
 When an experiment has orphans, the Focus card shows `Orphaned results (no Focus names them): <folders>` with two buttons:
 

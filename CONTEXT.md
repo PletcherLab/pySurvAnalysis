@@ -114,8 +114,10 @@ option's key, not the step)
 **Project Defaults**:
 The `defaults:` section of `project.yaml` — a seed and template inherited by
 Member Experiments unless a member overrides it: the Experiment Type, the
-time unit and censoring policy, input settings, the default Exclusion Group
-name, quality criteria. The data-source concerns, in other words — the same
+time unit and censoring policy, input settings (among them the Project's
+**Data**: `input.format: dam` when its members are DAM recordings, nothing
+when they are DLife workbooks), the default Exclusion Group name, quality
+criteria. The data-source concerns, in other words — the same
 boundary the Experiment Type now draws. It is *not* an authority: the only
 value hard-validated across members is the **Experiment Type**. It never
 carries design: factors are discovered, and **`focuses:` is a section a

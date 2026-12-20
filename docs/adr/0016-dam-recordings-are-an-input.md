@@ -101,6 +101,21 @@ pySurv's config would not survive filing.
   tube's movement with its death marked is the next step.
 - A Project's "copy a folder in" still asks for a workbook; a DAM member is
   made by initialising its folder or by `data_file:`.
+- **Amended 2026-12-19 (Scott: "a dlife/dam choice on a new project creation
+  is needed"):** a Project states what its members' data is. The Project
+  dialog's **Data:** offers *DLife workbook* and *DAM monitor files*; DAM is
+  written as the Project Default `input: {format: dam}`, so a member that
+  states no format of its own reads its `data/` as a DAM recording, and one
+  with no monitor files yet is told so rather than asked for a workbook. DLife
+  writes nothing, as every Project before the choice wrote nothing, so an
+  existing Project saved without touching it is unchanged. The choice is
+  separate from the Experiment Type (a DAM recording is a lifespan or a
+  starvation assay alike) and, unlike the type, a default and not an
+  authority: a member may state its own format. Validate YAMLs names a DAM
+  Project's member whose data is not monitor files. Kept in the defaults
+  rather than a new top-level key, because `input.format` is already what
+  every reader of a member consults, and a second key saying the same thing
+  could disagree with it.
 - LabData cannot file a DAM run until it has the format (Part 18). It never
   reads `input:`; it reads the monitor files and `dam_design.csv`.
 - No real DAM recording exists here yet (2026-12-18: the lab has no sample

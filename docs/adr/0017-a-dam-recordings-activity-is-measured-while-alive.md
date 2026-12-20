@@ -36,7 +36,9 @@ in the window, but lived, was dropped.
   declare it. For a workbook or a CSV they are not offered and not listed as
   not offered: no Focus of that data could have them. The Hub knows a DAM
   member before a run by its data location being a folder.
-- **The measure is counts per hour while alive,** in each window of
+- **The measure is counts per hour while alive** (confirmed by Scott on
+  2026-12-19: "pysurv should only measure activity on live flies"), in each
+  window of
   `input.activity.windows_hours` (default `[[0, 24]]`), hours from the start
   of the fly's monitor's recording. A reading at time *t* counts when
   `start < t ≤ min(end, alive_until)`, where `alive_until` is the death time,

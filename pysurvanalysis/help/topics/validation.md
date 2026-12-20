@@ -35,6 +35,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `global.assume_censored` must be true or false. `` | Use unquoted `true` or `false`. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | A whole number ≥ 0. |
 | `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` in `data/` or the directory root, or fix `data_file:`. |
+| `No DAM monitor files (Monitor<N>.txt) in <dir>'s data/ folder yet.` | The member reads DAM data (its own `input.format: dam`, or its Project's **Data: DAM monitor files**). Copy the recording's monitor files into its `data/`. See [DAM activity monitor recordings](help:dam-recordings). |
 
 ### focuses: problems
 

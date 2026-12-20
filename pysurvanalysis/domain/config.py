@@ -68,6 +68,47 @@ DEFAULT_INPUT: dict[str, Any] = {
 #: (ADR-0016).
 INPUT_FORMATS = ("auto", "excel", "long", "wide", "dam")
 
+#: What a Project's data is, as its dialog offers it: key → label. Kept as the
+#: Project Default ``input.format``, so every member that states no format of
+#: its own reads its data that way (ADR-0016, amended 2026-12-19). DLife states
+#: nothing: ``auto`` reads a workbook (or a table), as every Project made
+#: before the choice did.
+DATA_SOURCES = {"dlife": "DLife workbook", "dam": "DAM monitor files"}
+
+
+def data_source(defaults: Any) -> str:
+    """``"dam"`` when Project Defaults read DAM monitor files, else ``"dlife"``."""
+    section = defaults.get("input") if isinstance(defaults, dict) else None
+    if isinstance(section, dict) and str(section.get("format")) == "dam":
+        return "dam"
+    return "dlife"
+
+
+def with_data_source(defaults: Any, source: str) -> dict:
+    """*defaults* stating *source*, and nothing else changed.
+
+    ``dam`` writes ``input.format: dam``. ``dlife`` takes a ``dam`` away and
+    leaves any other format as it was (a table's ``long``, say), so a Project
+    saved without touching the choice is written as it was read.
+    """
+    if source not in DATA_SOURCES:
+        raise ValueError(f"A Project's data is {' or '.join(DATA_SOURCES)} "
+                         f"(got {source!r}).")
+    out = dict(defaults) if isinstance(defaults, dict) else {}
+    section = out.get("input")
+    if source == "dlife" and data_source(out) == "dlife":
+        return out
+    section = dict(section) if isinstance(section, dict) else {}
+    if source == "dam":
+        section["format"] = "dam"
+    else:
+        section.pop("format", None)
+    if section:
+        out["input"] = section
+    else:
+        out.pop("input", None)
+    return out
+
 
 def config_path(directory: str | Path) -> Path:
     return Path(directory) / CONFIG_FILENAME

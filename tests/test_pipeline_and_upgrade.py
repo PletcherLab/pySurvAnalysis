@@ -178,6 +178,36 @@ def test_a_hand_renamed_focus_leaves_orphaned_results(tmp_path):
     assert experiment.status().focuses[0].state == "analysed"
 
 
+def test_deleting_a_focus_keeps_its_results_as_orphans_unless_asked(tmp_path):
+    """Deleted, a Focus's results stay as Orphaned Results; with
+    ``results=True`` its folder goes too, and nothing else does."""
+    from pysurvanalysis.domain.experiment import ExperimentError
+
+    directory = make_experiment_dir(tmp_path / "del")
+    experiment = SurvivalExperiment(directory)
+    [main] = experiment.focuses()
+    experiment.save_focuses([main, main.copy(name="Second"), main.copy(name="Third")])
+    experiment.run_analysis(main)
+    experiment.run_analysis(experiment.focus("Second"))
+    experiment.active_focus = "Second"
+
+    experiment.delete_focus(FACTORIAL)
+    assert [f.name for f in SurvivalExperiment(directory).focuses()] == ["Second", "Third"]
+    assert experiment.orphaned_results() == [FACTORIAL]
+
+    experiment.delete_focus("Second", results=True)
+    assert not (directory / "analysis" / "Second").exists()
+    assert (directory / "analysis" / FACTORIAL).is_dir()       # not this one's
+    assert experiment.active_focus is None
+    assert [f.name for f in experiment.focuses()] == ["Third"]
+
+    with pytest.raises(ExperimentError, match="at least one Focus"):
+        experiment.delete_focus("Third")
+    with pytest.raises(ExperimentError, match="no Focus named"):
+        experiment.delete_focus("Gone")
+    assert [f.name for f in SurvivalExperiment(directory).focuses()] == ["Third"]
+
+
 def test_pre_focus_results_are_listed_never_adopted(tmp_path):
     directory = make_experiment_dir(tmp_path / "leg")
     (directory / "analysis" / "plots").mkdir(parents=True)

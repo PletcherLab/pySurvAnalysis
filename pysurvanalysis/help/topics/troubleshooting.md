@@ -28,6 +28,9 @@ The member's `data/` exists, but the app is not allowed to list it. It will not 
 **`No input data file found in <name> (looked in data/ and the directory root).`**
 Shown by *Validate YAMLs* and in the Project Report when a member has a config but no data. Add the data file.
 
+**`No DAM monitor files (Monitor<N>.txt) in <name>'s data/ folder yet.`**
+The same, for a member that reads DAM data: its Project's **Data** is DAM monitor files, or its own config says `input.format: dam`. Copy the recording's `Monitor<N>.txt` files into its `data/`. If the member's data is a workbook after all, the Project's Data is wrong: choose **DLife workbook** in **Project design…**.
+
 **Members-table row reading `missing` in the Config column**
 That folder holds no `survival_config.yaml`, so it is not a member yet. Double-click it, or use *Initialize existing directory…*, to scaffold one from the Project Defaults. See [The Experiments card — members](help:project-members).
 

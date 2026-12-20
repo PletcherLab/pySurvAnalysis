@@ -56,7 +56,10 @@ is in which tube is the recording's own `data/dam_design.csv` (`DAM`,
 `Channel`, then one column per factor), which `pysurv-config`'s Design tab
 types for you. Every fly has a level of every factor (`none` where one does
 not apply); a tube with no fly is marked empty and needs none. A DAM starvation assay is a **Starvation** experiment, analysed
-in hours ([ADR-0016](docs/adr/0016-dam-recordings-are-an-input.md)).
+in hours ([ADR-0016](docs/adr/0016-dam-recordings-are-an-input.md)). A
+Project of DAM recordings says so once: **Data: DAM monitor files** in the
+Project dialog writes `input.format: dam` into its defaults, and every member
+follows.
 
 A DAM recording's movement is analysed too
 ([ADR-0017](docs/adr/0017-a-dam-recordings-activity-is-measured-while-alive.md)):

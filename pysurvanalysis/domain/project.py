@@ -206,6 +206,12 @@ class Project:
 
         return get_type(self.type_key)
 
+    @property
+    def data_source(self) -> str:
+        """What the members' data is: ``"dam"`` (DAM monitor files) when the
+        Project Defaults say ``input.format: dam``, else ``"dlife"``."""
+        return cfgmod.data_source(self.defaults)
+
     # ── members ────────────────────────────────────────────────────────────
 
     def member_dirs(self) -> list[Path]:
@@ -409,6 +415,24 @@ class Project:
                     f"the input shape, time unit, censoring and report sections."
                 )
             problems.extend(f"{member.name}: {p}" for p in member.validate())
+        if self.data_source == "dam":
+            problems.extend(self._not_dam())
+        return problems
+
+    def _not_dam(self) -> list[str]:
+        """Members of a DAM Project whose data is not DAM monitor files. A
+        member with no data yet is not one: its Monitor files are to come."""
+        from .. import dam
+
+        problems = []
+        for member in self.members():
+            path = member.data_location().path
+            if path is not None and os.path.exists(path) and not dam.is_recording(path):
+                problems.append(
+                    f"{member.name} reads {path.name}, but the Project's data is "
+                    f"DAM monitor files: put the member's Monitor<N>.txt files "
+                    f"in its data/ folder, or make the Project's Data a DLife "
+                    f"workbook (Project design…).")
         return problems
 
     def type_problems_for(self, config: dict, label: str = "config") -> list[str]:
@@ -527,11 +551,15 @@ class Project:
     def create(directory: str | Path, *, name: str | None = None,
                question: str = "", type_key: str | None = None,
                defaults: dict | None = None, overwrite: bool = False,
-               experiment_factor: bool = False) -> "Project":
+               experiment_factor: bool = False,
+               data_source: str | None = None) -> "Project":
         """Write a ``project.yaml`` and return the loaded Project.
 
         *experiment_factor* writes ``experiment_factor: true``; off, the key is
-        not written at all, as in every Project made before it existed."""
+        not written at all, as in every Project made before it existed.
+        *data_source* ``"dam"`` makes the members' data DAM monitor files
+        (``input.format: dam`` in the defaults); ``None`` leaves *defaults*
+        saying what they say."""
         from ..experiment_types import get_type
 
         d = Path(directory).resolve()
@@ -545,6 +573,8 @@ class Project:
         seed = {k: v for k, v in dict(defaults or {}).items()
                 if k not in cfgmod.NEVER_INHERITED and k != "factors"}
         seed.setdefault("global", dict(exp_type.default_global))
+        if data_source is not None:
+            seed = cfgmod.with_data_source(seed, data_source)
         seed = {"experiment_type": exp_type.key, **seed}
         body = {
             "name": name or d.name,

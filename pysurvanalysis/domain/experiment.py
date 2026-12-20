@@ -629,14 +629,24 @@ class SurvivalExperiment:
         self.save_focuses([repaired if f.name == name else f for f in focuses])
         return repaired
 
-    def delete_focus(self, name: str) -> None:
-        """Remove a Focus from the config. Its results stay on disk and are
-        listed as **Orphaned Results** until adopted or deleted."""
+    def delete_focus(self, name: str, *, results: bool = False) -> None:
+        """Remove a Focus from the config.
+
+        Its results stay on disk and are listed as **Orphaned Results** until
+        adopted or deleted — unless *results*, when its ``analysis/<focus>/``
+        goes with it. The last Focus is refused: an experiment needs one.
+        """
         self.materialize_focuses()
-        focuses = [f for f in self.focuses() if f.name != name]
-        if len(focuses) == len(self.focuses()):
+        every = self.focuses()
+        target = next((f for f in every if f.name == name), None)
+        if target is None:
             raise ExperimentError(f"{self.name} has no Focus named {name!r}.")
-        self.save_focuses(focuses)
+        if len(every) == 1:
+            raise ExperimentError("An experiment needs at least one Focus; "
+                                  "create another before deleting this one.")
+        self.save_focuses([f for f in every if f.name != name])
+        if results and self.focus_dir(target).is_dir():
+            self.delete_results(self.focus_dir(target).name)
         if self.active_focus == name:
             self.active_focus = None
 
@@ -860,6 +870,13 @@ class SurvivalExperiment:
                 ## Say what it did look at — a referenced file, or a data/
                 ## it could not list — not where it never looked.
                 problems.append(f"{location.refusal}.")
+            elif str(cfgmod.input_options(self.config).get("format")) == "dam":
+                ## Its own config, or its Project's Data, says DAM: what is
+                ## missing is the monitor files, not a workbook.
+                problems.append(
+                    f"No DAM monitor files (Monitor<N>.txt) in "
+                    f"{self.directory.name}'s data/ folder yet."
+                )
             else:
                 problems.append(
                     f"No input data file found in {self.directory.name} "

@@ -780,11 +780,18 @@ class HubWindow(QMainWindow):
                            "factors and levels.")
         new_btn.clicked.connect(lambda: self._action_edit_focuses(new=True))
         edit_btn = QPushButton(icon("config"), " Edit…")
-        edit_btn.setToolTip("Edit, rename, import or copy this experiment's "
-                            "Focuses in the Focus window.")
+        edit_btn.setToolTip("Edit, rename, delete, import or copy this "
+                            "experiment's Focuses in the Focus window.")
         edit_btn.clicked.connect(lambda: self._action_edit_focuses(new=False))
+        self._focus_delete_btn = QPushButton(icon("delete"), " Delete…")
+        self._focus_delete_btn.setToolTip(
+            "Delete the Active Focus from this experiment's config, and choose "
+            "whether its results in analysis/<focus>/ go with it. The last "
+            "Focus cannot be deleted.")
+        self._focus_delete_btn.clicked.connect(self._action_delete_focus)
         row.addWidget(new_btn)
         row.addWidget(edit_btn)
+        row.addWidget(self._focus_delete_btn)
         row.addWidget(HelpButton("focus-window"))
         focus_card.add_body(row)
         focus_card.set_help("focus")
@@ -1327,7 +1334,10 @@ class HubWindow(QMainWindow):
         project = self._project
         members = project.members()
         pending = project.unconfigured_dirs()
-        parts = [f"<b>{project.name}</b> · {project.type.label} · "
+        ## DAM is named; DLife, every Project's data before the choice, is not.
+        data = (f" · {cfgmod.DATA_SOURCES['dam']}"
+                if project.data_source == "dam" else "")
+        parts = [f"<b>{project.name}</b> · {project.type.label}{data} · "
                  f"{len(members)} member(s)"]
         if pending:
             parts.append(f"{len(pending)} directory(ies) with no config: "
@@ -2202,12 +2212,16 @@ class HubWindow(QMainWindow):
             combo.blockSignals(blocked)
             self._focus_shape.setText("Load an experiment to choose a Focus.")
             self._orphan_row.setVisible(False)
+            self._focus_delete_btn.setEnabled(False)
             return
         status = experiment.status()
         by_name = {f.name: f for f in status.focuses}
-        for focus in experiment.focuses():
+        focuses = experiment.focuses()
+        for focus in focuses:
             fs = by_name.get(focus.name)
             combo.addItem(f"{focus.name} — {fs.state if fs else '?'}", focus.name)
+        ## The last Focus stays: an experiment needs one.
+        self._focus_delete_btn.setEnabled(len(focuses) > 1)
         active = experiment.active()
         if active is not None:
             index = combo.findData(active.name)
@@ -2277,6 +2291,72 @@ class HubWindow(QMainWindow):
             if dialog.selected_name:
                 self._experiment.active_focus = dialog.selected_name
             self._refresh_all()
+
+    def _action_delete_focus(self) -> None:
+        """Delete the Active Focus, asking first whether its results go too.
+
+        Kept, they are listed as Orphaned Results, to adopt or delete later;
+        the last Focus is refused, as the Focus window refuses it."""
+        experiment = self._experiment
+        if experiment is None:
+            self._warn("Load an experiment first.")
+            return
+        focus = experiment.active()
+        if focus is None:
+            return
+        if len(experiment.focuses()) == 1:
+            self._warn(f"'{focus.name}' is this experiment's only Focus, and "
+                       f"an experiment needs at least one. Create another "
+                       f"(New…) before deleting it.")
+            return
+        folder = experiment.focus_dir(focus)
+        had_results = folder.is_dir()
+        answer = self._ask_delete_focus(focus.name, folder.name, had_results)
+        if answer is None:
+            return
+        results = answer == "results"
+        try:
+            experiment.delete_focus(focus.name, results=results)
+        except Exception as exc:  # noqa: BLE001 - the config says why
+            self._warn(str(exc))
+            return
+        if results:
+            self._log.append_line(f"Deleted Focus {focus.name} and its results "
+                                  f"(analysis/{folder.name}/).")
+        elif had_results:
+            self._log.append_line(f"Deleted Focus {focus.name}; its results in "
+                                  f"analysis/{folder.name}/ are now Orphaned "
+                                  f"Results.")
+        else:
+            self._log.append_line(f"Deleted Focus {focus.name}.")
+        self._refresh_all()
+
+    def _ask_delete_focus(self, name: str, folder: str,
+                          has_results: bool) -> str | None:
+        """Ask before a Focus is deleted: ``"results"`` (its results go too),
+        ``"keep"`` (they stay, as Orphaned Results), or ``None`` to cancel."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Delete Focus")
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        with_results = None
+        if has_results:
+            box.setText(f"Delete Focus '{name}'?\n\nIts results are in "
+                        f"analysis/{folder}/. Delete them too, or keep them as "
+                        f"Orphaned Results to adopt or delete later?")
+            with_results = box.addButton(
+                "Delete Focus and results", QMessageBox.ButtonRole.DestructiveRole)
+            keep = box.addButton("Delete Focus, keep results",
+                                 QMessageBox.ButtonRole.AcceptRole)
+        else:
+            box.setText(f"Delete Focus '{name}'? It has no results yet.")
+            keep = box.addButton("Delete Focus", QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(keep)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is None or clicked is cancel:
+            return None
+        return "results" if clicked is with_results else "keep"
 
     def _action_adopt_orphan(self) -> None:
         experiment = self._experiment

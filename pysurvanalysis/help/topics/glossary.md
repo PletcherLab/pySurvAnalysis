@@ -106,7 +106,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## O
 
-**Orphaned Results** – A folder under `analysis/` that no declared Focus names, left behind when a Focus is deleted or renamed by hand in the YAML. Listed in the Focus card with *Adopt…* and *Delete…*, and never included in a report. → [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status)
+**Orphaned Results** – A folder under `analysis/` that no declared Focus names, left behind when a Focus is deleted and its results are kept, or renamed by hand in the YAML. Listed in the Focus card with *Adopt…* and *Delete…*, and never included in a report. → [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status)
 
 **Out of Date** – A Focus whose saved results were produced from something that has since changed: its definition (factors, levels, level order, Reference Levels), the Exclusion Group or the chambers it removes, the data file's contents, the censoring policy, or what the run left out. The report shows none of those results until the Focus is re-run. → [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status)
 

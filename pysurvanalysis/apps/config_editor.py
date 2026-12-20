@@ -301,6 +301,12 @@ def describe_folder(directory: str | Path, config: dict | None = None) -> Folder
             out.problem = (f"{len(location.candidates)} data files ({names}): name "
                            f"the one this recording is with data_file: in "
                            f"{cfgmod.CONFIG_FILENAME}.")
+        elif str(_input_options(directory, config).get("format")) == "dam":
+            ## A DAM member (its own config, or its Project's Data) waits for
+            ## its monitor files, not for a workbook.
+            out.problem = ("No DAM monitor files (Monitor<N>.txt) in the data/ "
+                           "folder yet: copy the recording's Monitor files "
+                           "there, then the Design tab can assign the tubes.")
         else:
             out.problem = ("No DLife workbook (.xlsx) or CSV at the folder's root "
                            "or in its data/ folder.")
