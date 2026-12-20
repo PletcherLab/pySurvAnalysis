@@ -1,6 +1,6 @@
 # Command-line use
 
-Everything the Hub runs can also be run from a terminal, which is useful on a server, in a scheduled job, or to re-run a whole Batch overnight. The command is `pysurvanalysis` (run it as `uv run pysurvanalysis …` from the repository folder, or `uv run python main.py …`). With no subcommand it opens the Hub.
+The main runs can also be made from a terminal, which is useful on a server, in a scheduled job, or to re-run a whole Batch overnight: one experiment's analysis, a Project Script, and a Batch Run. Some of what the Hub does has no command: running one Experiment Script by name, **Generate plots** (redrawing without analysing again), and the repairs the windows offer. The command is `pysurvanalysis` (run it as `uv run pysurvanalysis …` from the repository folder, or `uv run python main.py …`). With no subcommand it opens the Hub.
 
 The command-line runs read the same configuration files as the Hub — `survival_config.yaml`, `project.yaml`, `batch.yaml` — so a run from the terminal produces exactly what the Hub would: the same Focuses, the same active [Exclusion Group](help:exclusions), the same analyses and figures left out by the [omit: section](help:config-omit), written to the same places.
 
@@ -8,18 +8,19 @@ The command-line runs read the same configuration files as the Hub — `survival
 
 | Subcommand | What it does |
 |---|---|
-| `hub [path]` | Open the Analysis Hub, optionally with a Project, Batch folder or Experiment Directory selected. |
+| `hub [path] [--person HANDLE]` | Open the Analysis Hub, optionally with a Project, Batch folder or Experiment Directory selected. `--person` names who it is opened for (by default the `LABHUB_PERSON` variable, which the Lab Hub sets). |
 | `qc [path]` | Open the Chamber QC viewer. |
 | `plots path` | Open the Plot Editor on an Experiment Directory. |
-| `config [path]` | Open the About Editor (also `pysurv-config`) on a recording folder, to describe it in the `about:` section of its config. See [The about: section and pysurv-config](help:config-about). |
+| `config [path] [--person HANDLE]` | Open the About Editor (also `pysurv-config`) on a recording folder, to describe it in the `about:` section of its config, for the person `--person` names. See [The about: section and pysurv-config](help:config-about). |
 | `run INPUT [options]` | Analyse one experiment (see below). |
-| `project path [--script NAME]` | Run a Project Script in a Project. Default script: `Report pipeline`. |
-| `batch path [--script NAME]` | Run a Project Script in every Project found under a Batch folder, continue-on-error. Without `--script`, the Batch's designation in `batch.yaml` is used; with none, each Project runs its own `batch` script. Exit code 1 if any Project failed. |
+| `project path [--script NAME]` | Run a Project Script in a Project. Without `--script`, the Project's own `batch` script runs (its first script when none is called `batch`), as in a Batch Run with no designation. Exit code 1 if any member failed. |
+| `batch path [--script NAME]` | Run a Project Script in every Project found under a Batch folder, continue-on-error. Without `--script`, the Batch's designation in `batch.yaml` is used; with none, each Project runs its own `batch` script. Exit code 1 if any Project failed, or any member in one. |
 | `upgrade path [--type KEY] [--dry-run]` | Upgrade a directory made by a pre-Project version of the app. `--dry-run` lists what would change and writes nothing; it never deletes or moves files. |
+| `version [--json]` | Print the installed version. With `--json`, the name, the version and the commit, as the Lab Hub reads them. |
 
 ## run
 
-`run` takes either an **Experiment Directory** (a folder with a `survival_config.yaml`) or a **bare data file** (`.xlsx`, `.csv`, `.tsv`, or a folder holding one `.xlsx`).
+`run` takes either an **Experiment Directory** (a folder with a `survival_config.yaml`) or a **bare data file**: a `.xlsx` (a DLife or a worm plate workbook), a `.csv` or a `.tsv`, a folder holding one `.xlsx`, or a folder of [DAM monitor files](help:dam-recordings).
 
 **Experiment Directory.** Every declared Focus is analysed, each into `analysis/<focus>/` with its report and Run Summary — exactly Run analysis in the Hub, once per Focus. The config is validated first; any problem stops the run with exit code 2 and the list of problems. A [Blocked Focus](help:focus-status) is reported and skipped; the others still run.
 
@@ -58,7 +59,7 @@ uv run pysurvanalysis batch Projects/
 
 ## Exit codes
 
-`0` success; `1` a Focus or Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist.
+`0` success; `1` a Focus, a member or a Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist.
 
 ## See also
 - [Installing and launching](help:installation)

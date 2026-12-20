@@ -55,7 +55,7 @@ The Hub runs **one task at a time**. Starting a second while one is running give
 
 If something goes wrong that no action anticipated, the Hub does not close: the Output log shows *✘ Unexpected error — the action was abandoned, the Hub carries on:* with the error's details (also printed to the console), and you can keep working. A configuration file that is not valid YAML is reported the same way — in a message naming the file and line — wherever the Hub reads it.
 
-During a Batch Run the **Suppress plot tabs during batch runs** box on the Batch panel (on by default) stops figure tabs from opening. Figures are still written to disk. It never suppresses figures you ask for on one experiment.
+A Batch Run opens no figure tab: what it saves is on disk. While it runs, the Batch panel's table, script picker, **Run batch** and **Rescan** are off. See [Batch runs](help:batch-panel).
 
 ## See also
 

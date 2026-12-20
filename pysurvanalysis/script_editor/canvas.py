@@ -9,7 +9,6 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QScrollArea,
     QToolButton,
     QVBoxLayout,
@@ -159,6 +158,20 @@ class Canvas(QWidget):
     def steps(self) -> list[dict]:
         """The steps currently on the canvas."""
         return list(self._steps)
+
+    def replace_step(self, idx: int, step: dict) -> None:
+        """Put *step* in place of the one at *idx*, as the Parameters form
+        edits it, and keep it selected.
+
+        No ``stepSelected``: that rebuilds the form, and rebuilding it under
+        the person's typing deleted the field after one keystroke, so typing
+        ``wt`` left ``w``.
+        """
+        if not 0 <= idx < len(self._steps):
+            return
+        self._steps[idx] = step
+        self._selected_idx = idx
+        self._rebuild()
 
     def append_step(self, step: dict) -> None:
         self._steps.append(step)

@@ -10,7 +10,7 @@ The walk is done once when you choose the folder. **Rescan** walks it again, aft
 
 If the folder is itself a Project, it is opened as a Project rather than a Batch, and the Batch tile says *selection is a project — open its parent to batch*. A very large folder (tens of thousands of subfolders) stops the scan early. The log then says so and suggests choosing a folder closer to the Projects.
 
-Until a Batch is selected, the table, the script picker, **Run batch** and **Rescan** are disabled. **Choose batch folder…** and the suppress-tabs box are always available.
+Until a Batch is selected, the table, the script picker, **Run batch** and **Rescan** are disabled. They are disabled again while a Batch Run is going, since a rescan or a new choice of script would change the Batch the run is reading, and come back when it ends. **Choose batch folder…** is always available.
 
 ## The Projects table
 
@@ -40,7 +40,7 @@ If `batch.yaml` designates a script (`script:`), the picker starts on it, even w
 
 ## Run batch
 
-**Run batch** always opens the [Batch preflight](help:preflight) first. It lists exactly which Projects will run, with their blocked members and Blocked Focuses, and lets you repair them, uncheck Projects, or cancel. Nothing runs until you confirm there. Projects you leave unchecked are not touched at all.
+**Run batch** always opens the [Batch preflight](help:preflight) first. It lists exactly which Projects will run, with their blocked members and Blocked Focuses, checks the script each Project will run (the one the picker names), and lets you repair what it can, uncheck Projects, or cancel. Nothing runs until you confirm there. Projects you leave unchecked are not touched at all.
 
 During the run, every log line is prefixed with the Project's key (`[Sept2026/ProjA] …`). Before each Project's script starts, its blocked members and Blocked Focuses are named (*will not be analysed*). A failing Project is logged (`FAILED: …`) and the Batch moves on to the next.
 
@@ -53,9 +53,7 @@ Batch run: 2/3 Projects completed; failed: ProjC.
 
 *Incomplete* lists Projects that succeeded while leaving members or Focuses out, so "completed" is never read as "analysed everything".
 
-## Suppress plot tabs during batch runs
-
-On by default. A Batch Run would otherwise open a figure tab for every figure of every member. With the box ticked, figures are still written to disk, but no tabs open, and the log notes each figure that was not shown. It affects Batch Runs only. Figures you generate on a single experiment always open.
+A Batch Run opens no figure tab. What it saves (each member's analysis, figures and report, and the Project's) is on disk, and **View reports** opens the reports. A quick-look figure step in a script shows nothing in an unattended run.
 
 ## See also
 

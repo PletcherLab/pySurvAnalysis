@@ -84,6 +84,12 @@ A **Blocked** Focus is reported and skipped; the member's other Focuses run norm
 
 The `run_analysis` step runs exactly what the Hub's **Run analysis** button runs: the Analysis Set and Plot Set, less anything the config's `omit:` block leaves out (the boxes you unticked on the Analyze and Plots panels). So a script, a Batch Run and the Hub button produce the same report. See [The omit: section](help:config-omit).
 
+This holds for every Experiment Type and every input. A Starvation experiment has the same steps as a Standard Lifespan. On a [DAM recording](help:dam-recordings), `run_analysis` also runs the [Activity](help:analysis-activity) analysis and draws the activity figures and the tube traces, as **Run analysis** does. Some of what the Hub does has no step yet: **Generate plots** (redrawing the figures without analysing again), the Activity analysis on its own, the figures that have no quick-look step (among them the four activity figures), and choosing the active Exclusion Group. A script reaches them only through `run_analysis`.
+
+## Checking a script before it runs
+
+The same check stops a script before its first step, wherever it is run from: **Validate** in the [Script Editor](help:script-editor), **Run script** in the Hub, `run_in_experiments` for each member, and the command line. Before a Batch Run, the [Batch preflight](help:preflight) runs it on the script each Project will run, and on the Experiment Script each `run_in_experiments` step names in each member, so a mistake shows before the run rather than Project by Project during it.
+
 ## See also
 
 - [Running Experiment Scripts](help:experiment-scripts)
