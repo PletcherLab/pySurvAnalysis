@@ -892,50 +892,12 @@ def test_loading_a_member_lands_on_the_experiment_panel(hub):
     assert hub._open_panel == "experiment"
 
 
-def test_suppressing_tabs_closes_the_figure_only_during_a_batch_run(hub):
-    """The switch is batch-scoped: a plot button clicked on one experiment is
-    a request to SEE that figure, and suppressing it made the button do
-    nothing visible."""
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    hub._chk_suppress_tabs.setChecked(True)
-
-    ## Not a batch task: the figure is shown, box or no box.
-    hub._worker_is_batch = False
-    figure = plt.figure()
-    before = hub._plots.count()
-    hub._on_figure("a curve", figure)
-    assert hub._plots.count() == before + 1
-
-    ## A batch task: suppressed, and closed rather than merely skipped —
-    ## with no tab to own it pyplot would hold the figure for the life of
-    ## the process.
-    hub._worker_is_batch = True
-    figure = plt.figure()
-    before = hub._plots.count()
-    hub._on_figure("a curve", figure)
-    assert hub._plots.count() == before
-    assert not plt.fignum_exists(figure.number)
-
-    ## Batch task, box off: shown.
-    hub._chk_suppress_tabs.setChecked(False)
-    figure = plt.figure()
-    before = hub._plots.count()
-    hub._on_figure("a curve", figure)
-    assert hub._plots.count() == before + 1
-    hub._worker_is_batch = False
-
-
 def test_unsuppressed_figures_still_become_tabs(hub):
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    hub._chk_suppress_tabs.setChecked(False)
     before = hub._plots.count()
     hub._on_figure("a curve", plt.figure())
     assert hub._plots.count() == before + 1

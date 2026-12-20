@@ -199,6 +199,9 @@ class HubWindow(QMainWindow):
         #: The running task's report listener (see _spawn), so a close that
         #: blocks the worker's signals can still remove it.
         self._report_listener = None
+        #: A Batch Run is going: the Batch's controls stay off until it ends,
+        #: since Rescan and the script picker change the Batch it is reading.
+        self._batch_running = False
         self._tiles: dict[str, StatusTile] = {}
         self._panels: dict[str, TilePanel] = {}
         self._open_panel: str | None = None
@@ -398,25 +401,12 @@ class HubWindow(QMainWindow):
         run.clicked.connect(lambda: self._action_run_batch())
         card.add_body(with_help(run, "preflight"))
 
-        ## A Batch Run touches every member of every Project, so the figure
-        ## tabs it would open run into the hundreds and bury the Output tab
-        ## the user is actually reading. Checked, a BATCH RUN stops creating
-        ## tabs; the Output tab keeps streaming and every artefact is still
-        ## written to disk. Batch Runs only: a plot button clicked on one
-        ## experiment is a request to SEE that figure, and suppressing it
-        ## made the button do nothing visible.
-        self._chk_suppress_tabs = QCheckBox("Suppress plot tabs during batch runs")
-        self._chk_suppress_tabs.setToolTip(
-            "Stop a Batch Run opening a tab for every figure of every member. "
-            "The Output tab keeps updating and every figure is still written "
-            "to disk — only the tabs are skipped. Plots requested directly on "
-            "an experiment always open.")
-        self._chk_suppress_tabs.setChecked(True)
-        card.add_body(self._chk_suppress_tabs)
+        ## No "Suppress plot tabs during batch runs" box (removed on
+        ## 2026-12-20, the Lab Hub's BATCH_SCRIPTING_PLAN.md): a Batch Run
+        ## hands the Hub no figure, so the box changed nothing.
 
-        ## Everything that acts on a Batch is off until one is selected. The
-        ## suppress-tabs box is deliberately NOT in this list: it applies to
-        ## every run, so it stays usable with no Batch in hand.
+        ## Everything that acts on a Batch is off until one is selected, and
+        ## while a Batch Run goes (_refresh_batch_table).
         self._batch_widgets = (self._batch_table, self._batch_script, run,
                                rescan)
         for widget in self._batch_widgets:
@@ -1632,8 +1622,11 @@ class HubWindow(QMainWindow):
         self._batch_table.setRowCount(0)
         live = self._batch is not None
         self._batch_empty.setVisible(not live)
+        ## Off while a Batch Run goes: Rescan and the picker change the Batch
+        ## the run is reading on its own thread, and the table's repairs and
+        ## Run batch would start a second review of it.
         for widget in self._batch_widgets:
-            widget.setEnabled(live)
+            widget.setEnabled(live and not self._batch_running)
         if not live:
             ## Clear the picker too. Leaving the previous Batch's central
             ## project_scripts: listed made a designation from a folder the
@@ -2113,10 +2106,6 @@ class HubWindow(QMainWindow):
         if self._worker is not None and self._worker.isRunning():
             self._warn("A task is already running.")
             return
-        ## Whether THIS task's figures may be suppressed. Only a Batch Run
-        ## qualifies (see the checkbox); per-spawn state rather than a global,
-        ## so the answer cannot leak from one task to the next.
-        self._worker_is_batch = batch
         self._log.append_line(f"▶ {name}")
         ## A task may return figures, each a tab in the dock; a failure's
         ## traceback goes to the log, and the line under it says why, in one
@@ -2132,6 +2121,10 @@ class HubWindow(QMainWindow):
         worker.figure_ready.connect(self._on_figure)
         worker.finished_ok.connect(lambda msg: self._log.append_line(f"✔ {msg}"))
         worker.failed.connect(lambda msg: self._log.append_line(f"✘ {msg}"))
+        if batch:
+            ## Before _refresh_all, which turns the Batch's controls back on.
+            self._batch_running = True
+            worker.finished.connect(self._end_batch_run)
         worker.finished.connect(self._refresh_all)
         if not batch:
             ## A report written by this task opens as a tab. A Batch Run
@@ -2151,24 +2144,21 @@ class HubWindow(QMainWindow):
         worker.finished.connect(self._working.stop)
         self._worker = worker
         self._working.start()
+        if batch:
+            self._refresh_batch_controls()
         worker.start()
 
-    def _on_figure(self, title: str, figure) -> None:
-        if self._tabs_suppressed():
-            ## Closed, not merely skipped: a figure that never becomes a tab
-            ## has no widget to own it, and pyplot would hold it for the life
-            ## of the process — over a Batch Run that is exactly the leak the
-            ## switch exists to avoid. The file is on disk either way.
-            try:
-                import matplotlib.pyplot as plt
+    def _end_batch_run(self) -> None:
+        self._batch_running = False
 
-                plt.close(figure)
-            except Exception:  # noqa: BLE001
-                pass
-            self._log.append_line(
-                f"[plot] {title} not shown — 'Suppress plot tabs during "
-                "batch runs' is on (Batch panel).")
-            return
+    def _refresh_batch_controls(self) -> None:
+        """Turn the Batch's controls on or off, as _refresh_batch_table
+        does, without rebuilding its table."""
+        live = self._batch is not None and not self._batch_running
+        for widget in self._batch_widgets:
+            widget.setEnabled(live)
+
+    def _on_figure(self, title: str, figure) -> None:
         self._plots.add_figure(title, figure)
 
     def open_report(self, path: Path, title: str, *, stale: bool = False) -> bool:
@@ -2195,21 +2185,6 @@ class HubWindow(QMainWindow):
         label = f"{title} (out of date)" if stale else title
         self._plots.add_widget(label, view, replace_existing=True)
         return True
-
-    def _tabs_suppressed(self) -> bool:
-        """True only while a Batch Run is up AND the switch is on.
-
-        The switch never touches a figure the user asked for by clicking a
-        plot button on one experiment — that click is a request to SEE the
-        figure, and honouring the box there made the button do nothing
-        visible. Read through ``getattr`` because the log starts flowing
-        before the panels are built, and a task can outlive the panel that
-        owns the box.
-        """
-        if not getattr(self, "_worker_is_batch", False):
-            return False
-        box = getattr(self, "_chk_suppress_tabs", None)
-        return box is not None and box.isChecked()
 
     def _run_action(self, key: str) -> None:
         """Execute one action under the Active Focus — the same action a
@@ -2482,9 +2457,14 @@ class HubWindow(QMainWindow):
                        f"{cfgmod.BATCH_FILENAME} before running this batch — its "
                        f"designated script is unknown until it parses.")
             return
+        ## The script the run will use, so the review checks that one.
+        name = self._batch_script.currentText()
+        if name == BATCH_OWN_SCRIPT_ITEM:
+            name = None                       # no designation: each its own
         dialog = BatchPreflightDialog(
             self, self._batch.directory,
-            checked=self._batch_checked_keys(), log=self._log.append_line)
+            checked=self._batch_checked_keys(), log=self._log.append_line,
+            script=name)
         if focus is not None:
             dialog.focus_member(focus)
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
@@ -2503,9 +2483,7 @@ class HubWindow(QMainWindow):
             self._warn("No Projects checked — check at least one row.")
             return
 
-        batch, name = self._batch, self._batch_script.currentText()
-        if name == BATCH_OWN_SCRIPT_ITEM:
-            name = None                       # no designation: each its own
+        batch = self._batch
         label = name or f"each project's own {DEFAULT_PROJECT_SCRIPT_NAME!r} script"
         self._spawn(f"Batch run: {label}",
                     lambda: batch.run(name, log=print,

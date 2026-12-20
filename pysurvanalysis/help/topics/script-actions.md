@@ -12,7 +12,7 @@ A parameter left out takes its default. "List" parameters accept either a YAML l
 
 ## Experiment actions
 
-These are available in Experiment Scripts and central experiment scripts. The Standard Lifespan type offers all of them.
+These are available in Experiment Scripts and central experiment scripts. The Standard Lifespan and Starvation types both offer all of them, whatever the input: a DLife workbook, a CSV, a worm plate workbook or a DAM recording. On a DAM recording, `run_analysis` also runs the [Activity](help:analysis-activity) analysis and draws its figures, unless the `omit:` block leaves them out; no step runs the Activity analysis alone.
 
 ### Summary
 

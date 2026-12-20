@@ -468,7 +468,7 @@ The Hub runs **one task at a time**. Starting a second while one is running give
 
 If something goes wrong that no action anticipated, the Hub does not close: the Output log shows *✘ Unexpected error — the action was abandoned, the Hub carries on:* with the error's details (also printed to the console), and you can keep working. A configuration file that is not valid YAML is reported the same way — in a message naming the file and line — wherever the Hub reads it.
 
-During a Batch Run the **Suppress plot tabs during batch runs** box on the Batch panel (on by default) stops figure tabs from opening. Figures are still written to disk. It never suppresses figures you ask for on one experiment.
+A Batch Run opens no figure tab: what it saves is on disk. While it runs, the Batch panel's table, script picker, **Run batch** and **Rescan** are off. See [Batch runs](#batch-panel).
 
 ### See also
 
@@ -2355,7 +2355,7 @@ The walk is done once when you choose the folder. **Rescan** walks it again, aft
 
 If the folder is itself a Project, it is opened as a Project rather than a Batch, and the Batch tile says *selection is a project — open its parent to batch*. A very large folder (tens of thousands of subfolders) stops the scan early. The log then says so and suggests choosing a folder closer to the Projects.
 
-Until a Batch is selected, the table, the script picker, **Run batch** and **Rescan** are disabled. **Choose batch folder…** and the suppress-tabs box are always available.
+Until a Batch is selected, the table, the script picker, **Run batch** and **Rescan** are disabled. They are disabled again while a Batch Run is going, since a rescan or a new choice of script would change the Batch the run is reading, and come back when it ends. **Choose batch folder…** is always available.
 
 ### The Projects table
 
@@ -2385,7 +2385,7 @@ If `batch.yaml` designates a script (`script:`), the picker starts on it, even w
 
 ### Run batch
 
-**Run batch** always opens the [Batch preflight](#preflight) first. It lists exactly which Projects will run, with their blocked members and Blocked Focuses, and lets you repair them, uncheck Projects, or cancel. Nothing runs until you confirm there. Projects you leave unchecked are not touched at all.
+**Run batch** always opens the [Batch preflight](#preflight) first. It lists exactly which Projects will run, with their blocked members and Blocked Focuses, checks the script each Project will run (the one the picker names), and lets you repair what it can, uncheck Projects, or cancel. Nothing runs until you confirm there. Projects you leave unchecked are not touched at all.
 
 During the run, every log line is prefixed with the Project's key (`[Sept2026/ProjA] …`). Before each Project's script starts, its blocked members and Blocked Focuses are named (*will not be analysed*). A failing Project is logged (`FAILED: …`) and the Batch moves on to the next.
 
@@ -2398,9 +2398,7 @@ Batch run: 2/3 Projects completed; failed: ProjC.
 
 *Incomplete* lists Projects that succeeded while leaving members or Focuses out, so "completed" is never read as "analysed everything".
 
-### Suppress plot tabs during batch runs
-
-On by default. A Batch Run would otherwise open a figure tab for every figure of every member. With the box ticked, figures are still written to disk, but no tabs open, and the log notes each figure that was not shown. It affects Batch Runs only. Figures you generate on a single experiment always open.
+A Batch Run opens no figure tab. What it saves (each member's analysis, figures and report, and the Project's) is on disk, and **View reports** opens the reports. A quick-look figure step in a script shows nothing in an unattended run.
 
 ### See also
 
@@ -2418,7 +2416,7 @@ The **Batch Run — review** window always opens when you click **Run batch** on
 
 ### The heading
 
-The heading reads, for example, `D:\Lifespan — 5 project(s) found, 4 checked to run, 2 blocked member(s), 1 blocked focus(es)`. A note below the buttons adds:
+The heading reads, for example, `D:\Lifespan — 5 project(s) found, 4 checked to run, 2 blocked member(s), 1 blocked focus(es), 1 with a script problem`. A note below the buttons adds:
 
 - *N directory(ies) skipped — see the Output log after the run.* (unreadable folders, symbolic links, folders marked as Projects with no members);
 - *The scan stopped early …* when the folder is too large to walk fully;
@@ -2430,9 +2428,9 @@ One top-level row per Project, with child rows for what is wrong inside it.
 
 | Column | Project row | Child row |
 |---|---|---|
-| **Project** | checkbox and key (path relative to the Batch folder) | a blocked member's folder name, or `member · Focus` for a Blocked Focus |
+| **Project** | checkbox and key (path relative to the Batch folder) | a blocked member's folder name, `member · Focus` for a Blocked Focus, or where a script problem is (`script 'batch'`, `member · Experiment Script`) |
 | **Members** | usable / total member folders | blank |
-| **Status** | `ok`, or `N blocked`, `N focus(es) blocked`, or both | the member's status (`no config`, `no data`, `ambiguous`, `conflict`, `duplicate`, `unreadable`, `bad config`), or `focus blocked` |
+| **Status** | `ok`, or any of `N blocked`, `N focus(es) blocked`, `script will not start`, `script: N problem(s)` | the member's status (`no config`, `no data`, `ambiguous`, `conflict`, `duplicate`, `unreadable`, `bad config`), `focus blocked`, or the script problem (`not found`, `will not start`, `not a member`, `cannot be checked`) |
 
 Projects with anything blocked are shown in red and expanded. Hover over a child row for the full reason.
 
@@ -2440,16 +2438,29 @@ Projects with anything blocked are shown in red and expanded. Hover over a child
 
 - **no config**: the folder holds a data file but no `survival_config.yaml`. *Fixable here.*
 - **ambiguous**: the folder has a config, but there are several candidate data files and no `data_file:` naming one. The loader refuses to guess. *Fixable here, one member at a time.*
-- **no data**: a config with no `.xlsx`/`.csv`/`.tsv` in `data/` or the folder root, or a `data_file:` naming a file that does not exist (or a folder). Supply the data, or correct the path, outside the app.
+- **no data**: a config with no data in `data/` or the folder root (a `.xlsx`, `.csv` or `.tsv` file, or a DAM recording's `Monitor<N>.txt` files), or a `data_file:` naming something that does not exist, or a folder that is not a DAM recording. Supply the data, or correct the path, outside the app.
 - **conflict**: the member's `data_file:` names a file outside its folder, and the folder also holds a data file of its own. Decide which is the experiment outside the app.
 - **duplicate**: an earlier member (in name order) already reads the same data file, so only that one runs. Decide which member should read it outside the app.
 - **unreadable**: the folder, or its `data/`, cannot be listed (permissions). Fix it outside the app. A `data/` that cannot be listed is never searched past: a file at the folder root is not read in its place.
 - **bad config**: the member's `survival_config.yaml` is not valid YAML; the detail names the file and line (`survival_config.yaml, line N: not valid YAML — …`). Fix the file in an editor; the rest of the Project runs.
 - **focus blocked**: a Focus names a factor or level the data file no longer contains (**stale**, for example after a level was renamed in the Design sheet), or a cell it keeps has no individuals left after the active Exclusion Group (**empty**). Finding these means reading each usable member's Design sheet. The member's other Focuses still run.
 
+### The script check
+
+Each Project's script is checked as the run will find it: the script the Batch panel's picker names, or with none, the Project's own `batch` script (its first script when none is called `batch`). Its child rows say what the run would meet:
+
+- **not found** on `script`: no Project Script of that name in the Project, in `batch.yaml` or among the built-ins, or a Project with no script at all;
+- **will not start** on `script '<name>'`: a step the script check refuses, such as an experiment action in a Project Script. The script would refuse to start;
+- **not found** on `member · Experiment Script`: a `run_in_experiments` step names an Experiment Script that member does not have (centrally, in its own config, or built in). That member would fail, and the others still run;
+- **will not start** on `member · Experiment Script`: that member's Experiment Script has a step its Experiment Type does not provide. This stops the whole Project's run, as it would during the run;
+- **not a member**: the step's `only:` names a folder that is not a member;
+- **cannot be checked**: something the check could not read, such as an unknown Experiment Type. The run decides.
+
+A Project whose script will not start begins unchecked, as one with nothing usable does, because it could only fail; you can still check it. Fix a script in the [Script Editor](#script-editor): open the Project, then **Edit scripts…** on its Scripts card. **Fix selected…** does not fix scripts. Hover over a row for the whole sentence.
+
 ### Checking and unchecking
 
-A checked Project runs, and an unchecked one is **not touched at all**. A Project nobody has decided about is checked exactly when it has at least one usable member; one with no usable member starts unchecked, because it could only fail. You can still check it.
+A checked Project runs, and an unchecked one is **not touched at all**. A Project nobody has decided about is checked exactly when it has at least one usable member and its script can start; one with no usable member, or whose script will not start, starts unchecked, because it could only fail. You can still check it.
 
 What you decided is kept, wherever you decided it. On opening, the Batch panel's table is read as your choices: a Project you unchecked there starts unchecked here, and one with nothing usable that you checked there starts checked. Your clicks in this window are remembered too. After a repair or a **Rescan** the tree is rebuilt, and every Project keeps the box you gave it; the ones you never touched follow what they can do *now* — so a Project you have just repaired joins the run, unless you had unchecked it. When you click **Run batch**, your choices here are carried back to the Batch panel's table.
 
@@ -2457,9 +2468,9 @@ What you decided is kept, wherever you decided it. On opening, the Batch panel's
 
 | Button | What it does | Enabled when |
 |---|---|---|
-| **Fix selected…** | On a **no config** row, writes a minimal config from that Project's Defaults. On an **ambiguous** row, asks which file is the experiment and writes `data_file:`. On a **stale** Blocked Focus row, shows the Focus rewritten with each missing level replaced by its close match in the data file, and asks you to confirm. Its saved results are then Out of Date until re-run. | a row with a one-click fix is selected. For an empty Focus or a stale one with no close match, it stays disabled, and the tooltip suggests editing the Focus or changing the Exclusion Group |
+| **Fix selected…** | On a **no config** row, writes a minimal config from that Project's Defaults. On an **ambiguous** row, asks which file is the experiment and writes `data_file:`. On a **stale** Blocked Focus row, shows the Focus rewritten with each missing level replaced by its close match in the data file, and asks you to confirm. Its saved results are then Out of Date until re-run. | a row with a one-click fix is selected. For an empty Focus or a stale one with no close match, it stays disabled, and the tooltip suggests editing the Focus or changing the Exclusion Group. On a script row it stays disabled, and the tooltip points to the Script Editor |
 | **Scaffold every missing config** | Writes a minimal config into every **no config** member across the whole Batch. Ambiguous members are left alone, because which file is the experiment is your decision. | always (it says so when there is nothing to scaffold) |
-| **Rescan** | Walks the Batch folder again, for changes made outside the app. | always |
+| **Rescan** | Walks the Batch folder again, and reads `batch.yaml` and checks each script again, for changes made outside the app. | always |
 | **Run batch** | Closes the window and starts the run on the checked Projects. | at least one Project is checked |
 | **Cancel** | Closes the window without running. Repairs you already made stay on disk. | always |
 
@@ -6107,6 +6118,12 @@ A **Blocked** Focus is reported and skipped; the member's other Focuses run norm
 
 The `run_analysis` step runs exactly what the Hub's **Run analysis** button runs: the Analysis Set and Plot Set, less anything the config's `omit:` block leaves out (the boxes you unticked on the Analyze and Plots panels). So a script, a Batch Run and the Hub button produce the same report. See [The omit: section](#config-omit).
 
+This holds for every Experiment Type and every input. A Starvation experiment has the same steps as a Standard Lifespan. On a [DAM recording](#dam-recordings), `run_analysis` also runs the [Activity](#analysis-activity) analysis and draws the activity figures and the tube traces, as **Run analysis** does. Some of what the Hub does has no step yet: **Generate plots** (redrawing the figures without analysing again), the Activity analysis on its own, the figures that have no quick-look step (among them the four activity figures), and choosing the active Exclusion Group. A script reaches them only through `run_analysis`.
+
+### Checking a script before it runs
+
+The same check stops a script before its first step, wherever it is run from: **Validate** in the [Script Editor](#script-editor), **Run script** in the Hub, `run_in_experiments` for each member, and the command line. Before a Batch Run, the [Batch preflight](#preflight) runs it on the script each Project will run, and on the Experiment Script each `run_in_experiments` step names in each member, so a mistake shows before the run rather than Project by Project during it.
+
 ### See also
 
 - [Running Experiment Scripts](#experiment-scripts)
@@ -6196,7 +6213,7 @@ Click **Edit scripts…** on either:
 - the **Experiment scripts** card (Experiment tile → Scripts), or
 - the Project panel's **Scripts** card.
 
-From the Experiment scripts card the editor opens on the loaded experiment (or, with none loaded, on the selected folder). From the Project panel's Scripts card it always opens on the Project's `project.yaml`, at the *Project scripts* level.
+From the Experiment scripts card the editor opens on the loaded experiment (or, with none loaded, on the selected folder, when that is a Project or an experiment: a folder that is neither holds no scripts, and the Hub says so). From the Project panel's Scripts card it always opens on the Project's `project.yaml`, at the *Project scripts* level.
 
 ### The three levels
 
@@ -6215,11 +6232,11 @@ Switching level re-reads that level's scripts from disk. If you have unsaved edi
 ### The window
 
 - **Top bar** — **+ New script** (asks for a name), **− Delete script** (asks for confirmation) and **Save**.
-- **Active script** — the drop-down of scripts at this level, with **Rename…** and **Validate** beside it.
+- **Active script** — the drop-down of scripts at this level, with **Rename…** and **Validate** beside it. A script is run by its name, so **+ New script** and **Rename…** refuse a name another script at this level already has. A script written by hand with no name is listed as *(unnamed)*: nothing can run it until **Rename…** gives it one.
 - **Actions** (left) — every action this level offers, grouped under headers (LOAD, ANALYZE, PLOTS, QC, SCRIPTS, AI, TOOLS) and sorted by title. Hover for a description. **Double-click** an action to append it to the end of the active script as a new step, pre-filled with its default parameter values. You need an active script first.
 - **Steps** (centre) — one card per step: its number, icon, action title (as this level names it, in its category's colour) and a short summary of its parameters. A step naming an action this level does not provide shows its raw key in grey, with a tooltip saying the script will refuse to start. Each card has **up**, **down** and **delete** buttons. Click a card to select it.
-- **Parameters** (right) — the form for the selected step: the action's title and description, then one field per parameter. Changes apply as you type. A field that depends on another is greyed out until it applies (for example *Smoothing σ* on a Hazard rate step is enabled only when *Smoothed* is ticked).
-- **Live YAML preview** (bottom) — the current level's scripts exactly as they will be written. It is read-only.
+- **Parameters** (right) — the form for the selected step: the action's title and description, then one field per parameter. Changes apply as you type. A field that depends on another is greyed out until it applies (for example *Smoothing σ* on a Hazard rate step is enabled only when *Smoothed* is ticked). A setting the step carries that has no field here (one written by hand, or one an older version used) is kept as it is when you edit the others.
+- **Live YAML preview** (bottom) — the current level's section exactly as Save will write it, characters such as `—` and `°` included. It is read-only.
 
 #### Parameter fields
 
@@ -6227,8 +6244,8 @@ Switching level re-reads that level's scripts from disk. If you have unsaved edi
 |---|---|---|
 | Tick box | on/off options | tick or untick |
 | Number box | numbers (σ, τ) | type or use the arrows; the allowed range is enforced |
-| Drop-down | fixed choices (format, metric, provider) | pick one |
-| Factor drop-down | a single factor (Filter rows) | lists the factors found in the experiment's data file |
+| Drop-down | fixed choices (format, metric, provider) | pick one. A value written by hand that is not one of the choices is shown, and kept until you pick another |
+| Factor drop-down | a single factor (Filter rows) | lists the factors in the experiment's data file, or at the *Central experiment scripts* level every member's; you can also type one. A factor the list lacks is shown and kept |
 | Text | names, values | type |
 | Comma list | several names (treatments, Focuses, members, factors) | separate with commas; blank means "all" |
 | Path | a folder | type it or click **…** to browse |
@@ -6237,15 +6254,15 @@ Empty fields are not written to the YAML, so the action's default applies.
 
 ### Validate and Save
 
-**Validate** checks that every step names an action this level provides (and, for experiment levels, that `run_in_focuses` appears at most once). It does not check parameter values or whether a step suits a particular Focus — that is decided per Focus at run time, as **Not Applicable**. A script that fails validation would refuse to start.
+**Validate** runs on the active script the check a run makes before its first step (see *Checking a script before it runs* in [Experiment and Project Scripts](#scripts-overview)), and also says when the script has no name, or shares its name with another script at this level. Whether a step suits a particular Focus is decided per Focus at run time, as **Not Applicable**. A script that fails validation would refuse to start.
 
-**Save** writes every script at the current level into its section of the file — `scripts:` or `experiment_scripts:` — and leaves every other key in that file untouched. A message confirms how many scripts were written and where. When the editor was opened from the Hub, the Hub then re-reads the Project and the loaded experiment, so its **Run script** drop-downs list the saved scripts and the next run uses them.
+**Save** writes every script at the current level into its section of the file — `scripts:` or `experiment_scripts:` — and leaves every other key in that file untouched. An entry of that section that is not a script (not a mapping with a name and steps) is never listed, and Save writes it back as it was. A message confirms how many scripts were written and where. When the editor was opened from the Hub, the Hub then re-reads the Project and the loaded experiment, so its **Run script** drop-downs list the saved scripts and the next run uses them.
 
 Closing the window with unsaved edits asks whether to **Save**, **Discard** them, or **Cancel** and keep editing.
 
 ### Pitfalls
 
-- Saving replaces the whole section with what the editor shows, including scripts you deleted.
+- Saving replaces the whole section with what the editor shows: a script you deleted is gone from the file.
 - A script edited here is run from the Hub's **Run script** buttons, from `run_in_experiments`, or from a Batch Run — the editor itself does not run scripts.
 - An editor opened from the Hub tells only that Hub about its saves. If you edit a config by hand, re-open the Project (picking it again re-reads it from disk).
 
@@ -6272,7 +6289,7 @@ A parameter left out takes its default. "List" parameters accept either a YAML l
 
 ### Experiment actions
 
-These are available in Experiment Scripts and central experiment scripts. The Standard Lifespan type offers all of them.
+These are available in Experiment Scripts and central experiment scripts. The Standard Lifespan and Starvation types both offer all of them, whatever the input: a DLife workbook, a CSV, a worm plate workbook or a DAM recording. On a DAM recording, `run_analysis` also runs the [Activity](#analysis-activity) analysis and draws its figures, unless the `omit:` block leaves them out; no step runs the Activity analysis alone.
 
 #### Summary
 
@@ -7060,7 +7077,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## Command-line use
 
-Everything the Hub runs can also be run from a terminal, which is useful on a server, in a scheduled job, or to re-run a whole Batch overnight. The command is `pysurvanalysis` (run it as `uv run pysurvanalysis …` from the repository folder, or `uv run python main.py …`). With no subcommand it opens the Hub.
+The main runs can also be made from a terminal, which is useful on a server, in a scheduled job, or to re-run a whole Batch overnight: one experiment's analysis, a Project Script, and a Batch Run. Some of what the Hub does has no command: running one Experiment Script by name, **Generate plots** (redrawing without analysing again), and the repairs the windows offer. The command is `pysurvanalysis` (run it as `uv run pysurvanalysis …` from the repository folder, or `uv run python main.py …`). With no subcommand it opens the Hub.
 
 The command-line runs read the same configuration files as the Hub — `survival_config.yaml`, `project.yaml`, `batch.yaml` — so a run from the terminal produces exactly what the Hub would: the same Focuses, the same active [Exclusion Group](#exclusions), the same analyses and figures left out by the [omit: section](#config-omit), written to the same places.
 
@@ -7068,18 +7085,19 @@ The command-line runs read the same configuration files as the Hub — `survival
 
 | Subcommand | What it does |
 |---|---|
-| `hub [path]` | Open the Analysis Hub, optionally with a Project, Batch folder or Experiment Directory selected. |
+| `hub [path] [--person HANDLE]` | Open the Analysis Hub, optionally with a Project, Batch folder or Experiment Directory selected. `--person` names who it is opened for (by default the `LABHUB_PERSON` variable, which the Lab Hub sets). |
 | `qc [path]` | Open the Chamber QC viewer. |
 | `plots path` | Open the Plot Editor on an Experiment Directory. |
-| `config [path]` | Open the About Editor (also `pysurv-config`) on a recording folder, to describe it in the `about:` section of its config. See [The about: section and pysurv-config](#config-about). |
+| `config [path] [--person HANDLE]` | Open the About Editor (also `pysurv-config`) on a recording folder, to describe it in the `about:` section of its config, for the person `--person` names. See [The about: section and pysurv-config](#config-about). |
 | `run INPUT [options]` | Analyse one experiment (see below). |
-| `project path [--script NAME]` | Run a Project Script in a Project. Default script: `Report pipeline`. |
-| `batch path [--script NAME]` | Run a Project Script in every Project found under a Batch folder, continue-on-error. Without `--script`, the Batch's designation in `batch.yaml` is used; with none, each Project runs its own `batch` script. Exit code 1 if any Project failed. |
+| `project path [--script NAME]` | Run a Project Script in a Project. Without `--script`, the Project's own `batch` script runs (its first script when none is called `batch`), as in a Batch Run with no designation. Exit code 1 if any member failed. |
+| `batch path [--script NAME]` | Run a Project Script in every Project found under a Batch folder, continue-on-error. Without `--script`, the Batch's designation in `batch.yaml` is used; with none, each Project runs its own `batch` script. Exit code 1 if any Project failed, or any member in one. |
 | `upgrade path [--type KEY] [--dry-run]` | Upgrade a directory made by a pre-Project version of the app. `--dry-run` lists what would change and writes nothing; it never deletes or moves files. |
+| `version [--json]` | Print the installed version. With `--json`, the name, the version and the commit, as the Lab Hub reads them. |
 
 ### run
 
-`run` takes either an **Experiment Directory** (a folder with a `survival_config.yaml`) or a **bare data file** (`.xlsx`, `.csv`, `.tsv`, or a folder holding one `.xlsx`).
+`run` takes either an **Experiment Directory** (a folder with a `survival_config.yaml`) or a **bare data file**: a `.xlsx` (a DLife or a worm plate workbook), a `.csv` or a `.tsv`, a folder holding one `.xlsx`, or a folder of [DAM monitor files](#dam-recordings).
 
 **Experiment Directory.** Every declared Focus is analysed, each into `analysis/<focus>/` with its report and Run Summary — exactly Run analysis in the Hub, once per Focus. The config is validated first; any problem stops the run with exit code 2 and the list of problems. A [Blocked Focus](#focus-status) is reported and skipped; the others still run.
 
@@ -7118,7 +7136,7 @@ uv run pysurvanalysis batch Projects/
 
 ### Exit codes
 
-`0` success; `1` a Focus or Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist.
+`0` success; `1` a Focus, a member or a Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist.
 
 ### See also
 - [Installing and launching](#installation)

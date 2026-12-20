@@ -12,6 +12,12 @@ of several data files is the experiment — and every **Blocked Focus**: a Focus
 naming levels its data file no longer has (fixable here when each has a close
 match), or one whose cells the active Exclusion Group empties.
 
+It also checks the script each Project will run, as the run will find it: the
+Project Script (the designated one, or the Project's own ``batch``), its
+steps, and the Experiment Script each ``run_in_experiments`` step names, in
+every member it runs in. A Project whose script cannot start starts unchecked,
+like one with nothing usable: it could only fail.
+
 Nothing here is a gate. A Project with blocked members still runs its healthy
 ones, and the run is never refused — a stale folder must not stop ten Projects
 at 2am. It is shown even when nothing is wrong, because with recursive
@@ -21,6 +27,7 @@ discovery the target list is the one thing no other surface states.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NamedTuple
 
 from labkit.ui.icons import icon
 from labkit.ui.theme import Category, resolved_mode
@@ -42,7 +49,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ..domain import Project, ProjectError, config as cfgmod, layout as layout_mod
-from ..domain.batch import discover
+from ..domain.batch import Batch, discover, resolve_designated_script
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..ui.busy import busy
 from ..help.window import HelpButton, install_f1, with_help
@@ -52,6 +59,8 @@ from ..help.window import HelpButton, install_f1, with_help
 _KEY_ROLE = Qt.ItemDataRole.UserRole
 _DIR_ROLE = Qt.ItemDataRole.UserRole + 1
 _FOCUS_ROLE = Qt.ItemDataRole.UserRole + 2
+#: Set on a row naming a problem with the script a Project will run.
+_SCRIPT_ROLE = Qt.ItemDataRole.UserRole + 3
 
 # Keys are relative paths in a recursive Batch. Keep the first column bounded
 # so a deeply-nested Project cannot force the Batch surfaces wider than their
@@ -72,10 +81,16 @@ class BatchPreflightDialog(QDialog):
     carries the confirmed target list.
     """
 
-    def __init__(self, parent, root, *, checked=None, log=None) -> None:
+    def __init__(self, parent, root, *, checked=None, log=None,
+                 script=None) -> None:
         super().__init__(parent)
         self._root = Path(root)
         self._log = log or (lambda _text: None)
+        #: The script the run is asked for (the Hub's picker); ``None`` for
+        #: the Batch's designation, or each Project's own ``batch`` script.
+        self._script = script
+        #: ``{key: [ScriptProblem, …]}``, from the last build.
+        self._script_problems: dict[str, list[ScriptProblem]] = {}
         self._preferred = None if checked is None else {str(k) for k in checked}
         self._projects: list = []
         self._skipped: list = []
@@ -192,18 +207,30 @@ class BatchPreflightDialog(QDialog):
         self._projects = found["projects"]
         self._skipped = found["skipped"]
         self._truncated = bool(found["truncated"])
+        ## As the run reads them: batch.yaml's designation and central
+        ## scripts, again on every build (Rescan re-reads the file).
+        batch = Batch(self._root)
+        wanted = self._script or batch.designated_script
+        central = [] if batch.config_error else batch.project_scripts()
 
         self._loading = True
         self._tree.clear()
         self._blocked_focuses = {}
+        self._script_problems = {}
         for entry in self._projects:
             stuck = entry.blocked_focuses()
             self._blocked_focuses[entry.key] = stuck
+            problems = script_problems(entry.directory, wanted, central)
+            self._script_problems[entry.key] = problems
             status = []
             if entry.blocked:
                 status.append(f"{len(entry.blocked)} blocked")
             if stuck:
                 status.append(f"{len(stuck)} focus(es) blocked")
+            if any(p.stops for p in problems):
+                status.append("script will not start")
+            elif problems:
+                status.append(f"script: {len(problems)} problem(s)")
             item = QTreeWidgetItem([entry.key, f"{len(entry.usable)}/"
                                                f"{len(entry.members)}",
                                     ", ".join(status) or "ok"])
@@ -212,7 +239,7 @@ class BatchPreflightDialog(QDialog):
             item.setCheckState(0, Qt.CheckState.Checked
                                if self._wanted(entry) else Qt.CheckState.Unchecked)
             item.setToolTip(0, str(entry.directory))
-            if entry.blocked or stuck:
+            if entry.blocked or stuck or problems:
                 brush = QBrush(blocked_color())
                 for column in range(3):
                     item.setForeground(column, brush)
@@ -235,8 +262,16 @@ class BatchPreflightDialog(QDialog):
                 child.setToolTip(2, detail)
                 child.setForeground(2, QBrush(blocked_color()))
                 item.addChild(child)
+            for problem in problems:
+                child = QTreeWidgetItem([problem.where, "", problem.status])
+                child.setData(0, _KEY_ROLE, entry.key)
+                child.setData(0, _SCRIPT_ROLE, True)
+                child.setToolTip(0, problem.text)
+                child.setToolTip(2, problem.text)
+                child.setForeground(2, QBrush(blocked_color()))
+                item.addChild(child)
             self._tree.addTopLevelItem(item)
-            if entry.blocked or stuck:
+            if entry.blocked or stuck or problems:
                 item.setExpanded(True)
         self._loading = False
         self._seeded = True
@@ -267,7 +302,10 @@ class BatchPreflightDialog(QDialog):
             return False
         if entry.key in self._user_checked:
             return True
-        return entry.runnable
+        ## A script that cannot start can only fail, like a Project with
+        ## nothing usable.
+        return entry.runnable and not any(
+            p.stops for p in self._script_problems.get(entry.key, ()))
 
     @property
     def user_choices(self) -> dict[str, bool]:
@@ -293,11 +331,13 @@ class BatchPreflightDialog(QDialog):
         chosen = len(self.selected_keys)
         blocked = sum(len(p.blocked) for p in self._projects)
         stuck = sum(len(v) for v in getattr(self, "_blocked_focuses", {}).values())
+        scripts = sum(1 for v in self._script_problems.values() if v)
         self._heading.setText(
             f"{self._root} — {len(self._projects)} project(s) found, "
             f"{chosen} checked to run"
             + (f", {blocked} blocked member(s)" if blocked else "")
-            + (f", {stuck} blocked focus(es)" if stuck else ""))
+            + (f", {stuck} blocked focus(es)" if stuck else "")
+            + (f", {scripts} with a script problem" if scripts else ""))
         notes = []
         if self._skipped:
             notes.append(f"{len(self._skipped)} directory(ies) skipped — see "
@@ -355,6 +395,13 @@ class BatchPreflightDialog(QDialog):
             return None, None
 
     def _sync_fix_button(self) -> None:
+        items = self._tree.selectedItems()
+        if items and items[0].data(0, _SCRIPT_ROLE):
+            self._btn_fix.setEnabled(False)
+            self._btn_fix.setToolTip(
+                "A script is fixed in the Script Editor: open the Project, "
+                "then Edit scripts… on its Scripts card.")
+            return
         picked = self._selected_focus()
         if picked is not None:
             _exp, repaired = self._focus_repair(*picked)
@@ -481,3 +528,120 @@ class BatchPreflightDialog(QDialog):
                 self._tree.setCurrentItem(child)
                 self._tree.scrollToItem(child)
                 return
+
+
+class ScriptProblem(NamedTuple):
+    """One thing wrong with the script a Project will run."""
+
+    #: Where: the script, or ``member · Experiment Script``.
+    where: str
+    #: A word or two for the Status column.
+    status: str
+    #: The whole sentence, shown on hover.
+    text: str
+    #: Whether it stops the Project's run (the script refuses to start),
+    #: rather than costing one member.
+    stops: bool
+
+
+def script_problems(directory, wanted: str | None,
+                    central: list[dict]) -> list[ScriptProblem]:
+    """What is wrong with the script the Project at *directory* will run.
+
+    *wanted* is the script asked for (``None``: the Project's own ``batch``
+    script) and *central* the Batch's ``project_scripts:``. The run's own
+    resolvers and checks, in the run's order, so what is shown is what the
+    run will meet: a script found nowhere, a step the check refuses, and, for
+    each ``run_in_experiments`` step, each member it runs in that has no
+    Experiment Script of that name or one the check refuses. Never raises: a
+    check that fails is itself a row.
+    """
+    from ..script_editor import project_actions
+
+    try:
+        project = Project(directory)
+    except Exception as exc:  # noqa: BLE001 - the run would skip it the same way
+        return [ScriptProblem(cfgmod.PROJECT_FILENAME, "cannot be read",
+                              str(exc), True)]
+    try:
+        steps, _source, _note = resolve_designated_script(wanted, central, project)
+        if steps is None:
+            text = (f"No Project Script named {wanted!r} in this Project, in "
+                    f"{cfgmod.BATCH_FILENAME} or among the built-ins."
+                    if wanted else
+                    "This Project has no Project Script to run: write one in "
+                    "the Script Editor (the default is named "
+                    f"{project_actions.DEFAULT_PROJECT_SCRIPT_NAME!r}).")
+            return [ScriptProblem("script", "not found", text, True)]
+        name = wanted or _own_script_name(project)
+        refused = project_actions.validate_project_steps(steps)
+        if refused:
+            return [ScriptProblem(f"script {name!r}", "will not start",
+                                  f"{name}: {text}", True) for text in refused]
+        problems: list[ScriptProblem] = []
+        for step in steps:
+            if isinstance(step, dict) and step.get("action") == "run_in_experiments":
+                problems += _member_script_problems(project, step)
+        return problems
+    except Exception as exc:  # noqa: BLE001 - shown, never a dialog that will not open
+        return [ScriptProblem("script", "cannot be checked",
+                              f"The script could not be checked: {exc}", False)]
+
+
+def _own_script_name(project) -> str:
+    """The name of the script a Project runs with no designation."""
+    from ..script_editor import project_actions
+
+    names = [str(s.get("name")) for s in project.scripts()]
+    default = project_actions.DEFAULT_PROJECT_SCRIPT_NAME
+    return default if default in names or not names else names[0]
+
+
+def _member_script_problems(project, step: dict) -> list[ScriptProblem]:
+    """What a ``run_in_experiments`` step will meet in each member it runs in."""
+    from ..script_editor import project_actions
+    from ..script_editor.actions import validate_steps
+
+    name = str(step.get("script") or "").strip()
+    if not name:
+        return [ScriptProblem("run_in_experiments", "will not start",
+                              "A run_in_experiments step names no Experiment "
+                              "Script (script:).", True)]
+    only = _names(step.get("only"))
+    members = project.members()
+    problems = [
+        ScriptProblem(f"only: {missing}", "not a member",
+                      f"run_in_experiments names {missing!r} under only:, and "
+                      f"no member of this Project is called that.", False)
+        for missing in sorted(only - {m.name for m in members})]
+    for member in members:
+        if only and member.name not in only:
+            continue
+        if member.config_error:
+            continue                          # a blocked member: its own row
+        where = f"{member.name} · {name}"
+        try:
+            steps = project_actions.resolve_experiment_script(member, project, name)
+            if steps is None:
+                problems.append(ScriptProblem(
+                    where, "not found",
+                    f"{member.name} has no Experiment Script named {name!r} "
+                    f"(in the Project's experiment_scripts:, its own scripts: "
+                    f"or the built-ins), so it will fail.", False))
+                continue
+            problems += [ScriptProblem(where, "will not start",
+                                       f"{member.name}: {text}", True)
+                         for text in validate_steps(steps, member.type)]
+        except Exception as exc:  # noqa: BLE001 - an unknown type, say
+            problems.append(ScriptProblem(member.name, "cannot be checked",
+                                          f"{member.name}: {exc}", False))
+    return problems
+
+
+def _names(value) -> set[str]:
+    """``only:`` as the run reads it: a YAML list, or names separated by
+    commas; blank means every member."""
+    if not value:
+        return set()
+    items = value if isinstance(value, (list, tuple)) else str(value).split(",")
+    return {str(item).strip() for item in items if str(item).strip()}
