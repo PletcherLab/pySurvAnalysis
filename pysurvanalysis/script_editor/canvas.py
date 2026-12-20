@@ -43,14 +43,26 @@ class _StepCard(QFrame):
         ## step is not in the experiment registry (it showed as a raw key in
         ## neutral grey), and one key in both — render_publication_figures —
         ## took the experiment action's title.
-        key = step.get("action", "")
-        action = (ACTIONS if registry is None else registry).get(key)
+        ## A step written by hand as a bare word (``- run_in_experiments``),
+        ## or with an action that is not a name, is shown as it is, never a
+        ## crash that kept the editor from opening: the check names it, and
+        ## the script refuses to start until it is written as a mapping.
+        settings = step if isinstance(step, dict) else {}
+        key = settings.get("action", "")
+        action = ((ACTIONS if registry is None else registry).get(key)
+                  if isinstance(key, str) else None)
         cat: Category = action.category if action else Category.NEUTRAL
         ic_name = action.icon_name if action else "play"
-        title = action.title if action else key or "(unknown)"
-        if action is None:
-            self.setToolTip(f"{key!r} is not an action at this level — the "
+        if not isinstance(step, dict):
+            title = f"(not a step: {step!r})"
+            self.setToolTip("This step is not written as a mapping "
+                            "(`- action: <name>`, a setting per line) — the "
                             "script will refuse to start.")
+        else:
+            title = action.title if action else str(key or "(unknown)")
+            if action is None:
+                self.setToolTip(f"{key!r} is not an action at this level — the "
+                                "script will refuse to start.")
 
         self.setStyleSheet(
             f"QFrame {{ border: 1px solid palette(mid); border-radius: 6px;"
@@ -73,7 +85,7 @@ class _StepCard(QFrame):
         outer.addWidget(text, 1)
 
         params_summary = ", ".join(
-            f"{k}={v}" for k, v in step.items() if k != "action"
+            f"{k}={v}" for k, v in settings.items() if k != "action"
         )
         if params_summary:
             sub = QLabel(params_summary)
@@ -115,7 +127,9 @@ class Canvas(QWidget):
     """
 
     stepsChanged = pyqtSignal(list)
-    stepSelected = pyqtSignal(int, dict)
+    #: ``object``, not ``dict``: a step written by hand as a bare word is
+    #: selected as it is, and a ``dict`` signal refused it.
+    stepSelected = pyqtSignal(int, object)
 
     def __init__(self, parent: QWidget | None = None,
                  registry: dict | None = None) -> None:

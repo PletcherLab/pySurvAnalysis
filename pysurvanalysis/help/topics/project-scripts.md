@@ -5,7 +5,7 @@ A **Project Script** is a saved, re-runnable list of project-level steps, stored
 ## The Scripts card
 
 - **The script picker** lists the Project's own scripts first (from `project.yaml`), then the built-ins **Standard pipeline** and **Report pipeline**, unless the Project already has scripts with those names.
-- **Run script** runs the picked script in the background. Progress streams to the Output tab as `[1/3] Run in experiments`, `[2/3] …`, with each member's lines prefixed `[member]`. A script with a step naming an unknown action refuses to start. With no Project open it warns *No Project selected.*
+- **Run script** runs the picked script in the background. Progress streams to the Output tab as `[1/3] Run in experiments`, `[2/3] …`, with each member's lines prefixed `[member]`. A script the [check](help:scripts-overview) refuses (an unknown action, a misspelt setting, a value of the wrong kind, …) does not start, nor does a pick that two of the Project's scripts are named. When a member fails, the script goes on with the others and then ends as failed, naming them (`✘ … failed: 2 member(s) failed: rep1, rep3`). With no Project open it warns *No Project selected.*
 - **Edit scripts…** opens the [Script Editor](help:script-editor) on the Project's `project.yaml`, at the *Project scripts* level, whether or not an experiment is loaded. Switch the level to *Central experiment scripts* to edit `experiment_scripts:`. When you save, the Hub re-reads the Project, so the picker lists the saved scripts at once.
 
 ## The `batch` script
@@ -34,11 +34,11 @@ It is an ordinary script: you can edit, rename or replace it. A Project whose `s
 | Action (YAML key) | Parameters | What it does |
 |---|---|---|
 | **Validate project** (`validate_project`) | none | Checks every member shares the Project's Experiment Type and that each config is valid. Any problem **fails the script**. Divergences are logged without failing. |
-| **Run in experiments** (`run_in_experiments`) | `script`: an Experiment Script name; `only`: member names (blank = every member) | Runs the named Experiment Script in each member, continue-on-error: a failing member is logged and the others still run. |
+| **Run in experiments** (`run_in_experiments`) | `script`: an Experiment Script name (required); `only`: member names (blank = every member) | Runs the named Experiment Script in each member, continue-on-error: a failing member is logged and the others still run, and the script then ends as failed. |
 | **Render publication figures** (`render_publication_figures`) | `format`: `svg` (default), `pdf` or `png` | Same as the Actions card button: curated figures for every member and current Focus. |
 | **Test across experiments** (`test_across_experiments`) | none | With **Treat each experiment as a factor** on: for each Focus two or more experiments share, a log-rank test stratified by experiment and a Cox model with the experiment as strata, written to the Project's `analysis/`. With the option off it logs one line and does nothing. A value of `experiment_factor:` that is neither true nor false **fails the script**. See [Tests across experiments](help:across-experiments). |
-| **Project report** (`project_report`) | `formats`: default `pdf,md`; `with_narrative`: true/false | Writes the Project Report from saved results. Fails the script if nothing was written. |
-| **Generate AI narrative** (`generate_ai_narrative`) | `provider`: blank, `anthropic` or `openai` | Writes the narrative. A provider failure is logged and the script continues. |
+| **Project report** (`project_report`) | `formats`: default `pdf,md`; `with_narrative`: true/false; `provider`: as for the narrative below | Writes the Project Report from saved results. Fails the script if nothing was written. |
+| **Generate AI narrative** (`generate_ai_narrative`) | `provider`: blank (the first provider set up) or one of the AI providers the app offers: `anthropic` or `openai` | Writes the narrative. A provider failure is logged and the script continues. |
 
 ## How run_in_experiments finds the Experiment Script
 
@@ -50,7 +50,7 @@ For each member, the named Experiment Script is looked up in this order:
 
 Every new `survival_config.yaml` is created with its own `Standard analysis` script (the same two steps), so you can see and edit it per member. Because `run_in_focuses` runs the rest of the script once per Focus, the `batch` script analyses **every Focus of every member**, not just the Active Focus.
 
-A member with no script of that name is logged as skipped and counted as a failure. A member whose script contains a step its Experiment Type does not provide **stops the whole Project's run**: this is a hard error, not a skip. At the end, the log reports `run_in_experiments(<name>): k/n member(s) completed`, and the script reports `Completed with N member failure(s): …` when any member failed.
+Every member's script is found and checked before the first member runs. A member with no script of that name is logged as skipped and counted as a failure, and so is a member whose `experiment_type` is not known or whose own `scripts:` holds two of that name. A member whose script the [check](help:scripts-overview) refuses (a step its Experiment Type does not provide, a misspelt setting, …) **stops the whole Project's run** before any member runs: this is a hard error, not a skip, and so are two central scripts of that name. A **Blocked** member (no data, a config that is not valid YAML, …) is not run, and is named rather than counted as a failure. At the end, the step logs what happened to its own members, for example `run_in_experiments(<name>): 2/4 member(s) completed; failed: rep3; not run: rep4 (no data).`, and the script reports `Completed with N member failure(s): …` when any member failed.
 
 ## The built-in Project Scripts
 

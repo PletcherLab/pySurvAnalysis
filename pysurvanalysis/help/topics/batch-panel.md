@@ -42,16 +42,16 @@ If `batch.yaml` designates a script (`script:`), the picker starts on it, even w
 
 **Run batch** always opens the [Batch preflight](help:preflight) first. It lists exactly which Projects will run, with their blocked members and Blocked Focuses, checks the script each Project will run (the one the picker names), and lets you repair what it can, uncheck Projects, or cancel. Nothing runs until you confirm there. Projects you leave unchecked are not touched at all.
 
-During the run, every log line is prefixed with the Project's key (`[Sept2026/ProjA] …`). Before each Project's script starts, its blocked members and Blocked Focuses are named (*will not be analysed*). A failing Project is logged (`FAILED: …`) and the Batch moves on to the next.
+During the run, every log line is prefixed with the Project's key (`[Sept2026/ProjA] …`). Before each Project's script starts, its blocked members and Blocked Focuses are named (*will not be analysed*). A failing Project is logged (`FAILED: …`) and the Batch moves on to the next. A Project in which a member failed is a failed Project too: its script goes on to the other members, and the Project is then logged `FAILED: 1 member(s) failed: …`.
 
 The run ends with one summary line, for example:
 
 ```
 Batch run: 3 Project(s) completed; incomplete: ProjB (3/4 members, 1 Focus(es) blocked).
-Batch run: 2/3 Projects completed; failed: ProjC.
+Batch run: 2/3 Projects completed; failed: ProjC, ProjD (2 member(s) failed: rep1, rep3).
 ```
 
-*Incomplete* lists Projects that succeeded while leaving members or Focuses out, so "completed" is never read as "analysed everything".
+*Incomplete* lists Projects that succeeded while leaving members or Focuses out, so "completed" is never read as "analysed everything". *Failed* names each Project that failed, and the members that failed in it. When any Project failed, the run itself is shown as failed in the log (`✘ … failed: Batch run: …`), and the command line's `batch` exits with code 1.
 
 A Batch Run opens no figure tab. What it saves (each member's analysis, figures and report, and the Project's) is on disk, and **View reports** opens the reports. A quick-look figure step in a script shows nothing in an unattended run.
 

@@ -564,7 +564,12 @@ def script_problems(directory, wanted: str | None,
         return [ScriptProblem(cfgmod.PROJECT_FILENAME, "cannot be read",
                               str(exc), True)]
     try:
-        steps, _source, _note = resolve_designated_script(wanted, central, project)
+        try:
+            steps, _source, _note = resolve_designated_script(wanted, central, project)
+        except ValueError as exc:
+            ## Two scripts of the name where it resolves: the run skips the
+            ## Project rather than guess which one was meant.
+            return [ScriptProblem("script", "two of one name", str(exc), True)]
         if steps is None:
             text = (f"No Project Script named {wanted!r} in this Project, in "
                     f"{cfgmod.BATCH_FILENAME} or among the built-ins."
@@ -607,6 +612,14 @@ def _member_script_problems(project, step: dict) -> list[ScriptProblem]:
         return [ScriptProblem("run_in_experiments", "will not start",
                               "A run_in_experiments step names no Experiment "
                               "Script (script:).", True)]
+    try:
+        ## Two central scripts of the name stop the step in every member
+        ## alike: one row, before any member's.
+        project_actions.single_script(
+            project.experiment_scripts(), name,
+            f"{project.name}'s experiment_scripts:", "Experiment")
+    except ValueError as exc:
+        return [ScriptProblem("run_in_experiments", "will not start", str(exc), True)]
     only = _names(step.get("only"))
     members = project.members()
     problems = [
@@ -621,7 +634,14 @@ def _member_script_problems(project, step: dict) -> list[ScriptProblem]:
             continue                          # a blocked member: its own row
         where = f"{member.name} · {name}"
         try:
-            steps = project_actions.resolve_experiment_script(member, project, name)
+            try:
+                steps = project_actions.resolve_experiment_script(member, project, name)
+            except ValueError as exc:
+                ## Two of the name in the member's own config: the run fails
+                ## this member, and the others go on.
+                problems.append(ScriptProblem(where, "two of one name",
+                                              f"{member.name}: {exc}", False))
+                continue
             if steps is None:
                 problems.append(ScriptProblem(
                     where, "not found",

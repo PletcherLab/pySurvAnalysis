@@ -59,7 +59,7 @@ uv run pysurvanalysis batch Projects/
 
 ## Exit codes
 
-`0` success; `1` a Focus, a member or a Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist.
+`0` success; `1` a Focus, a member or a Project failed, or a named Focus does not exist; `2` the configuration has problems, or a bare file was given `--focus`, or the Project Script named does not exist (with no `--script`, a Project with no script of its own), or, for `project`, two scripts have the name it resolves to.
 
 ## See also
 - [Installing and launching](help:installation)
