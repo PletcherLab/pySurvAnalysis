@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -54,6 +54,12 @@ class Inspector(QWidget):
         self._form_host = QWidget()
         self._form = QFormLayout(self._form_host)
         outer.addWidget(self._form_host, 1)
+
+    def set_factors(self, factors: list[str]) -> None:
+        """The factors a *factor* field lists, for the level being edited:
+        the open experiment's, or at the central level its Project members'.
+        Read when the next step is shown."""
+        self._factors = list(factors or [])
 
     def show_step(self, idx: int, action: Action | None, step: dict) -> None:
         self._idx = idx
@@ -109,20 +115,19 @@ class Inspector(QWidget):
             w = QComboBox()
             for c in (spec.choices or ()):
                 w.addItem(str(c))
-            if value is not None:
-                idx = w.findText(str(value))
-                if idx >= 0:
-                    w.setCurrentIndex(idx)
+            _show_value(w, value, "is not one of this setting's choices: "
+                                  "kept as written until you pick one.")
             return w, lambda: w.currentText()
         if kind == "factor":
+            ## Editable: a factor can be typed when none can be listed (the
+            ## data file cannot be read, or no experiment is open).
             w = QComboBox()
+            w.setEditable(True)
             w.addItem("")
             for f in self._factors:
                 w.addItem(f)
-            if value is not None:
-                idx = w.findText(str(value))
-                if idx >= 0:
-                    w.setCurrentIndex(idx)
+            _show_value(w, value, "is not a factor of the data this level "
+                                  "reads: kept as written.")
             return w, lambda: w.currentText()
         if kind == "factors":
             w = QLineEdit()
@@ -184,9 +189,15 @@ class Inspector(QWidget):
                 edit.textChanged.connect(self._emit_change)
 
     def _collect(self) -> dict:
+        """The step as the form now has it.
+
+        Starts from the step as it was shown, so a key the form has no field
+        for (a retired setting, one written by hand) is kept where it was:
+        rebuilding the step from the fields alone deleted it.
+        """
         if self._action is None:
             return dict(self._step)
-        out: dict = {"action": self._action.key}
+        shown: dict = {}
         for spec in self._action.params:
             w = self._widgets.get(spec.name)
             if w is None:
@@ -195,7 +206,17 @@ class Inspector(QWidget):
             if value is None or value == "" or value == []:
                 # don't write empty defaults — keeps YAML clean
                 continue
-            out[spec.name] = value
+            shown[spec.name] = value
+        fields = {spec.name for spec in self._action.params}
+        out: dict = {"action": self._action.key}
+        for key, value in self._step.items():
+            if key == "action":
+                continue
+            if key not in fields:
+                out[key] = value
+            elif key in shown:
+                out[key] = shown.pop(key)
+        out.update(shown)
         return out
 
     def _read_widget(self, w: QWidget) -> Any:
@@ -242,3 +263,20 @@ class Inspector(QWidget):
             target = self._widgets.get(spec.name)
             if isinstance(ctrl, QCheckBox) and target is not None:
                 target.setEnabled(ctrl.isChecked())
+
+
+def _show_value(combo: QComboBox, value: Any, why: str) -> None:
+    """Show *value* in *combo*, adding it when the list does not hold it.
+
+    A value the list lacks used to show as the first entry, and the next edit
+    of any field wrote that entry over it: a `filter` step lost its factor.
+    """
+    if value is None or value == "":
+        return
+    text = str(value)
+    index = combo.findText(text)
+    if index < 0:
+        combo.addItem(text)
+        index = combo.count() - 1
+        combo.setItemData(index, f"{text!r} {why}", Qt.ItemDataRole.ToolTipRole)
+    combo.setCurrentIndex(index)

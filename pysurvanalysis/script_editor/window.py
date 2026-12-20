@@ -29,17 +29,13 @@ from labkit.ui.widgets import ActionButton, TopBar
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QComboBox,
-    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
     QSplitter,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -52,7 +48,7 @@ from ..domain import config as cfgmod
 from ..domain import is_experiment_dir, is_project_dir
 from ..help.window import HelpButton, install_f1
 from . import project_actions
-from .actions import POOL, registry_for, validate_steps
+from .actions import registry_for, validate_steps
 from .canvas import Canvas
 from .inspector import Inspector
 from .palette import Palette
@@ -78,13 +74,29 @@ class ScriptEditorWindow(QMainWindow):
         factors: list[str] | None = None,
         parent: QWidget | None = None,
     ) -> None:
+        directory = Path(project_dir)
+        if not (is_project_dir(directory) or is_experiment_dir(directory)):
+            ## Nothing here holds scripts. The editor used to open on such a
+            ## folder at the Project level, and Save wrote a project.yaml into
+            ## it, so it then looked like a Project. A ValueError, which the
+            ## Hub shows as a message.
+            raise ValueError(
+                f"{directory} is neither a Project nor an experiment folder, so "
+                f"it holds no scripts to edit. Open a Project, or load an "
+                f"experiment, first.")
         super().__init__(parent)
         self.setWindowTitle(f"{APP_NAME} — Script Editor")
         self.resize(1280, 780)
 
-        self._directory = Path(project_dir)
+        self._directory = directory
         self._project_dir = self._directory  # kept: callers pass either level
         self._factors = list(factors or [])
+        #: Every member's factors, for the central level: read once, when that
+        #: level is first shown (it reads each member's data file).
+        self._central_factors: list[str] | None = None
+        #: Entries of the level's section that are not scripts (not a
+        #: mapping): never listed, and written back as they are on Save.
+        self._carried: list = []
         self._dirty = False
         self._experiment = None
         self._project = None
@@ -127,6 +139,28 @@ class ScriptEditorWindow(QMainWindow):
             levels.extend(["project", "central"])
         return levels or ["experiment"]
 
+    def _factors_for(self, level: str) -> list[str]:
+        """What a *factor* field lists at *level*: the open experiment's
+        factors, or at the central level every member's, since one central
+        script serves them all. The central level had none to list when the
+        editor was opened on the Project, so a `filter` step's factor could
+        not be chosen."""
+        if level != "central" or self._project is None:
+            return list(self._factors)
+        if self._central_factors is None:
+            found = list(self._factors)
+            try:
+                members = self._project.members()
+            except Exception:  # noqa: BLE001 - a short list, never a window that will not open
+                members = []
+            for member in members:
+                design = member.try_design()
+                for factor in (design.factors if design is not None else ()):
+                    if factor not in found:
+                        found.append(factor)
+            self._central_factors = found
+        return list(self._central_factors)
+
     def _registry(self) -> dict:
         if self._level == "project":
             return project_actions.PROJECT_ACTIONS
@@ -147,9 +181,18 @@ class ScriptEditorWindow(QMainWindow):
         return base / filename
 
     def _read_scripts(self, level: str) -> list[dict]:
+        """The scripts of *level*, as the editor lists them.
+
+        Every mapping is listed, one with no name as "(unnamed)"; an entry
+        that is not a mapping goes to :attr:`_carried`. Save replaces the
+        whole section, so a script left out here (the run's own reader skips
+        one with no name) was deleted by a Save with no edit.
+        """
         _label, _filename, section = LEVELS[level]
+        self._carried = []
+        path = self._target_path(level)
         try:
-            data = cfgmod.read_yaml(self._target_path(level))
+            data = cfgmod.read_yaml(path)
         except ValueError as exc:
             ## Said, and nothing listed. Save re-reads the file and refuses to
             ## write over one it cannot parse, so an empty list here can never
@@ -159,7 +202,16 @@ class ScriptEditorWindow(QMainWindow):
                 f"{exc}\n\nFix the file, then switch level or reopen the "
                 f"editor. Saving is refused until it parses.")
             return []
-        return [deepcopy(s) for s in cfgmod.scripts_of(data, section)]
+        entries = data.get(section) or []
+        if not isinstance(entries, list):
+            QMessageBox.warning(
+                self, "Cannot read scripts",
+                f"`{section}:` in {path.name} is not a list of scripts.\n\n"
+                f"Fix the file, then switch level or reopen the editor. Saving "
+                f"is refused until it is a list.")
+            return []
+        self._carried = [deepcopy(e) for e in entries if not isinstance(e, dict)]
+        return [deepcopy(e) for e in entries if isinstance(e, dict)]
 
     # --------------------------------------------------------------- UI
 
@@ -227,7 +279,7 @@ class ScriptEditorWindow(QMainWindow):
         self._canvas.stepSelected.connect(self._on_step_selected)
         h_splitter.addWidget(self._canvas)
 
-        self._inspector = Inspector(self._factors)
+        self._inspector = Inspector(self._factors_for(self._level))
         self._inspector.stepEdited.connect(self._on_step_edited)
         h_splitter.addWidget(self._inspector)
 
@@ -260,7 +312,7 @@ class ScriptEditorWindow(QMainWindow):
         self._scripts_combo.blockSignals(True)
         self._scripts_combo.clear()
         for s in self._scripts:
-            self._scripts_combo.addItem(s.get("name", "(unnamed)"))
+            self._scripts_combo.addItem(str(s.get("name") or "(unnamed)"))
         if self._active_idx >= 0:
             self._scripts_combo.setCurrentIndex(self._active_idx)
         self._scripts_combo.blockSignals(False)
@@ -272,6 +324,9 @@ class ScriptEditorWindow(QMainWindow):
         self._load_active_script()
 
     def _load_active_script(self) -> None:
+        ## The form showed a step of the script before, and an edit there
+        ## wrote into the same place in this one.
+        self._inspector.show_step(-1, None, {})
         if self._active_idx < 0 or self._active_idx >= len(self._scripts):
             self._canvas.set_steps([])
             self._update_preview()
@@ -280,9 +335,25 @@ class ScriptEditorWindow(QMainWindow):
         self._canvas.set_steps(list(script.get("steps") or []))
         self._update_preview()
 
+    def _name_taken(self, name: str, *, besides: int = -1) -> bool:
+        """Whether a script at this level other than the one at *besides*
+        is called *name*. A script is run by its name, so of two with one
+        name only one can ever run."""
+        return any(i != besides and str(s.get("name") or "").strip() == name
+                   for i, s in enumerate(self._scripts))
+
+    def _refuse_name(self, name: str) -> None:
+        QMessageBox.warning(
+            self, "Name in use",
+            f"A script named {name!r} is already at this level. Scripts are "
+            f"run by their name, so choose another.")
+
     def _new_script(self) -> None:
         name, ok = QInputDialog.getText(self, "New script", "Name:")
         if not ok or not name.strip():
+            return
+        if self._name_taken(name.strip()):
+            self._refuse_name(name.strip())
             return
         self._scripts.append({"name": name.strip(), "steps": []})
         self._active_idx = len(self._scripts) - 1
@@ -311,6 +382,9 @@ class ScriptEditorWindow(QMainWindow):
         cur = self._scripts[self._active_idx].get("name", "")
         name, ok = QInputDialog.getText(self, "Rename", "Name:", text=cur)
         if not ok or not name.strip():
+            return
+        if self._name_taken(name.strip(), besides=self._active_idx):
+            self._refuse_name(name.strip())
             return
         self._scripts[self._active_idx]["name"] = name.strip()
         self._dirty = True
@@ -352,7 +426,10 @@ class ScriptEditorWindow(QMainWindow):
         if 0 <= idx < len(steps):
             steps[idx] = step
             self._scripts[self._active_idx]["steps"] = steps
-            self._canvas.set_steps(steps, keep_selection=idx)
+            ## The card changes; the form is left alone. Re-selecting the
+            ## step rebuilt the form under the person's typing, and the field
+            ## was gone after one keystroke.
+            self._canvas.replace_step(idx, step)
             self._dirty = True
             self._update_preview()
 
@@ -368,6 +445,7 @@ class ScriptEditorWindow(QMainWindow):
         self._dirty = False
         self._palette.set_actions(self._registry())
         self._canvas.set_registry(self._registry())
+        self._inspector.set_factors(self._factors_for(self._level))
         self._refresh_scripts_combo()
         self._refresh_context_label()
         self._load_active_script()
@@ -412,26 +490,47 @@ class ScriptEditorWindow(QMainWindow):
 
     def _validate_active(self) -> None:
         steps = self._canvas.steps()
+        problems = self._name_problems()
         if self._level == "project":
-            problems = project_actions.validate_project_steps(steps)
+            problems += project_actions.validate_project_steps(steps)
         else:
             exp_type = (self._experiment.type if self._experiment is not None
                         else (self._project.type if self._project else None))
-            problems = validate_steps(steps, exp_type)
+            problems += validate_steps(steps, exp_type)
         if problems:
             QMessageBox.warning(
                 self, "Script will not run",
-                "A step names an action this level does not provide, so the "
-                "script would refuse to start:\n\n  - " + "\n  - ".join(problems))
+                "This script would not run:\n\n  - " + "\n  - ".join(problems))
         else:
             QMessageBox.information(self, "Validate",
                                     "Every step resolves — this script will run.")
 
+    def _name_problems(self) -> list[str]:
+        """What stops the active script being found by its name."""
+        if not 0 <= self._active_idx < len(self._scripts):
+            return []
+        name = str(self._scripts[self._active_idx].get("name") or "").strip()
+        if not name:
+            return ["It has no name, so nothing can run it: Rename… gives "
+                    "it one."]
+        if self._name_taken(name, besides=self._active_idx):
+            return [f"Another script at this level is also named {name!r}. "
+                    f"A script is run by its name: rename one of them."]
+        return []
+
+    def _section(self) -> list:
+        """This level's section as Save writes it: the scripts, then the
+        entries that are not scripts, as they were."""
+        return deepcopy(self._scripts) + deepcopy(self._carried)
+
     def _update_preview(self) -> None:
         _label, _filename, section = LEVELS[self._level]
-        scripts_view = {section: self._scripts}
+        scripts_view = {section: self._section()}
         try:
-            text = yaml.safe_dump(scripts_view, sort_keys=False, indent=2, default_flow_style=False)
+            ## With the options the file is written with (cfgmod.write_yaml):
+            ## without allow_unicode a — showed as "\u2014".
+            text = yaml.safe_dump(scripts_view, sort_keys=False, indent=2,
+                                  default_flow_style=False, allow_unicode=True)
         except Exception as err:  # noqa: BLE001
             text = f"# could not serialize: {err}"
         self._preview.setPlainText(text)
@@ -451,7 +550,13 @@ class ScriptEditorWindow(QMainWindow):
                                 f"{path.name} could not be read, so it was not "
                                 f"overwritten:\n{exc}")
             return
-        data[section] = deepcopy(self._scripts)
+        if data.get(section) and not isinstance(data.get(section), list):
+            QMessageBox.warning(self, "Not saved",
+                                f"`{section}:` in {path.name} is not a list of "
+                                f"scripts, so it was not overwritten. Fix it "
+                                f"in the file first.")
+            return
+        data[section] = self._section()
         cfgmod.write_yaml(path, data)
         self._dirty = False
         self.scriptsSaved.emit(str(path))
