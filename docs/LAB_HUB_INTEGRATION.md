@@ -43,7 +43,7 @@ Window, Lookup, Job, Handover, Current Person, Lab Data Store, Wizard, Chat) are
   `python -m`): a new program there must join that list, which the Lab Hub's
   `tests/test_lab_settings.py` checks against this repository.
 - **The Wizards** are the Lab Hub's step-by-step pages, one card per analysis app: **File a
-  new recording** (pySurv's is **File a finished lifespan**), **Bring in a Project** and
+  new recording** (pySurv's is **File a finished survival experiment**), **Bring in a Project** and
   **Make an analysis**.
   - Each step tells the person what to press in which app's window, quoting the labels on
     screen.
@@ -307,15 +307,28 @@ other analysis apps.
 
 ### What the Wizards rely on
 
-The Wizards are `surv-file-recording` ("File a finished lifespan"), `surv-bring-project`
-and `surv-make-analysis` (`../PletcherLabHub/src/labhub/wizards/surv_*.py`; help topics
-`wizard-surv-*.md`). They rely on this behaviour:
+The Wizards are `surv-file-recording` ("File a finished survival experiment", until
+2026-12-19 "File a finished lifespan"), `surv-bring-project` and `surv-make-analysis`
+(`../PletcherLabHub/src/labhub/wizards/surv_*.py`; help topics `wizard-surv-*.md`). Since
+2026-12-19 (the Lab Hub's `docs/PYSURV_WIZARDS_PLAN.md`) each takes a DLife workbook or a
+DAM recording, and a lifespan or a starvation. They rely on this behaviour:
 
-- **The About Editor.** Opened on a lifespan's folder, its workbook or its `data/`, it
+- **The About Editor.** Opened on an experiment's folder, its workbook or its `data/`, it
   works on the folder above `data/`, and saves `survival_config.yaml` there with the
   `about:` section only.
   - Opened for a person, its title names them, and **Experimenter** starts as their handle
-    when the lifespan names nobody, without making the folder look changed.
+    when the experiment names nobody, without making the folder look changed.
+  - On a folder of DAM monitor files, its **Design** tab types the design: **Import
+    design…**; **Add factor**, with a factor's levels separated by commas; under **Tubes**,
+    the **Monitor:**, a range of tubes and their levels, then **Assign**, or **Empty** for
+    tubes with no fly. **Save** writes `dam_design.csv` beside the monitor files.
+- **The Project dialog** (**Initialize existing directory…**): **Experiment type:**
+  (**Standard Lifespan** or **Starvation**) is the type of every member. **Data:**
+  (**DLife workbook** or **DAM monitor files**) starts as the kind of the first member
+  holding data. The Wizard has the person choose **DAM monitor files** only when every
+  member holds DAM monitor files, because a DAM Project refuses a workbook member, while a
+  DLife Project takes a DAM member that states `input: {format: dam}`, as LabData writes
+  it. A mix is a DLife Project.
 - **The main window.**
   - Given a Project's folder, it opens that Project, with no panel open.
   - Given an analysis folder LabData made, it selects it, and **Initialize existing
@@ -325,17 +338,17 @@ and `surv-make-analysis` (`../PletcherLabHub/src/labhub/wizards/surv_*.py`; help
   Lab Data Store. The Wizards warn people never to open one in pySurv.
 
 Labels the Wizards and the Lab Plugin's Skills quote from pySurv's
-windows: **About**, **Actions**, **Analyze**,
-**Chambers**, **Checks**, **Create/Load**, **Data file**, **Design**, **Directory**, **Edit
-About…**, **Edit…**, **Excluded**, **Experiment**, **Experimenter**, **Experiments**,
-**Factors and levels**, **Focus**, **Generate plots**, **Genotype**, **Initialize existing
-directory…**,
-**Experiment type:**, **Kind**, **New…**, **Output**, **Plots**, **Project**, **Project
-Defaults**, **Project report**, **Purpose**, **Question**, **Run analysis**, **Sample
-size**, **Save**, **Series**, **Standard Lifespan**, **Start from another recording…**,
-**Starvation**, **Test across experiments**, **Title**,
-**Treat each experiment as a factor**, **Unfiltered**, **Validate YAMLs**, **pySurv —
-About Editor**.
+windows: **About**, **Actions**, **Activity**, **Add factor**, **Analyze**, **Assign**,
+**Chambers**, **Checks**, **Create/Load**, **DAM monitor files**, **DLife workbook**,
+**Data file**, **Data:**, **Design**, **Directory**, **Edit About…**, **Edit…**,
+**Empty**, **Excluded**, **Experiment**, **Experiment type:**, **Experimenter**,
+**Experiments**, **Factors and levels**, **Focus**, **Generate plots**, **Genotype**,
+**Import design…**, **Initialize existing directory…**, **Kind**, **Monitor:**, **New…**,
+**Output**, **Plots**, **Project**, **Project Defaults**, **Project design…**, **Project report**, **Purpose**,
+**Question**, **Run analysis**, **Sample size**, **Save**, **Series**, **Standard
+Lifespan**, **Start from another recording…**, **Starvation**, **Test across
+experiments**, **Title**, **Treat each experiment as a factor**, **Tubes**,
+**Unfiltered**, **Validate YAMLs**, **pySurv — About Editor**.
 
 ### The data contract with LabData
 
