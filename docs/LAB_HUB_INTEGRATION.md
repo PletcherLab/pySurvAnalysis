@@ -324,11 +324,12 @@ DAM recording, and a lifespan or a starvation. They rely on this behaviour:
     tubes with no fly. **Save** writes `dam_design.csv` beside the monitor files.
 - **The Project dialog** (**Initialize existing directory…**): **Experiment type:**
   (**Standard Lifespan** or **Starvation**) is the type of every member. **Data:**
-  (**DLife workbook** or **DAM monitor files**) starts as the kind of the first member
-  holding data. The Wizard has the person choose **DAM monitor files** only when every
-  member holds DAM monitor files, because a DAM Project refuses a workbook member, while a
-  DLife Project takes a DAM member that states `input: {format: dam}`, as LabData writes
-  it. A mix is a DLife Project.
+  (**DLife workbook**, **DAM monitor files** or, since `6ab0cea`, **Worm plate
+  workbook**) is proposed from the members, following each member's `data_file:`: **DAM
+  monitor files** when every member holding data holds DAM monitor files, and **DLife
+  workbook** for any mix. The Wizard tells the person to check it and leave it so. A DAM
+  Project refuses a workbook member, while a DLife Project takes a DAM member that states
+  `input: {format: dam}`, as LabData writes it. The Wizards do not take worm runs yet.
 - **The main window.**
   - Given a Project's folder, it opens that Project, with no panel open.
   - Given an analysis folder LabData made, it selects it, and **Initialize existing
