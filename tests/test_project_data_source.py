@@ -90,11 +90,11 @@ def _choose_data(dialog, key):
     dialog.data_combo.setCurrentIndex(dialog.data_combo.findData(key))
 
 
-def test_the_dialog_offers_dlife_then_dam_and_saves_dam(qapp, tmp_path):
+def test_the_dialog_offers_dlife_dam_and_worm_and_saves_dam(qapp, tmp_path):
     dialog = _dialog(tmp_path / "new")
     try:
         items = [dialog.data_combo.itemText(i) for i in range(dialog.data_combo.count())]
-        assert items == ["DLife workbook", "DAM monitor files"]
+        assert items == ["DLife workbook", "DAM monitor files", "Worm plate workbook"]
         assert dialog.data_combo.currentData() == "dlife"
         _choose_data(dialog, "dam")
         dialog.accept()
@@ -141,6 +141,37 @@ def test_initializing_a_folder_of_dam_runs_proposes_dam(qapp, tmp_path):
     dialog = _dialog(lifespan, initialize_existing=True)
     try:
         assert dialog.data_combo.currentData() == "dlife"
+    finally:
+        dialog.close()
+
+
+def test_a_mix_of_dam_and_dlife_runs_proposes_dlife(qapp, tmp_path):
+    """Scott allows a mixed analysis, which is a DLife Project whose DAM
+    members state their own format: one DAM run sorting first must not
+    propose DAM, which would refuse every workbook member."""
+    root = tmp_path / "mixed"
+    write_recording(root / "R001" / "data")
+    cfgmod.save_config(root / "R001", {"input": {"format": "dam"}})
+    make_experiment_dir(root / "R002")
+    dialog = _dialog(root, initialize_existing=True)
+    try:
+        assert dialog.data_combo.currentData() == "dlife"
+    finally:
+        dialog.close()
+
+
+def test_members_naming_their_run_s_data_elsewhere_are_followed(qapp, tmp_path):
+    """LabData's members hold only a config whose data_file: names the run's
+    data/ folder in the store: what that folder is decides the guess."""
+    store = tmp_path / "store"
+    root = tmp_path / "analysis"
+    for run in ("R001", "R002"):
+        write_recording(store / run / "data")
+        cfgmod.save_config(root / run, {"data_file": f"../../store/{run}/data",
+                                        "input": {"format": "dam"}})
+    dialog = _dialog(root, initialize_existing=True)
+    try:
+        assert dialog.data_combo.currentData() == "dam"
     finally:
         dialog.close()
 

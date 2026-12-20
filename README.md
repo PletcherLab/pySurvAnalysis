@@ -70,6 +70,21 @@ and every tube's movement trace with its death marked. The Chamber QC viewer
 shows a DAM recording as those traces, and a click excludes a tube. Sleep is
 not analysed.
 
+### Worm plate workbooks
+
+A member can read the lab's *C. elegans* lifespan template, recognised by its
+sheets whatever its name: **About** (Experiment Name, Notes, Start Date and
+Start Time, which is Day 0), **Design** (`Plate`, then one column per factor,
+and optionally `Worms`, each plate's starting count) and **Data** (`Date`,
+`Time`, `Plate`, `Dead`, `OtherDead`, `Censored`, one row per plate per
+census). Ages are counted from Day 0. OtherDead worms count as deaths, or are
+censored at their census with `input.other_deaths: censored` (the QC panel's
+**Other deaths** for one experiment, the Project dialog's for a Project). A
+cell pySurv cannot read, such as a Start Date of `11/302026`, stops the
+experiment and names the fix; nothing is guessed. **Data: Worm plate
+workbook** in the Project dialog writes `input.format: worm` into its defaults
+([ADR-0018](docs/adr/0018-worm-plate-workbooks-are-an-input.md)).
+
 ### Describing a recording
 
 A recording's folder can say what the recording is, in the person's own words,

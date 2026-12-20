@@ -46,7 +46,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .. import APP_NAME, across_experiments, time_units
+from .. import APP_NAME, across_experiments, time_units, worm
 from .. import ui  # noqa: F401 - pySurv's choices for the UI kit
 from ..ui.busy import busy
 from ..domain import (
@@ -189,12 +189,28 @@ class ProjectInfoDialog(QDialog):
         for key, label in cfgmod.DATA_SOURCES.items():
             self.data_combo.addItem(label, key)
         self.data_combo.setToolTip(
-            "What each member's data is: a DLife workbook, or a folder of DAM "
-            "monitor files (Monitor<N>.txt) with its design. DAM is written as "
-            "input.format: dam in the Project Defaults, so every member reads "
-            "its data folder as a DAM recording.")
+            "What each member's data is: a DLife workbook, a folder of DAM "
+            "monitor files (Monitor<N>.txt) with its design, or a worm plate "
+            "workbook (C. elegans plates censused by date). DAM and Worm are "
+            "written as input.format: dam or worm in the Project Defaults, so "
+            "every member reads its data that way.")
         self.data_combo.currentIndexChanged.connect(self._on_data_changed)
         dform.addRow("Data:", with_help(self.data_combo, "dam-recordings"))
+        ## A worm plate workbook's OtherDead column: deaths, or censored at
+        ## their census (ADR-0018). Shown only for worm plate workbooks.
+        self.other_combo = QComboBox()
+        for key, label in worm.OTHER_DEATHS.items():
+            self.other_combo.addItem(label, key)
+        self.other_combo.setToolTip(
+            "What each member's OtherDead worms are (bagged, ruptured, crawled "
+            "off): counted as deaths, the default, or censored at the census "
+            "they were found at. Censor them is written as "
+            "input.other_deaths: censored in the Project Defaults; a member's "
+            "own setting, from the Hub's QC panel, overrides it.")
+        self._other_row = with_help(self.other_combo, "worm-workbooks")
+        dform.addRow("Other deaths:", self._other_row)
+        self._data_form = dform
+        self._sync_other_row()
         design_note = QLabel(
             "No factors here: they are discovered from each member's data "
             "file, and each member names its own Focuses — members rarely "
@@ -291,6 +307,9 @@ class ProjectInfoDialog(QDialog):
                                   if k not in _MANAGED_DEFAULT_KEYS}
         self._set_type(defaults.get("experiment_type"))
         self._set_data(cfgmod.data_source(defaults))
+        section = defaults.get("input")
+        self._set_other(worm.other_deaths_setting(
+            section.get(worm.OTHER_DEATHS_KEY) if isinstance(section, dict) else None))
         section = defaults.get("global")
         self._global_values = dict(section) if isinstance(section, dict) else {}
         self._rebuild_global_form()
@@ -322,9 +341,14 @@ class ProjectInfoDialog(QDialog):
             return
 
     def _infer_data_from_members(self, directory: Path) -> None:
-        """DAM when the first subdirectory holding data holds DAM monitor
-        files, whether or not it has a config yet: the folder says what its
-        data is better than a default does."""
+        """DAM when every subdirectory holding data holds DAM monitor files,
+        Worm when every one holds a worm plate workbook, and otherwise DLife,
+        whether or not they have configs yet: the folders say what their data
+        is better than a default does. A mix is a DLife Project (Scott,
+        2026-12-19: "allow mixing DLife and DAM runs"), whose DAM members state
+        their own format, so one DAM run among workbooks must not make every
+        workbook a member the Project refuses. A member's ``data_file:`` is
+        followed, as LabData's members name their run's data that way."""
         if self._data_touched:
             return
         from .. import dam
@@ -334,17 +358,24 @@ class ProjectInfoDialog(QDialog):
             entries = sorted(directory.iterdir(), key=lambda p: p.name)
         except OSError:
             return
+        kinds: set[str] = set()
         for path in entries:
             if not path.is_dir() or path.name.startswith("."):
                 continue
             try:
-                found = layout.data_location(path).path
+                config = cfgmod.load_config(path) if is_experiment_dir(path) else None
+            except (OSError, ValueError):
+                config = None
+            try:
+                found = layout.data_location(path, config=config).path
             except Exception:  # noqa: BLE001 - an unreadable folder says nothing
                 continue
             if found is None:
                 continue
-            self._set_data("dam" if dam.is_recording(found) else "dlife")
-            return
+            kinds.add("dam" if dam.is_recording(found)
+                      else "worm" if worm.is_workbook(found) else "dlife")
+        if kinds:
+            self._set_data(kinds.pop() if len(kinds) == 1 else "dlife")
 
     def _set_data(self, key: str) -> None:
         index = self.data_combo.findData(key)
@@ -352,9 +383,23 @@ class ProjectInfoDialog(QDialog):
             blocked = self.data_combo.blockSignals(True)
             self.data_combo.setCurrentIndex(index)
             self.data_combo.blockSignals(blocked)
+        self._sync_other_row()
 
     def _on_data_changed(self) -> None:
         self._data_touched = True
+        self._sync_other_row()
+
+    def _set_other(self, key: str) -> None:
+        index = self.other_combo.findData(key)
+        if index >= 0:
+            self.other_combo.setCurrentIndex(index)
+
+    def _sync_other_row(self) -> None:
+        """Other deaths: is a worm plate workbook's question alone."""
+        form = getattr(self, "_data_form", None)
+        if form is not None:
+            form.setRowVisible(self._other_row,
+                               self.data_combo.currentData() == "worm")
 
     # ── the type and its globals ───────────────────────────────────────────
 
@@ -513,6 +558,9 @@ class ProjectInfoDialog(QDialog):
         exp_type = self._current_type()
         defaults = cfgmod.with_data_source(self._carried_defaults,
                                            self.data_combo.currentData())
+        if self.data_combo.currentData() == "worm":
+            defaults = cfgmod.with_other_deaths(defaults,
+                                                self.other_combo.currentData())
         globals_ = self._read_global_form()
         if globals_:
             defaults["global"] = globals_

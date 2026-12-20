@@ -209,7 +209,8 @@ class Project:
     @property
     def data_source(self) -> str:
         """What the members' data is: ``"dam"`` (DAM monitor files) when the
-        Project Defaults say ``input.format: dam``, else ``"dlife"``."""
+        Project Defaults say ``input.format: dam``, ``"worm"`` (worm plate
+        workbooks) when they say ``input.format: worm``, else ``"dlife"``."""
         return cfgmod.data_source(self.defaults)
 
     # ── members ────────────────────────────────────────────────────────────
@@ -593,8 +594,8 @@ class Project:
     def adopt_directory(self, source: str | Path) -> SurvivalExperiment:
         """Take an existing experiment directory into this Project.
 
-        *source* must hold a ``data/`` subdirectory with a DLife workbook in
-        it. A directory that is not already a direct child of the Project is
+        *source* must hold a ``data/`` subdirectory with a DLife or worm plate
+        workbook in it. A directory that is not already a direct child of the Project is
         **copied** in — the Project owns its members, and analysing a folder
         that lives somewhere else would write outputs outside the Project.
         A directory with no ``survival_config.yaml`` gets a default one from
@@ -639,7 +640,7 @@ class Project:
 
         chosen, problems = None, []
         for book in workbooks:
-            found = data_loader.validate_dlife_workbook(book)
+            found = data_loader.validate_workbook(book)
             if not found:
                 chosen = book
                 break
@@ -667,7 +668,7 @@ class Project:
 
     def adopt_data_file(self, source: str | Path, *,
                         name: str | None = None) -> SurvivalExperiment:
-        """Scaffold a Member Experiment around one DLife workbook.
+        """Scaffold a Member Experiment around one DLife or worm plate workbook.
 
         The member is named after the file (``cohort_a.xlsx`` →
         ``cohort_a/``), the file lands in its ``data/``, and a default config
@@ -681,7 +682,7 @@ class Project:
         from .. import data_loader
 
         src = Path(source).expanduser().resolve()
-        problems = data_loader.validate_dlife_workbook(src)
+        problems = data_loader.validate_workbook(src)
         if problems:
             raise ProjectError("; ".join(problems))
 
@@ -715,8 +716,8 @@ class Project:
 
     def reference_data_file(self, source: str | Path, *,
                             name: str | None = None) -> SurvivalExperiment:
-        """Make a Member Experiment that reads one DLife workbook where it is
-        (ADR-0013, amending ADR-0008's "copy in, never reference").
+        """Make a Member Experiment that reads one DLife or worm plate workbook
+        where it is (ADR-0013, amending ADR-0008's "copy in, never reference").
 
         The workbook is validated as :meth:`adopt_data_file` validates it and
         is **never copied or moved**. The member folder — named after the
@@ -735,7 +736,7 @@ class Project:
         from . import layout as layout_mod
 
         src = Path(os.path.realpath(Path(source).expanduser()))
-        problems = data_loader.validate_dlife_workbook(src)
+        problems = data_loader.validate_workbook(src)
         if problems:
             raise ProjectError("; ".join(problems))
 

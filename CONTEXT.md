@@ -1,7 +1,8 @@
 # pySurvAnalysis
 
 Survival/demography analysis pipeline and desktop UI for lifespan experiments
-(DLife Excel workbooks, CSV/TSV cohorts and DAM activity-monitor recordings).
+(DLife Excel workbooks, CSV/TSV cohorts, DAM activity-monitor recordings and
+worm plate workbooks).
 This glossary fixes the domain
 language; it is not a spec.
 
@@ -115,8 +116,9 @@ option's key, not the step)
 The `defaults:` section of `project.yaml` — a seed and template inherited by
 Member Experiments unless a member overrides it: the Experiment Type, the
 time unit and censoring policy, input settings (among them the Project's
-**Data**: `input.format: dam` when its members are DAM recordings, nothing
-when they are DLife workbooks), the default Exclusion Group name, quality
+**Data**: `input.format: dam` when its members are DAM recordings, `worm`
+when they are **Worm Plate Workbooks**, nothing when they are DLife workbooks;
+and for worms `input.other_deaths`), the default Exclusion Group name, quality
 criteria. The data-source concerns, in other words — the same
 boundary the Experiment Type now draws. It is *not* an authority: the only
 value hard-validated across members is the **Experiment Type**. It never
@@ -202,6 +204,24 @@ the same recording (activity, sleep) need it too. Typed in the **About
 Editor**'s Design tab, or imported there from a CSV or Excel file of the same
 shape; DAMSurvival's `ExpDesign.csv` is read when there is none. A design that cannot be read is never overwritten.
 _Avoid_: layout file, plate map, design config
+
+**Worm Plate Workbook**:
+The lab's template for a *C. elegans* lifespan: an `.xlsx` of About (Experiment
+Name, Notes, Start Date, Start Time), Design (`Plate`, then the factors, and an
+optional starting count, `Worms`) and Data (`Date`, `Time`, `Plate`, `Dead`,
+`OtherDead`, `Censored`, one row per plate per census) sheets, read with
+`input.format: worm` and recognised by its sheets (ADR-0018). An input format,
+not an Experiment Type. Each plate is a chamber. Ages are counted from **Day
+0**; **OtherDead** worms count as deaths, or are censored at their census
+when `input.other_deaths: censored` says so. Nothing in it is guessed: a cell
+that cannot be read stops the experiment, naming the row and the fix.
+_Avoid_: worm experiment type, OASIS file, plate sheet
+
+**Day 0**:
+A **Worm Plate Workbook**'s start: its About sheet's Start Date and Start
+Time. Every age is counted from it, and a worm scored at Day 0 itself is left
+out (never at risk after the start).
+_Avoid_: setup day, first census (which is usually Day 0, but is not read as it)
 
 **Death Detection**:
 How a **DAM Recording**'s tube gets its fate: the R rule of DAMSurvival

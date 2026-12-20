@@ -34,6 +34,8 @@ exclusions:
 
 The log then says it is overriding the Project default.
 
+**Other deaths** is shown only when the experiment's data is a [worm plate workbook](help:worm-workbooks). It says what the workbook's OtherDead worms (bagged, ruptured, crawled off) are: *Count as deaths*, the default, or *Censor them* at the census they were found at. Choosing one writes it at once to the experiment's `survival_config.yaml` as `input.other_deaths`, or takes the key away when it is what the Project already says, and the log confirms it. Every Focus analysed the other way becomes **Out of Date**.
+
 **Chamber QC viewer…** opens the viewer on this experiment, starting on the Hub's Active Focus. See [The Chamber QC viewer](help:qc-viewer).
 
 ## What changes when you set a group

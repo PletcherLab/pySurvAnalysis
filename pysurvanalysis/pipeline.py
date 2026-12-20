@@ -24,7 +24,7 @@ from typing import Any, Iterable, Optional
 
 import pandas as pd
 
-from . import activity as activity_mod, dam, data_loader, lifetable, plotting, statistics
+from . import activity as activity_mod, dam, data_loader, lifetable, plotting, statistics, worm
 
 #: Why an item a run left out is missing — in the reader's words.
 UNTICKED = "unticked in the Hub (`omit:` in survival_config.yaml)"
@@ -104,6 +104,10 @@ class AnalysisResult:
         #: A DAM recording's death-detection settings (None for any other
         #: input): ``{"window_hours", "threshold"}``.
         self.death_detection: dict | None = None
+        #: A worm plate workbook's Day 0 and how its OtherDead worms were
+        #: counted (ADR-0018): ``{"day_0", "other_deaths", "other_dead"}``.
+        #: None for any other input.
+        self.worm: dict | None = None
         #: A DAM recording's activity (ADR-0017): an ActivityResult holding
         #: its flies' tubes and, when the analysis ran, its tables; and the
         #: ``input.activity`` settings it used. None for any other input.
@@ -309,6 +313,7 @@ def run_analysis(
     time_unit = None
     detection = None
     activity_section = None
+    other_deaths = None
     if experiment is not None:
         from .domain import config as cfgmod
 
@@ -324,8 +329,9 @@ def run_analysis(
         ## A wide CSV without a col_mapping is read by matching its column
         ## names against each factor's levels — which only the config knows.
         factor_levels = opts.get("factor_levels") or factor_levels
-        csv_format = "auto" if fmt in {"auto", "excel", "dam"} else fmt
+        csv_format = "auto" if fmt in {"auto", "excel", "dam", "worm"} else fmt
         detection = opts.get("death_detection")
+        other_deaths = opts.get(worm.OTHER_DEATHS_KEY)
         activity_section = opts.get(activity_mod.ACTIVITY_KEY)
 
     dam_recording = input_path.is_dir()
@@ -347,7 +353,13 @@ def run_analysis(
         factor_levels=factor_levels,
         time_unit=time_unit,
         detection=detection,
+        other_deaths=other_deaths,
     )
+    worm_counts = raw_data.attrs.get("worm")
+    if worm_counts:
+        emit(f"  Day 0: {worm_counts['day_0_text']}, the About sheet's start. "
+             f"{worm_counts['other_dead']} OtherDead worm(s) "
+             f"{worm.describe_other_deaths(worm_counts[worm.OTHER_DEATHS_KEY])}.")
     if dam_recording:
         settings = dam.detection_settings(detection)
         emit(f"  Deaths found from movement: more than {settings['threshold']} "
@@ -526,6 +538,8 @@ def run_analysis(
     ## How each death was found, for a DAM recording (ADR-0016).
     result.death_detection = (dam.detection_settings(detection)
                               if dam_recording else None)
+    ## Day 0 and the counting of OtherDead, for a worm plate workbook.
+    result.worm = dict(worm_counts) if worm_counts else None
     result.exclusion_group = exclusion_group
     result.data_location = data_location
     result.figure_paths = {}
@@ -1101,6 +1115,9 @@ def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
            if getattr(result, "time_unit", None) else {}),
         **({"death_detection": dict(result.death_detection)}
            if getattr(result, "death_detection", None) else {}),
+        ## A worm plate workbook's Day 0 and its OtherDead counting, the
+        ## latter compared for Out of Date (ADR-0018).
+        **({"worm": dict(result.worm)} if getattr(result, "worm", None) else {}),
         ## A DAM recording's activity settings, compared for Out of Date, and
         ## each window's overall tests (ADR-0017).
         **({"activity": dict(result.activity_settings)}

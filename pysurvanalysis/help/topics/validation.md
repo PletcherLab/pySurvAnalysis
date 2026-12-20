@@ -24,7 +24,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `survival_config.yaml: cannot be read as text — it is neither UTF-8 nor Windows-1252. Save it again as UTF-8. (<path>)` | Open the file in a text editor and save it as UTF-8. A config saved by Notepad as "ANSI" is read without this; only bytes in neither encoding draw it. |
 | `Config must be a YAML mapping.` / `… must contain a YAML mapping, got list.` | The file must be `key: value` lines at the top level, not a list or a single value. |
 | `Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.` | Correct or delete `experiment_type`. When this appears, the other checks are skipped until it is fixed. |
-| `` `input.format` must be auto, excel, long, wide or dam (got '…'). `` | Fix the value. See [The input: section](help:config-input). |
+| `` `input.format` must be auto, excel, long, wide, worm or dam (got '…'). `` | Fix the value. See [The input: section](help:config-input). |
 | `` `input.format: wide` needs … `` / `` `input.factor_names` … `` / `` `input.factor_levels` … `` / `` `input.col_mapping` … `` | A wide-format CSV's keys are missing or malformed. See [The input: section](help:config-input). |
 | `` `input.death_detection…` `` | A DAM recording's death-detection setting is not a number it can use. See [DAM activity monitor recordings](help:dam-recordings). |
 | `` `input.activity…` `` | A DAM recording's activity setting is not one it can use: a window that is not `[start, end]` hours with the end after the start, a bin that is not minutes above 0, or a setting it does not have. See [Activity](help:analysis-activity). |
@@ -35,6 +35,9 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `global.assume_censored` must be true or false. `` | Use unquoted `true` or `false`. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | A whole number ≥ 0. |
 | `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` in `data/` or the directory root, or fix `data_file:`. |
+| `No worm plate workbook (.xlsx) in <dir>'s data/ folder yet.` | The member reads worm data (its own `input.format: worm`, or its Project's **Data: Worm plate workbook**). Copy the experiment's workbook into its `data/`. See [Worm plate workbooks](help:worm-workbooks). |
+| `<workbook>: the About sheet's Start Date, '…', is not a date, so Day 0 is unknown: …` and the other messages naming a worm plate workbook's sheet and row | The workbook cannot be read as it stands: Day 0, a census's date or time, or a count. Correct the cell the message names. See [Worm plate workbooks](help:worm-workbooks). |
+| `` `input.other_deaths` must be death or censored (got '…'). `` | Fix the value. See [Worm plate workbooks](help:worm-workbooks). |
 | `No DAM monitor files (Monitor<N>.txt) in <dir>'s data/ folder yet.` | The member reads DAM data (its own `input.format: dam`, or its Project's **Data: DAM monitor files**). Copy the recording's monitor files into its `data/`. See [DAM activity monitor recordings](help:dam-recordings). |
 
 ### focuses: problems

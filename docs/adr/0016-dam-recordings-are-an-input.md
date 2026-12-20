@@ -116,6 +116,14 @@ pySurv's config would not survive filing.
   rather than a new top-level key, because `input.format` is already what
   every reader of a member consults, and a second key saying the same thing
   could disagree with it.
+- **A mixed analysis is a DLife Project** (Scott, 2026-12-19: "yes, allow
+  mixing DLife and DAM runs"; LabData writes `input: {format: dam}` in every
+  DAM member). So **Initialize existing directory…** proposes DAM only when
+  every member holding data is a DAM recording (and Worm only when every one
+  is a worm plate workbook, ADR-0018), following each member's `data_file:`;
+  a mix proposes DLife. It first proposed whatever the first member by name
+  held, which made a mixed analysis whose earliest run was DAM a DAM Project
+  refusing all its workbooks (found by the Lab Hub on 2026-12-19).
 - LabData cannot file a DAM run until it has the format (Part 18). It never
   reads `input:`; it reads the monitor files and `dam_design.csv`.
 - No real DAM recording exists here yet (2026-12-18: the lab has no sample

@@ -40,7 +40,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## C
 
-**Chamber** – One vial or container of individuals: the unit of the DLife census and the unit an Exclusion Group removes. All individuals in a chamber share a treatment. In a DAM recording each tube is a chamber of one fly, named by its monitor and channel (`M2-05`). → [The Chamber QC viewer](help:qc-viewer)
+**Chamber** – One vial or container of individuals: the unit of the DLife census and the unit an Exclusion Group removes. All individuals in a chamber share a treatment. In a DAM recording each tube is a chamber of one fly, named by its monitor and channel (`M2-05`); in a worm plate workbook each plate is a chamber, named by its number. → [The Chamber QC viewer](help:qc-viewer)
 
 **Custom Experiment** – Retired. It used to mean "no Experiment Type chosen". A config with no `experiment_type` is now simply a Standard Lifespan. → [Experiment Types](help:experiment-types)
 
@@ -49,6 +49,8 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 **DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per fly with its monitor, channel and a level of every factor (a level such as `none` where one does not apply). A tube with no fly is empty and needs no level: no row, or `Empty` (the lab's mark) for every factor. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`, or imported there from a CSV or Excel file such as the lab's ExpDesign. → [DAM activity monitor recordings](help:dam-recordings)
 
 **DAM Recording** – A data source made of TriKinetics DAM monitor files (`Monitor<N>.txt`) in `data/`, read with `input.format: dam`. Each fly's death is found from when its movement stops. → [DAM activity monitor recordings](help:dam-recordings)
+
+**Day 0** – A worm plate workbook's start, from its About sheet's Start Date and Start Time: every worm's age is counted from it. → [Worm plate workbooks](help:worm-workbooks)
 
 **Death Detection** – How pySurv finds a death in a DAM recording: the last reading at which the fly moved while it had moved at more than *threshold* readings within a centred window of *window_hours*. Set in `input.death_detection`; a fly still active at the end is censored. → [DAM activity monitor recordings](help:dam-recordings)
 

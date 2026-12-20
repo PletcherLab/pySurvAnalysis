@@ -225,6 +225,16 @@ def _cover(result, name: str) -> m.Cover:
     meta.append(("Censoring policy",
                  "unaccounted individuals censored" if result.assume_censored
                  else "unaccounted individuals ignored"))
+    ## A worm plate workbook's Day 0 and its OtherDead worms (ADR-0018).
+    worm_record = getattr(result, "worm", None)
+    if worm_record:
+        from . import worm
+
+        meta.append(("Day 0", f"{worm_record.get('day_0_text') or '?'} (the "
+                              f"workbook's About sheet)"))
+        meta.append(("Other deaths",
+                     f"{worm_record.get('other_dead', 0)} OtherDead worm(s) "
+                     f"{worm.describe_other_deaths(worm_record.get(worm.OTHER_DEATHS_KEY))}"))
 
     status: list[m.StatusLine] = []
     omnibus = result.omnibus_lr or {}

@@ -81,6 +81,14 @@ def sniff_config(data_file: Path | None, type_key: str | None = None) -> dict:
         config["input"] = {"format": "dam"}
         return config
 
+    from .. import worm
+
+    if worm.is_workbook(data_file):
+        ## A worm plate workbook (ADR-0018): its Design sheet is the design,
+        ## and its OtherDead count as deaths until someone says otherwise.
+        config["input"] = {"format": "worm"}
+        return config
+
     suffix = data_file.suffix.lower()
     if suffix == ".xlsx":
         config["input"] = {"format": "excel"}

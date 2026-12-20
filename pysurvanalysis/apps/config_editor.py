@@ -103,6 +103,7 @@ from labkit.ui.widgets import ActionButton, TopBar  # noqa: E402
 
 from .. import APP_NAME  # noqa: E402
 from .. import dam  # noqa: E402
+from .. import worm  # noqa: E402
 from .. import ui  # noqa: E402, F401 - pySurv's choices for the UI kit
 from ..ui.busy import busy  # noqa: E402
 from ..domain import config as cfgmod  # noqa: E402
@@ -147,10 +148,12 @@ ABOUT_LABELS = AboutLabels(
         "protocol.version": "Such as 4",
     },
     tooltips={
-        "organism": ("Filled in as Drosophila melanogaster when the file names none. "
-                     "Change it, or clear it to leave it out."),
-        "age_at_start": ("Filled in as 2-3 days old when the file says nothing. Change "
-                         "it, or clear it to leave it out."),
+        "organism": ("Filled in as Drosophila melanogaster when the file names none, "
+                     "or Caenorhabditis elegans for a worm plate workbook. Change it, "
+                     "or clear it to leave it out."),
+        "age_at_start": ("Filled in as 2-3 days old when the file says nothing (not "
+                         "for a worm plate workbook). Change it, or clear it to leave "
+                         "it out."),
         "protocol.name": ("Filled in as DLife Lifespan when the file names no protocol. "
                           "Change it, or clear it to leave it out."),
     },
@@ -199,6 +202,27 @@ ABOUT_DEFAULTS = AboutDefaults(
     fields={"organism": "Drosophila melanogaster", "age_at_start": "2-3 days old"},
     protocol={"name": "DLife Lifespan"},
 )
+
+#: The organism of a worm plate workbook's lifespan (ADR-0018).
+WORM_ORGANISM = "Caenorhabditis elegans"
+
+
+def about_defaults_for(design: "FolderDesign") -> AboutDefaults:
+    """What starts the About form for the folder *design* describes: the
+    lab's fly values (:data:`ABOUT_DEFAULTS`), or for a worm plate workbook
+    *C. elegans* and the workbook's own Experiment Name and Notes, from its
+    About sheet, as the title and the notes. Like every starting value, each
+    fills only a field the file leaves empty, and is written with the first
+    save."""
+    about = getattr(design, "worm_about", None)
+    if about is None:
+        return ABOUT_DEFAULTS
+    fields = {"organism": WORM_ORGANISM}
+    if about.name:
+        fields["title"] = about.name
+    if about.notes:
+        fields["notes"] = about.notes
+    return AboutDefaults(fields=fields)
 
 #: The question asked when the config changed on disk since this window read
 #: it, or has gone (pyLabKit's :mod:`labkit.description.disk_conflict`).
@@ -255,6 +279,12 @@ class FolderDesign:
     monitors: list = field(default_factory=list)
     dam_problem: str = ""
     dam_editable: bool = True
+    #: A worm plate workbook (ADR-0018): its About sheet as read, whose name,
+    #: notes and organism start the About form; ``None`` for any other data.
+    #: Its *chambers* are plates, each with its starting count when the
+    #: Design sheet gives one.
+    worm_about: Any = None
+    worm_counts: bool = False
 
     @property
     def declared(self) -> dict[str, list[str]] | None:
@@ -307,6 +337,9 @@ def describe_folder(directory: str | Path, config: dict | None = None) -> Folder
             out.problem = ("No DAM monitor files (Monitor<N>.txt) in the data/ "
                            "folder yet: copy the recording's Monitor files "
                            "there, then the Design tab can assign the tubes.")
+        elif str(_input_options(directory, config).get("format")) == "worm":
+            out.problem = ("No worm plate workbook (.xlsx) in the data/ folder "
+                           "yet: copy the experiment's workbook there.")
         else:
             out.problem = ("No DLife workbook (.xlsx) or CSV at the folder's root "
                            "or in its data/ folder.")
@@ -316,6 +349,8 @@ def describe_folder(directory: str | Path, config: dict | None = None) -> Folder
         out.referenced = location.describe()
     if dam.is_recording(location.path):
         return _describe_dam(out, location.path)
+    if worm.is_workbook(location.path):
+        return _describe_worm(out, location.path)
     try:
         design = focusmod.discover_design(location.path,
                                           _input_options(directory, config))
@@ -334,6 +369,29 @@ def describe_folder(directory: str | Path, config: dict | None = None) -> Folder
             out.chambers = []
         out.excluded = sorted(data_loader.load_chamber_flags(location.path), key=str)
         out.unfinished = data_loader.read_is_completed(location.path) is False
+    return out
+
+
+def _describe_worm(out: FolderDesign, path: Path) -> FolderDesign:
+    """A worm plate workbook's design, from its Design sheet: one row per
+    plate, and its About sheet, which starts the About form."""
+    out.worm_about = worm.read_about(path)
+    try:
+        design = worm.read_design(path)
+    except Exception as err:  # noqa: BLE001 — said, never raised
+        out.problem = str(err) if isinstance(err, worm.WormError) else (
+            f"{path.name} could not be read: {err}")
+        return out
+    from ..domain import focus as focusmod
+
+    ## The factors and levels as every Focus reads them.
+    found = focusmod.design_from_frame(design.frame, design.factor_names)
+    out.factors = {str(f): [str(level) for level in found.levels.get(f, ())]
+                   for f in found.factors}
+    out.worm_counts = bool(design.count_column)
+    out.chambers = [{"Chamber": row["Plate"], "SampleSize": row["Worms"],
+                     **{f: row[f] for f in design.factor_names}}
+                    for row in design.frame.to_dict("records")]
     return out
 
 
@@ -566,25 +624,42 @@ class DesignView(QWidget):
 
         columns = list(design.chambers[0]) if design.chambers else []
         excluded = {_cell(c) for c in design.excluded}
+        ## A worm plate workbook's rows are plates, with no ChamberFlags
+        ## sheet to exclude any (ADR-0018).
+        plates = design.worm_about is not None
+        flags = 0 if plates else 1
         self.chambers_table.clear()
         self.chambers_table.setRowCount(0)
-        self.chambers_table.setColumnCount(len(columns) + (1 if columns else 0))
+        self.chambers_table.setColumnCount(len(columns) + (flags if columns else 0))
         if columns:
             self.chambers_table.setHorizontalHeaderLabels(
+                ["Plate", "Worms", *columns[2:]] if plates else
                 ["Chamber", "Sample size", *columns[2:], "Excluded"])
         for row in design.chambers:
             r = self.chambers_table.rowCount()
             self.chambers_table.insertRow(r)
             for c, column in enumerate(columns):
                 self.chambers_table.setItem(r, c, _fixed_item(_cell(row.get(column))))
+            if plates:
+                continue
             flagged = _cell(row.get("Chamber")) in excluded
             self.chambers_table.setItem(r, len(columns),
                                         _fixed_item("yes" if flagged else ""))
         self.chambers_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents)
+        ## A worm workbook with no starting counts has no Worms to show.
+        self.chambers_table.setColumnHidden(1, plates and not design.worm_counts)
         fit_rows(self.chambers_table)
         self.chambers_table.setVisible(bool(columns))
-        if design.chambers:
+        if design.chambers and plates:
+            total = sum(n for n in (_number(r.get("SampleSize"))
+                                    for r in design.chambers) if n is not None)
+            self.excluded.setText(
+                f"{len(design.chambers)} plates, {_cell(total)} worms set up."
+                if design.worm_counts else
+                f"{len(design.chambers)} plates. The Design sheet gives no starting "
+                f"counts, so each plate's N is the worms its censuses score.")
+        elif design.chambers:
             total = sum(n for n in (_number(r.get("SampleSize"))
                                     for r in design.chambers) if n is not None)
             flagged = ", ".join(_cell(c) for c in design.excluded)
@@ -782,6 +857,9 @@ class ConfigEditorWindow(QMainWindow):
         self.design = describe_folder(self._directory, config)
         self.design_view.show_design(self.design)
         self._show_dam_design()
+        ## A worm plate workbook starts as a worm's lifespan, named and noted
+        ## as its About sheet has it (ADR-0018).
+        self.about_form.model.defaults = about_defaults_for(self.design)
         self.about_form.load(config, self.design.declared)
         has_config = os.path.isfile(self.config_path)
         self.path_label.setToolTip(str(self.config_path))

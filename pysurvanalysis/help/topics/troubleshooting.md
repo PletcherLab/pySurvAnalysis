@@ -28,6 +28,12 @@ The member's `data/` exists, but the app is not allowed to list it. It will not 
 **`No input data file found in <name> (looked in data/ and the directory root).`**
 Shown by *Validate YAMLs* and in the Project Report when a member has a config but no data. Add the data file.
 
+**`No worm plate workbook (.xlsx) in <name>'s data/ folder yet.`**
+The same, for a member that reads worm data: its Project's **Data** is Worm plate workbook, or its own config says `input.format: worm`. Copy the experiment's workbook into its `data/`.
+
+**`<workbook>: the About sheet's Start Date, '11/302026', is not a date, so Day 0 is unknown: write it as m/d/yyyy, such as 11/30/2026.`**
+A worm plate workbook's ages are counted from its About sheet's Start Date and Start Time, and pySurv never guesses one. Correct the cell in the workbook and validate again. The same holds for the messages naming a row of its Data or Design sheet. See [Worm plate workbooks](help:worm-workbooks).
+
 **`No DAM monitor files (Monitor<N>.txt) in <name>'s data/ folder yet.`**
 The same, for a member that reads DAM data: its Project's **Data** is DAM monitor files, or its own config says `input.format: dam`. Copy the recording's `Monitor<N>.txt` files into its `data/`. If the member's data is a workbook after all, the Project's Data is wrong: choose **DLife workbook** in **Project design…**.
 
@@ -86,7 +92,7 @@ The file's bytes are not text in either encoding a config is read in, often a fi
 **`about.…`** (in Validate YAMLs, as a `warning —` line)
 Something odd in the recording's description. No analysis reads `about:`, so nothing needs fixing for a run. See [The about: section and pysurv-config](help:config-about).
 
-**`` `input.format` must be auto, excel, long, wide or dam (got '…'). ``** Fix the value in `input:`.
+**`` `input.format` must be auto, excel, long, wide, worm or dam (got '…'). ``** Fix the value in `input:`.
 
 **`` `input.activity.windows_hours` has [24, 12]: each window is [start, end] in hours from the start of the recording, start 0 or more and end after it. ``** / **`` `input.activity.bin_minutes` must be a number of minutes above 0 (it is 0). ``**
 A DAM recording's activity setting is one pySurv cannot use. Write each window as `[start, end]` hours with the end after the start, for example `windows_hours: [[0, 24], [24, 48]]`, and each bin as minutes above 0. Until it is fixed, the run measures activity with the default for that setting. See [Activity](help:analysis-activity).

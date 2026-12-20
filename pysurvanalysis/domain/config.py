@@ -65,31 +65,35 @@ DEFAULT_INPUT: dict[str, Any] = {
 
 #: What ``input.format`` may say. ``auto`` reads a workbook, a CSV or a DAM
 #: recording by what it is; ``dam`` is a folder of TriKinetics monitor files
-#: (ADR-0016).
-INPUT_FORMATS = ("auto", "excel", "long", "wide", "dam")
+#: (ADR-0016); ``worm`` a worm plate workbook (ADR-0018).
+INPUT_FORMATS = ("auto", "excel", "long", "wide", "dam", "worm")
 
 #: What a Project's data is, as its dialog offers it: key → label. Kept as the
 #: Project Default ``input.format``, so every member that states no format of
 #: its own reads its data that way (ADR-0016, amended 2026-12-19). DLife states
 #: nothing: ``auto`` reads a workbook (or a table), as every Project made
 #: before the choice did.
-DATA_SOURCES = {"dlife": "DLife workbook", "dam": "DAM monitor files"}
+#: A worm plate workbook (ADR-0018) is ``input.format: worm``.
+DATA_SOURCES = {"dlife": "DLife workbook", "dam": "DAM monitor files",
+                "worm": "Worm plate workbook"}
 
 
 def data_source(defaults: Any) -> str:
-    """``"dam"`` when Project Defaults read DAM monitor files, else ``"dlife"``."""
+    """``"dam"`` when Project Defaults read DAM monitor files, ``"worm"`` when
+    they read worm plate workbooks, else ``"dlife"``."""
     section = defaults.get("input") if isinstance(defaults, dict) else None
-    if isinstance(section, dict) and str(section.get("format")) == "dam":
-        return "dam"
+    if isinstance(section, dict) and str(section.get("format")) in DATA_SOURCES:
+        return str(section.get("format"))
     return "dlife"
 
 
 def with_data_source(defaults: Any, source: str) -> dict:
     """*defaults* stating *source*, and nothing else changed.
 
-    ``dam`` writes ``input.format: dam``. ``dlife`` takes a ``dam`` away and
-    leaves any other format as it was (a table's ``long``, say), so a Project
-    saved without touching the choice is written as it was read.
+    ``dam`` writes ``input.format: dam``, ``worm`` ``input.format: worm``.
+    ``dlife`` takes either away and leaves any other format as it was (a
+    table's ``long``, say), so a Project saved without touching the choice is
+    written as it was read.
     """
     if source not in DATA_SOURCES:
         raise ValueError(f"A Project's data is {' or '.join(DATA_SOURCES)} "
@@ -99,10 +103,34 @@ def with_data_source(defaults: Any, source: str) -> dict:
     if source == "dlife" and data_source(out) == "dlife":
         return out
     section = dict(section) if isinstance(section, dict) else {}
-    if source == "dam":
-        section["format"] = "dam"
+    if source != "dlife":
+        section["format"] = source
     else:
         section.pop("format", None)
+    if section:
+        out["input"] = section
+    else:
+        out.pop("input", None)
+    return out
+
+
+def with_other_deaths(defaults: Any, setting: str) -> dict:
+    """*defaults* counting a worm plate workbook's OtherDead worms as
+    *setting* says (ADR-0018): ``censored`` writes ``input.other_deaths:
+    censored``; ``death``, the default, writes nothing, and takes away a
+    ``censored`` there was."""
+    from .. import worm
+
+    if setting not in worm.OTHER_DEATHS:
+        raise ValueError(f"OtherDead worms are {' or '.join(worm.OTHER_DEATHS)} "
+                         f"(got {setting!r}).")
+    out = dict(defaults) if isinstance(defaults, dict) else {}
+    section = out.get("input")
+    section = dict(section) if isinstance(section, dict) else {}
+    if setting == worm.DEFAULT_OTHER_DEATHS:
+        section.pop(worm.OTHER_DEATHS_KEY, None)
+    else:
+        section[worm.OTHER_DEATHS_KEY] = setting
     if section:
         out["input"] = section
     else:
@@ -654,7 +682,8 @@ def validate_config(config: dict) -> list[str]:
     fmt = input_options(config).get("format", "auto")
     if fmt not in INPUT_FORMATS:
         problems.append(
-            f"`input.format` must be auto, excel, long, wide or dam (got {fmt!r})."
+            f"`input.format` must be auto, excel, long, wide, worm or dam "
+            f"(got {fmt!r})."
         )
     problems.extend(validate_input_block(config))
     from .. import dam
@@ -664,6 +693,10 @@ def validate_config(config: dict) -> list[str]:
     from .. import activity
 
     problems.extend(activity.problems(input_options(config).get(activity.ACTIVITY_KEY)))
+    from .. import worm
+
+    problems.extend(worm.other_deaths_problems(
+        input_options(config).get(worm.OTHER_DEATHS_KEY)))
     section = config.get("exclusions")
     if section is not None and not isinstance(section, dict):
         problems.append("`exclusions:` must be a mapping, e.g. `{group: default}`.")

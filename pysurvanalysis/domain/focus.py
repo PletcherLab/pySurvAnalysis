@@ -176,10 +176,11 @@ def discover_design(path: str | Path, input_options: dict | None = None) -> Disc
     A DLife workbook is read from its **Design sheet alone** — one row per
     chamber — which is what keeps the Batch Preflight's Blocked-Focus check
     affordable across every member of every Project. A DAM recording is read
-    from its design file alone (ADR-0016), one row per tube. A CSV has no
-    separate design, so it is loaded.
+    from its design file alone (ADR-0016), one row per tube, and a worm plate
+    workbook from its Design sheet, one row per plate (ADR-0018). A CSV has
+    no separate design, so it is loaded.
     """
-    from .. import dam, data_loader
+    from .. import dam, data_loader, worm
 
     p = Path(path)
     opts = dict(input_options or {})
@@ -193,6 +194,15 @@ def discover_design(path: str | Path, input_options: dict | None = None) -> Disc
         key = None
     if key is not None and key in _DESIGN_CACHE:
         return _DESIGN_CACHE[key]
+
+    if worm.is_workbook(p):
+        ## A worm plate workbook's Design sheet: one row per plate (ADR-0018).
+        design = worm.read_design(p)
+        found = design_from_frame(design.frame, design.factor_names,
+                                  chamber_col="Plate")
+        if key is not None:
+            _DESIGN_CACHE[key] = found
+        return found
 
     if p.suffix.lower() == ".xlsx":
         design, factors = data_loader.load_design(p)
@@ -1208,6 +1218,9 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
     ``activity``
         a DAM recording's activity windows and bins (ADR-0017); a summary
         that records none was written before activity was measured;
+    ``worm``
+        a worm plate workbook's ``other_deaths``: OtherDead worms counted as
+        deaths or censored (ADR-0018);
     ``omit``
         ``{"analyses": [...], "plots": [...]}`` — what the run left out.
     """
@@ -1267,6 +1280,16 @@ def out_of_date_reasons(focus: Focus, payload: dict, exclusion_group: str | None
             _detection(then_found) != _detection(now_found):
         reasons.append(f"deaths were found with {_describe_detection(then_found)}, "
                        f"config now asks for {_describe_detection(now_found)}")
+
+    then_worm, now_worm = payload.get("worm"), current.get("worm")
+    if isinstance(then_worm, dict) and isinstance(now_worm, dict):
+        from .. import worm
+
+        then_other = worm.other_deaths_setting(then_worm.get(worm.OTHER_DEATHS_KEY))
+        now_other = worm.other_deaths_setting(now_worm.get(worm.OTHER_DEATHS_KEY))
+        if then_other != now_other:
+            reasons.append(f"OtherDead worms were {worm.describe_other_deaths(then_other)}, "
+                           f"config now has them {worm.describe_other_deaths(now_other)}")
 
     now_activity = current.get("activity")
     if isinstance(now_activity, dict):

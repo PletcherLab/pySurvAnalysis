@@ -1,8 +1,8 @@
 # Input data formats
 
-pySurv reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. It also reads a **DAM recording**, a folder of TriKinetics activity monitor files whose flies' deaths it finds from their movement: see [DAM activity monitor recordings](help:dam-recordings). Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
+pySurv reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. It also reads a **DAM recording**, a folder of TriKinetics activity monitor files whose flies' deaths it finds from their movement: see [DAM activity monitor recordings](help:dam-recordings). And it reads a **worm plate workbook**, the lab's template for *C. elegans* lifespans, whose plates are censused by date and time: see [Worm plate workbooks](help:worm-workbooks). Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
 
-The file type is decided by its extension. For a workbook, `input.format` in `survival_config.yaml` makes no difference. For a CSV/TSV, `input.format` chooses between long and wide (see [The input: section](help:config-input)).
+The file type is decided by its extension, and a workbook's kind by its sheets: one with `Design` and `Data` sheets (and no `RawData`) is a worm plate workbook, any other a DLife workbook. For a workbook, `input.format` in `survival_config.yaml` makes no difference, except that `worm` refuses one that is not a worm plate workbook. For a CSV/TSV, `input.format` chooses between long and wide (see [The input: section](help:config-input)).
 
 ## Where the data file lives
 
@@ -119,6 +119,7 @@ Individual-level CSV data has no chamber identities (the chamber column reads `N
 | `A wide-format CSV needs input.col_mapping, or input.factor_levels (each factor's levels, matched against the column names).` | Give one of the two. |
 | `Could not infer complete wide mapping from column names. Mapped N columns, expected M. Provide explicit col_mapping.` | With `factor_levels`, some column names do not name one level of each factor plus an outcome, or a combination lacks its death or censored column. Rename the columns or give `col_mapping`. |
 | `Unsupported file type: …` | Only `.xlsx`, `.csv` and `.tsv` are read. |
+| `…: the About sheet's Start Date, '…', is not a date, so Day 0 is unknown: write it as m/d/yyyy, such as 11/30/2026.` | A worm plate workbook's Day 0 cannot be read. Correct the Start Date. See [Worm plate workbooks](help:worm-workbooks). |
 
 ## Pitfalls
 
@@ -130,6 +131,7 @@ Individual-level CSV data has no chamber identities (the chamber column reads `N
 
 - [The input: section](help:config-input)
 - [Censoring policy](help:censoring)
+- [Worm plate workbooks](help:worm-workbooks)
 - [Defined Plots](help:defined-plots)
 - [Exclusion Groups](help:exclusions)
 - [survival_config.yaml reference](help:config-experiment)

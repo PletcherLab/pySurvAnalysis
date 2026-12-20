@@ -32,6 +32,11 @@ Supported input formats
 their ``dam_design.csv``, one fly per tube, each fly's death found from its
 movement. Read by :mod:`pysurvanalysis.dam` (ADR-0016).
 
+**A worm plate workbook (.xlsx)** — *C. elegans* plates censused by date and
+time: About, Design and Data sheets, ages counted from the About sheet's
+Day 0. Recognised by its sheets, and read by :mod:`pysurvanalysis.worm`
+(ADR-0018).
+
 Output
 ------
 All loaders return a tuple ``(individual_df, factor_names)`` where
@@ -162,6 +167,17 @@ def load_defined_plots(path: Union[str, Path]) -> list[tuple[str, list[str]]]:
         return plots
     except Exception:
         return []
+
+
+def validate_workbook(path: Union[str, Path]) -> list[str]:
+    """Problems that stop *path* being read as a lifespan workbook: a worm
+    plate workbook's (ADR-0018) when it is one, else a DLife workbook's.
+    Empty = fine."""
+    from . import worm
+
+    if worm.is_workbook(path):
+        return worm.problems(path)
+    return validate_dlife_workbook(path)
 
 
 def validate_dlife_workbook(path: Union[str, Path]) -> list[str]:
@@ -641,11 +657,13 @@ def load_experiment(
     factor_levels: dict[str, list] | None = None,
     time_unit: str | None = None,
     detection: dict | None = None,
+    other_deaths: str | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
     """High-level loader: returns (individual_data, factor_names).
 
     Routes to the correct loader based on file extension — or, for a folder
-    of ``Monitor<N>.txt`` files, to the DAM reader (:mod:`pysurvanalysis.dam`).
+    of ``Monitor<N>.txt`` files, to the DAM reader (:mod:`pysurvanalysis.dam`),
+    and for a worm plate workbook to :mod:`pysurvanalysis.worm`.
 
     Parameters
     ----------
@@ -671,15 +689,24 @@ def load_experiment(
         never converted.
     detection : DAM only.  ``input.death_detection``: the window and
         threshold a fly's death is found by (:func:`dam.detection_settings`).
+    other_deaths : worm plate workbook only.  ``input.other_deaths``:
+        ``death`` (the default) or ``censored``, what its OtherDead worms are.
     """
     path = Path(path)
     ext = path.suffix.lower()
 
-    from . import dam
+    from . import dam, worm
 
     if dam.is_recording(path):
         return dam.load(path, time_unit=time_unit,
                         excluded_chambers=excluded_chambers, detection=detection)
+
+    if worm.is_workbook(path):
+        ## Its ages are hours from Day 0, converted as a DLife workbook's are.
+        return worm.load(path, time_unit=time_unit,
+                         excluded_chambers=excluded_chambers,
+                         other_deaths=other_deaths,
+                         assume_censored=assume_censored)
 
     if ext == ".xlsx":
         design, factors = load_design(path)

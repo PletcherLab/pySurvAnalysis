@@ -32,7 +32,7 @@ from pathlib import Path
 from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
 from labkit.handover import take_person, titled
 
-from .. import APP_NAME
+from .. import APP_NAME, worm
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -873,6 +873,26 @@ class HubWindow(QMainWindow):
         apply_btn.clicked.connect(self._action_set_exclusion_group)
         card.add_body(apply_btn)
 
+        ## A worm plate workbook's OtherDead worms: deaths or censored
+        ## (ADR-0018). Shown only when the data is one.
+        self._other_deaths_row = QWidget()
+        orow = QHBoxLayout(self._other_deaths_row)
+        orow.setContentsMargins(0, 0, 0, 0)
+        orow.addWidget(QLabel("Other deaths:"))
+        self._other_deaths_combo = QComboBox()
+        for key, label in worm.OTHER_DEATHS.items():
+            self._other_deaths_combo.addItem(label, key)
+        self._other_deaths_combo.setToolTip(
+            "What this experiment's OtherDead worms are (bagged, ruptured, "
+            "crawled off): counted as deaths, the default, or censored at the "
+            "census they were found at. Written to survival_config.yaml as "
+            "input.other_deaths; a change marks the results Out of Date.")
+        self._other_deaths_combo.activated.connect(self._action_set_other_deaths)
+        orow.addWidget(self._other_deaths_combo, 1)
+        orow.addWidget(HelpButton("worm-workbooks"))
+        self._other_deaths_row.setVisible(False)
+        card.add_body(self._other_deaths_row)
+
         viewer = ActionButton("Chamber QC viewer…", Category.QC, icon_name="chamber")
         viewer.clicked.connect(self._action_open_qc_viewer)
         card.add_body(with_help(viewer, "qc-viewer"))
@@ -1334,9 +1354,10 @@ class HubWindow(QMainWindow):
         project = self._project
         members = project.members()
         pending = project.unconfigured_dirs()
-        ## DAM is named; DLife, every Project's data before the choice, is not.
-        data = (f" · {cfgmod.DATA_SOURCES['dam']}"
-                if project.data_source == "dam" else "")
+        ## DAM and Worm are named; DLife, every Project's data before the
+        ## choice, is not.
+        data = (f" · {cfgmod.DATA_SOURCES[project.data_source]}"
+                if project.data_source != "dlife" else "")
         parts = [f"<b>{project.name}</b> · {project.type.label}{data} · "
                  f"{len(members)} member(s)"]
         if pending:
@@ -2001,7 +2022,39 @@ class HubWindow(QMainWindow):
                   if n not in names]
         self._scripts_combo.addItems(names)
 
+    def _refresh_other_deaths(self) -> None:
+        """Show Other deaths: for a worm plate workbook, set to what a run
+        would use; hide it for any other data."""
+        row = getattr(self, "_other_deaths_row", None)
+        if row is None:
+            return
+        shown = self._experiment is not None and self._experiment.reads_worm_workbook()
+        row.setVisible(shown)
+        if shown:
+            index = self._other_deaths_combo.findData(self._experiment.other_deaths())
+            self._other_deaths_combo.setCurrentIndex(max(index, 0))
+
+    def _action_set_other_deaths(self) -> None:
+        if self._experiment is None:
+            return
+        setting = self._other_deaths_combo.currentData()
+        if setting == self._experiment.other_deaths():
+            return
+        try:
+            self._experiment.set_other_deaths(setting)
+        except (ValueError, OSError) as exc:
+            self._warn(str(exc))
+            self._refresh_other_deaths()
+            return
+        self._reload_from_disk()
+        self._log.append_line(
+            f"OtherDead worms of {self._experiment.name}: "
+            f"{worm.describe_other_deaths(setting)} — written to "
+            f"{cfgmod.CONFIG_FILENAME} for every future run.")
+        self._refresh_all()
+
     def _refresh_exclusion_groups(self) -> None:
+        self._refresh_other_deaths()
         self._group_combo.clear()
         hint = getattr(self, "_group_hint", None)
         if self._experiment is None:

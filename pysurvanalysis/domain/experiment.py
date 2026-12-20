@@ -877,12 +877,40 @@ class SurvivalExperiment:
                     f"No DAM monitor files (Monitor<N>.txt) in "
                     f"{self.directory.name}'s data/ folder yet."
                 )
+            elif str(cfgmod.input_options(self.config).get("format")) == "worm":
+                problems.append(
+                    f"No worm plate workbook (.xlsx) in "
+                    f"{self.directory.name}'s data/ folder yet."
+                )
             else:
                 problems.append(
                     f"No input data file found in {self.directory.name} "
                     f"(looked in data/ and the directory root)."
                 )
+        else:
+            problems.extend(self._worm_problems())
         return problems
+
+    def _worm_problems(self) -> list[str]:
+        """What stops a worm plate workbook being read (ADR-0018): a Day 0
+        that is not a date, a row that cannot be read — said before a run,
+        never guessed. And a config naming ``worm`` for data that is not
+        one."""
+        from .. import worm
+
+        try:
+            path = self.data_file()
+        except ExperimentError:
+            return []
+        fmt = str(cfgmod.input_options(self.config).get("format"))
+        if worm.is_workbook(path):
+            return list(worm.problems(path))
+        if fmt == "worm":
+            return [f"`input.format: worm` (its own, or its Project's Data), but "
+                    f"{path.name} is not a worm plate workbook (About, Design and "
+                    f"Data sheets; Date, Plate and Dead columns in Data): put the "
+                    f"workbook in its data/ folder, or change the Data."]
+        return []
 
     # ── blocking ───────────────────────────────────────────────────────────
 
@@ -909,6 +937,54 @@ class SurvivalExperiment:
         populated = focusmod.labels_after_exclusion(
             focus, design, self.all_excluded_chambers())
         return focusmod.shape_of(focus, populated, activity=self.records_activity())
+
+    def reads_worm_workbook(self) -> bool:
+        """Whether the data is a worm plate workbook (ADR-0018), whose
+        OtherDead worms the run counts as :meth:`other_deaths` says."""
+        from .. import worm
+
+        try:
+            return worm.is_workbook(self.data_file())
+        except ExperimentError:
+            return False
+
+    def other_deaths(self) -> str:
+        """How a run counts this experiment's OtherDead worms: ``death`` or
+        ``censored`` — its own ``input.other_deaths`` over its Project's."""
+        from .. import worm
+
+        return worm.other_deaths_setting(
+            cfgmod.input_options(self.config).get(worm.OTHER_DEATHS_KEY))
+
+    def set_other_deaths(self, setting: str) -> None:
+        """Count this experiment's OtherDead worms as *setting* in every
+        future run: written to its own ``input.other_deaths``, or taken away
+        when it is what the Project Defaults already say, so a later change
+        to the Project still reaches it."""
+        from .. import worm
+
+        if setting not in worm.OTHER_DEATHS:
+            raise ValueError(f"OtherDead worms are {' or '.join(worm.OTHER_DEATHS)} "
+                             f"(got {setting!r}).")
+        self._require_config()
+        ## The file as it is now: writing the copy loaded earlier would undo
+        ## an edit made since.
+        config = cfgmod.load_config(self.directory)
+        project_input = self.defaults.get("input") if isinstance(
+            self.defaults.get("input"), dict) else {}
+        inherited = worm.other_deaths_setting(project_input.get(worm.OTHER_DEATHS_KEY))
+        section = config.get("input")
+        section = dict(section) if isinstance(section, dict) else {}
+        if setting == inherited:
+            section.pop(worm.OTHER_DEATHS_KEY, None)
+        else:
+            section[worm.OTHER_DEATHS_KEY] = setting
+        if section:
+            config["input"] = section
+        else:
+            config.pop("input", None)
+        cfgmod.save_config(self.directory, config)
+        self._reload_config()
 
     def records_activity(self) -> bool:
         """Whether the data record each fly's movement — a DAM recording —
@@ -945,6 +1021,12 @@ class SurvivalExperiment:
             raise ExperimentError(
                 f"{self.name}: `input.format: dam`, but {path.name} is a file, not "
                 f"a folder of DAM monitor files (Monitor<N>.txt).")
+        from .. import worm
+
+        if str(opts.get("format")) == "worm" and not worm.is_workbook(path):
+            raise ExperimentError(
+                f"{self.name}: `input.format: worm`, but {path.name} is not a worm "
+                f"plate workbook (About, Design and Data sheets).")
         excluded: set = set()
         if apply_exclusions:
             excluded = (set(self.excluded_chambers(strict=True))
@@ -953,7 +1035,7 @@ class SurvivalExperiment:
                 excluded |= set(data_loader.load_chamber_flags(path))
 
         fmt = str(opts.get("format", "auto"))
-        csv_format = "auto" if fmt in {"auto", "excel", "dam"} else fmt
+        csv_format = "auto" if fmt in {"auto", "excel", "dam", "worm"} else fmt
         data, factors = data_loader.load_experiment(
             path,
             assume_censored=self.type.resolve_assume_censored(self.config),
@@ -969,6 +1051,7 @@ class SurvivalExperiment:
             ## workbook's hours are converted as they load.
             time_unit=self.type.resolve_time_unit(self.config),
             detection=opts.get(DETECTION_KEY),
+            other_deaths=opts.get(worm.OTHER_DEATHS_KEY),
         )
         if focus is not None:
             data = focusmod.apply_focus(data, focus)
@@ -1098,6 +1181,14 @@ class SurvivalExperiment:
             ## And the activity measured by these (ADR-0017).
             current[activity.ACTIVITY_KEY] = activity.settings(
                 opts.get(activity.ACTIVITY_KEY))
+        from .. import worm
+
+        if worm.is_workbook(path):
+            ## Counting OtherDead as deaths or censoring them changes every
+            ## number (ADR-0018).
+            opts = cfgmod.input_options(self.config)
+            current["worm"] = {worm.OTHER_DEATHS_KEY: worm.other_deaths_setting(
+                opts.get(worm.OTHER_DEATHS_KEY))}
         return current
 
     def focus_status(self, focus: Focus, design=None,
