@@ -27,7 +27,11 @@ matplotlib.use("QtAgg")  # noqa: E402
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 
-from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from labkit.gui_env import (
+    run_event_loop,
+    sanitize_input_method_environment,
+    use_agg_matplotlib,
+)
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -891,7 +895,7 @@ def main() -> None:
     initial = sys.argv[1] if len(sys.argv) > 1 else None
     win = QcViewerWindow(initial)
     win.show()
-    sys.exit(app.exec())
+    raise SystemExit(run_event_loop(app))
 
 
 if __name__ == "__main__":

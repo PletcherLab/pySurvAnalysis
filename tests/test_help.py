@@ -138,3 +138,21 @@ def test_the_repository_guide_is_the_exported_manual():
 
     guide = (REPO_DOC / "user_guide.md").read_text(encoding="utf-8")
     assert guide.replace("\r\n", "\n") == manual_markdown()
+
+
+def test_the_question_mark_is_half_as_large_again(qapp):
+    """Scott asked for the ``?`` 50% larger (2026-12-20, the Lab Hub's
+    HELP_REFRESH_PLAN): 27 pixels, from pySurv's own 18."""
+    from labkit.ui import widgets
+    from pysurvanalysis.help.window import BUTTON_SIZE, HelpButton, with_help
+
+    assert BUTTON_SIZE == 27
+    button = HelpButton("overview")
+    assert (button.width(), button.height()) == (27, 27)
+    ## The card's ? and the one with_help puts beside a widget are the same.
+    from PyQt6.QtWidgets import QLabel
+
+    card = widgets.Card("Something")
+    assert (card.set_help("overview").width(), card.help_button.height()) == (27, 27)
+    row = with_help(QLabel("Something"), "overview")
+    assert [b.width() for b in row.findChildren(HelpButton)] == [27]

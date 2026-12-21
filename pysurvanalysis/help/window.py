@@ -5,7 +5,8 @@ every ``?`` turns to the page it names, so the manual keeps its place in Back an
 Forward. Importing this module makes pySurv's manual (:data:`.pages.MANUAL`) the app's,
 and makes pySurv's ``?`` the one a card's ``set_help`` puts in its title row.
 
-pySurv's ``?`` is 18 px, the size it has always been.
+pySurv's ``?`` is 27 px, half as large again as the 18 px it was (Scott asked for it,
+2026-12-20). pySurv gives its own size, so pyLabKit's default does not reach it.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from labkit.ui import widgets as _widgets
 from .pages import MANUAL
 
 #: The edge of pySurv's ``?``, in pixels.
-BUTTON_SIZE = 18
+BUTTON_SIZE = 27
 
 HelpWindow = _window.HelpWindow
 help_window = _window.help_window

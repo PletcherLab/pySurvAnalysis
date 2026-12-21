@@ -12,7 +12,7 @@ this package first, so the choices are in place before the first widget:
   ``?`` at the right of its title row;
 * its own setting, ``interactive_plots``, off until the user turns it on;
 * the plot dock's words (:data:`DOCK_LABELS`);
-* the card's ``?``, pySurv's 18 px help button, which :mod:`pysurvanalysis.help.window`
+* the card's ``?``, pySurv's 27 px help button, which :mod:`pysurvanalysis.help.window`
   registers with its manual.
 
 The app's identity (its name, badge, ``Psurv*`` object names and settings folder) is

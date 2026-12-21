@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from labkit.gui_env import sanitize_input_method_environment
+from labkit.gui_env import run_event_loop, sanitize_input_method_environment
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -1083,7 +1083,7 @@ def main(argv: list[str] | None = None) -> int:
     apply_saved_theme(app)
     window = ConfigEditorWindow(args[0] if args else None, person=person)
     window.show()
-    return app.exec()
+    return run_event_loop(app)
 
 
 if __name__ == "__main__":
