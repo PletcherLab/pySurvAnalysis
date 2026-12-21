@@ -29,7 +29,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from labkit.gui_env import (
+    run_event_loop,
+    sanitize_input_method_environment,
+    use_agg_matplotlib,
+)
 from labkit.handover import take_person, titled
 
 from .. import APP_NAME, worm
@@ -285,7 +289,11 @@ class HubWindow(QMainWindow):
             btn.setAutoRaise(True)
             btn.setToolTip(tooltip)
             btn.clicked.connect(slot)
-            self._plots.add_corner_widget(btn)
+            ## As the clear buttons are added: the row's height, so an icon alone
+            ## is as tall as a button with words, now that the row is no longer
+            ## squeezed to the tab bar's height (pyLabKit's PlotDock, HI1).
+            btn.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+            self._plots.add_corner_widget(btn, alignment=None)
             return btn
 
         self._btn_recent = corner_button(
@@ -3635,7 +3643,7 @@ def install_excepthook(window: HubWindow) -> None:
 
 
 def main() -> None:
-    app = QApplication(sys.argv)
+    app = QApplication.instance() or QApplication(sys.argv)
     configure_identity(app)
     apply_saved_theme(app)
     person, rest = take_person(sys.argv[1:])
@@ -3643,7 +3651,7 @@ def main() -> None:
     window = HubWindow(initial, person=person)
     install_excepthook(window)
     window.show()
-    sys.exit(app.exec())
+    raise SystemExit(run_event_loop(app))
 
 
 if __name__ == "__main__":

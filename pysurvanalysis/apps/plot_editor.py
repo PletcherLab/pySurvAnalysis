@@ -17,7 +17,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from labkit.gui_env import sanitize_input_method_environment, use_agg_matplotlib
+from labkit.gui_env import (
+    run_event_loop,
+    sanitize_input_method_environment,
+    use_agg_matplotlib,
+)
 
 ## Before Qt is imported, not after: the overrides are read when the
 ## platform plugin initialises.
@@ -1088,7 +1092,7 @@ class PlotEditorWindow(QMainWindow):
 
 
 def main() -> None:
-    app = QApplication(sys.argv)
+    app = QApplication.instance() or QApplication(sys.argv)
     configure_identity(app)
     apply_saved_theme(app)
     if len(sys.argv) < 2:
@@ -1100,7 +1104,7 @@ def main() -> None:
         directory, defaults=project.defaults if project else {}, project=project)
     window = PlotEditorWindow(experiment)
     window.show()
-    sys.exit(app.exec())
+    raise SystemExit(run_event_loop(app))
 
 
 if __name__ == "__main__":

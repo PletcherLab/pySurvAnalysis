@@ -25,7 +25,11 @@ since 2026-12-11, `across_experiments.py` (the Experiment as a factor,
 `labkit.ui.experiment_box` tick box, and its own sentences, since it pools and
 corrects nothing). Since 2026-12-20 `pyproject.toml` turns on the test setup's
 `delete_windows_left_behind` for every test (`usefixtures`), which replaced
-pySurv's own copy of it in `tests/conftest.py` (the Lab Hub's TW1).
+pySurv's own copy of it in `tests/conftest.py` (the Lab Hub's TW1), and every
+command that opens a window (`pysurv`, `pysurv-hub`, `pysurv-qc`, `pysurv-plots`,
+`pysurv-config`) runs its event loop through `labkit.gui_env.run_event_loop`,
+which deletes the windows left behind before Python ends, so closing one no
+longer ends in a segmentation fault (the Lab Hub's EX-surv).
 
 What is left below is what pySurv still copied or ported: code that is an
 app's own (its windows, reports, figures, scripts, domain), in a sibling's

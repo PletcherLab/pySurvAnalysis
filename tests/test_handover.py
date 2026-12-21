@@ -130,6 +130,9 @@ def started(qapp, monkeypatch):
     monkeypatch.setattr(module, "ConfigEditorWindow", Recorded)
     monkeypatch.setattr(module, "apply_saved_theme", lambda *args, **kwargs: None)
     monkeypatch.setattr(QApplication, "exec", lambda *args: 0)
+    ## The event loop alone: the windows it leaves are deleted when it ends
+    ## (test_exit_clean.py), and these tests look at the window afterwards.
+    monkeypatch.setattr(module, "run_event_loop", lambda app: app.exec())
     icon_before = qapp.windowIcon()
     windows: list = []
 
