@@ -628,8 +628,9 @@ class QcViewerWindow(QMainWindow):
             QMessageBox.information(
                 self, "No chambers",
                 "The loaded data does not have chamber-level information "
-                "(e.g. CSV inputs). The QC viewer only applies to Excel files "
-                "with a per-chamber Design sheet.",
+                "(e.g. CSV inputs). The QC viewer works on DLife workbooks "
+                "(one chamber per Design row), worm plate workbooks (one "
+                "chamber per plate) and DAM recordings (one per tube).",
             )
             return
 

@@ -601,15 +601,17 @@ class HubWindow(QMainWindow):
                                  icon_name="open")
         adopt_dir.setToolTip("Copy an experiment directory from OUTSIDE the "
                              "Project in (it needs a data/ folder with a "
-                             "DLife workbook) — the Project owns its members' "
-                             "data. A folder already inside the Project is "
-                             "'Initialize existing directory…'s job instead.")
+                             "DLife or worm plate workbook) — the Project owns "
+                             "its members' data. A folder already inside the "
+                             "Project is 'Initialize existing directory…'s job "
+                             "instead.")
         adopt_dir.clicked.connect(self._action_add_directory)
         adopt_file = ActionButton("Add experiment…", Category.NEUTRAL,
                                   icon_name="excel")
-        adopt_file.setToolTip("Build a member around one DLife workbook: it is "
-                              "named after the file, the file lands in its "
-                              "data/, and a minimal config is written.")
+        adopt_file.setToolTip("Build a member around one DLife or worm plate "
+                              "workbook: it is named after the file, the file "
+                              "lands in its data/, and a minimal config is "
+                              "written.")
         adopt_file.clicked.connect(self._action_add_experiment)
         ## The third way in from outside (ADR-0013): the member folder is the
         ## Project's, the workbook stays where it is — a locked run, say —
@@ -618,10 +620,10 @@ class HubWindow(QMainWindow):
         reference = ActionButton("Reference data file…", Category.NEUTRAL,
                                  icon_name="excel")
         reference.setToolTip(
-            "Make a member that reads one DLife workbook where it lies, "
-            "outside the Project: nothing is copied or moved. The member "
-            "folder is named after the file, and its minimal config names "
-            "the workbook with a relative data_file:. Everything the "
+            "Make a member that reads one DLife or worm plate workbook where "
+            "it lies, outside the Project: nothing is copied or moved. The "
+            "member folder is named after the file, and its minimal config "
+            "names the workbook with a relative data_file:. Everything the "
             "analysis writes stays in the member folder.")
         reference.clicked.connect(self._action_reference_data_file)
         for i, btn in enumerate((adopt_dir, adopt_file)):
@@ -664,10 +666,10 @@ class HubWindow(QMainWindow):
         plots_btn = ActionButton("Plot editor…", Category.NEUTRAL,
                                  icon_name="plot")
         plots_btn.setToolTip(
-            "Author Publication Figures: a member's Specs, and the Project's "
-            "shared Styles. Opens on the member selected in the table above "
-            "(or the loaded one); with several to choose from and none "
-            "picked, it asks which.")
+            "Author Publication Figures: the Project's Specs and its shared "
+            "Styles, drawn from one member's results. Opens on the member "
+            "selected in the table above (or the loaded one); with several "
+            "to choose from and none picked, it asks which.")
         plots_btn.clicked.connect(self._action_open_plot_editor)
         ## The one statistic across experiments (ADR-0001 as amended
         ## 2026-12-11): enabled only when the Project turns it on in Project
@@ -3216,8 +3218,9 @@ class HubWindow(QMainWindow):
             self._warn("Create or select a Project first.")
             return
         path, _filter = QFileDialog.getOpenFileName(
-            self, "Add a DLife survival workbook", str(self._project.directory),
-            "DLife workbook (*.xlsx)")
+            self, "Add a DLife or worm plate workbook",
+            str(self._project.directory),
+            "DLife or worm plate workbook (*.xlsx)")
         if not path:
             return
         source = Path(path).resolve()
@@ -3241,8 +3244,9 @@ class HubWindow(QMainWindow):
             self._warn("Create or select a Project first.")
             return
         path, _filter = QFileDialog.getOpenFileName(
-            self, "Reference a DLife workbook where it is",
-            str(self._project.directory.parent), "DLife workbook (*.xlsx)")
+            self, "Reference a DLife or worm plate workbook where it is",
+            str(self._project.directory.parent),
+            "DLife or worm plate workbook (*.xlsx)")
         if not path:
             return
         try:
