@@ -522,6 +522,30 @@ def _follow_unit(spec: PlotSpec, unit: str | None) -> PlotSpec:
     return replace(spec, x_label=x_label, y_label=y_label)
 
 
+def _time_unit(experiment) -> str | None:
+    """The experiment's ``global.time_unit``; ``None`` when it names an
+    unknown unit, which Validate YAMLs names."""
+    try:
+        return experiment.type.resolve_time_unit(experiment.config)
+    except ValueError:
+        return None
+
+
+def following_unit(saved: dict[str, PlotSpec], experiment) -> dict[str, PlotSpec]:
+    """*saved*, each Spec's automatic ``Age (<unit>)`` label saying the
+    experiment's unit (:func:`_follow_unit`): what the Plot Editor shows,
+    what Render publication figures draws and what the report places. The
+    saved Specs are not changed."""
+    unit = _time_unit(experiment)
+    return {plot_id: _follow_unit(spec, unit) for plot_id, spec in saved.items()}
+
+
+def curated_specs(experiment) -> dict[str, PlotSpec]:
+    """The Specs curated for *experiment*'s container, as they are drawn:
+    :func:`adopt_legacy_member_specs`'s, following the unit."""
+    return following_unit(adopt_legacy_member_specs(experiment).plots, experiment)
+
+
 def fill_default_specs(saved: dict[str, PlotSpec], experiment,
                        focus=None) -> dict[str, PlotSpec]:
     """*saved*, plus a default Spec for every renderable plot in the Focus's
@@ -529,11 +553,7 @@ def fill_default_specs(saved: dict[str, PlotSpec], experiment,
     focus = focus_of(experiment, focus)
     time_label = experiment.type.resolve_time_label(experiment.config)
     factors = list(focus.varying_factors) if focus is not None else []
-    try:
-        unit = experiment.type.resolve_time_unit(experiment.config)
-    except ValueError:  # an unknown unit: Validate YAMLs names it
-        unit = None
-    out = {plot_id: _follow_unit(spec, unit) for plot_id, spec in saved.items()}
+    out = following_unit(saved, experiment)
     for plot_id in _offered_plot_ids(experiment, focus):
         plot_id = _SPEC_ALIASES.get(plot_id, plot_id)
         if plot_id not in PLOT_TYPES or plot_id in out:
@@ -1541,7 +1561,7 @@ def render_all(experiment, fmt: str = "svg", log=None, focus=None) -> list[Path]
     ## so the EDITOR can offer every figure; rendering those defaults headless
     ## would produce a dozen figures nobody curated, and "render" would stop
     ## meaning "render my figures".
-    specs = adopt_legacy_member_specs(experiment).plots
+    specs = curated_specs(experiment)
     if not specs:
         emit(f"{experiment.name}: nothing curated in plot_specs.yaml — "
              f"no figures rendered. Curate them in the Plot Editor first.")

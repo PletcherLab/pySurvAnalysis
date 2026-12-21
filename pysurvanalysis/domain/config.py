@@ -51,7 +51,7 @@ OMIT_KINDS = ("analyses", "plots")
 NEVER_INHERITED = ("focuses", "data_file", about_mod.ABOUT_KEY)
 
 DEFAULT_INPUT: dict[str, Any] = {
-    "format": "auto",          # auto | excel | long | wide | dam
+    "format": "auto",          # auto | excel | long | wide | dam | worm
     "time_col": "Age",
     "event_col": "Event",
     "factor_cols": None,

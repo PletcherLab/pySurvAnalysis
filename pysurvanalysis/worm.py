@@ -61,6 +61,10 @@ FORMAT = "worm"
 OTHER_DEATHS_KEY = "other_deaths"
 OTHER_DEATHS = {"death": "Count as deaths", "censored": "Censor them"}
 DEFAULT_OTHER_DEATHS = "death"
+#: ``frame.attrs`` key: the OtherDead worms scored after Day 0, by plate, on
+#: the plates not excluded. A Focus counts its own plates' from it
+#: (:func:`counted_over`), so its report and Run Summary name only those.
+OTHER_DEAD_BY_PLATE = "worm_other_dead_by_plate"
 
 #: The sheets, by the token their names reduce to (any capitals and spaces).
 _ABOUT, _DESIGN, _DATA, _DLIFE_RAW = "about", "design", "data", "rawdata"
@@ -626,6 +630,18 @@ def other_deaths_problems(value: Any) -> list[str]:
             f"{' or '.join(OTHER_DEATHS)} (got {value!r})."]
 
 
+def counted_over(record: dict, by_plate: dict, plates: Iterable[Any]) -> dict:
+    """*record* (``frame.attrs["worm"]``) with ``other_dead`` counted over
+    *plates* alone: the plates a Focus keeps. *by_plate* is
+    ``frame.attrs[OTHER_DEAD_BY_PLATE]``; a plate is matched by its text, as
+    a Focus may have turned the column's numbers into strings."""
+    wanted = {str(plate) for plate in plates}
+    counted = dict(record)
+    counted["other_dead"] = int(sum(n for plate, n in by_plate.items()
+                                    if str(plate) in wanted))
+    return counted
+
+
 def describe_other_deaths(setting: str) -> str:
     """How OtherDead worms were counted, in words for a log or a report."""
     return ("counted as deaths" if other_deaths_setting(setting) == "death"
@@ -648,7 +664,8 @@ def load(path: str | Path, *, time_unit: str | None = None,
     plate's unscored worms at its last census when the Design gives starting
     counts. What a person should know is listed in
     ``frame.attrs["load_warnings"]``; Day 0 and the counting of OtherDead in
-    ``frame.attrs["worm"]``.
+    ``frame.attrs["worm"]``, and the OtherDead worms of each plate in
+    ``frame.attrs[OTHER_DEAD_BY_PLATE]``, for a Focus to count its own.
     """
     from . import time_units
     from .exclusions import normalize_chamber
@@ -673,6 +690,7 @@ def load(path: str | Path, *, time_unit: str | None = None,
     warnings: list[str] = []
     day_0_scored: list[str] = []
     other_total = 0
+    other_by_plate: dict[Any, int] = {}
     for plate, censuses in by_plate.items():
         if plate in excluded:
             continue
@@ -697,6 +715,7 @@ def load(path: str | Path, *, time_unit: str | None = None,
                     rows.append({"time": c.hours, "event": event, "chamber": plate,
                                  **factor_values})
             other_total += c.other
+            other_by_plate[plate] = other_by_plate.get(plate, 0) + c.other
         if not design.count_column:
             continue
         start = counts.get(plate)
@@ -738,6 +757,7 @@ def load(path: str | Path, *, time_unit: str | None = None,
     frame.attrs["worm"] = {"day_0": book.about.start.isoformat(timespec="minutes"),
                            "day_0_text": day_0_text(book.about),
                            OTHER_DEATHS_KEY: setting, "other_dead": other_total}
+    frame.attrs[OTHER_DEAD_BY_PLATE] = other_by_plate
     return frame, factors
 
 

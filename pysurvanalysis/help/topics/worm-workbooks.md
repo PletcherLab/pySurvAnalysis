@@ -48,7 +48,7 @@ input:
   other_deaths: censored   # or death, the default
 ```
 
-Changing it makes the results [Out of Date](help:focus-status). The run log, the Run Summary and the report's cover say how many OtherDead worms there were and how they were counted.
+Changing it makes the results [Out of Date](help:focus-status). The run log, the Run Summary and the report's cover say how many OtherDead worms there were and how they were counted. Each Focus counts only its own plates, so a Focus of one genotype names that genotype's OtherDead worms alone.
 
 ## A Project of worm experiments
 

@@ -55,7 +55,7 @@ The value must be `true` or `false`; [Validate YAMLs](help:validation) reports a
 
 ## How it shows in the results
 
-- **Report cover**: the "Censoring policy" line reads *unaccounted individuals censored* (on) or *unaccounted individuals ignored* (off). It is shown for every input, though the setting changes nothing for a DAM recording or a CSV. The cover also gives the total number and percentage censored, and for a worm plate workbook an "Other deaths" line saying how OtherDead worms were counted.
+- **Report cover**: the "Censoring policy" line reads *unaccounted individuals censored* (on) or *unaccounted individuals ignored* (off). It is shown for a DLife or worm plate workbook only: for a DAM recording or a CSV the setting changes nothing, so the line is left off. The cover also gives the total number and percentage censored, and for a worm plate workbook an "Other deaths" line saying how OtherDead worms were counted.
 - **Per-treatment summary**: `n_censored` and `pct_censored` for each treatment ([Summary statistics](help:survival-summary)).
 - **Run Summary**: `assume_censored` is recorded in `run_summary_<focus>.json`.
 - **Project Report**: when members of a Project use different policies, a Divergence Note says so, because the same raw counts give different survival estimates under the two policies.

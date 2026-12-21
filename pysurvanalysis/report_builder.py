@@ -222,9 +222,12 @@ def _cover(result, name: str) -> m.Cover:
     else:
         exclusion_text = "none"
     meta.append(("Exclusion group", exclusion_text))
-    meta.append(("Censoring policy",
-                 "unaccounted individuals censored" if result.assume_censored
-                 else "unaccounted individuals ignored"))
+    ## Only a workbook (DLife or worm) has individuals to account for: for a
+    ## DAM recording or a CSV the setting changes nothing, so it is not shown.
+    if Path(result.input_file).suffix.lower() == ".xlsx":
+        meta.append(("Censoring policy",
+                     "unaccounted individuals censored" if result.assume_censored
+                     else "unaccounted individuals ignored"))
     ## A worm plate workbook's Day 0 and its OtherDead worms (ADR-0018).
     worm_record = getattr(result, "worm", None)
     if worm_record:
@@ -404,7 +407,7 @@ def _section_figures(result) -> list:
     specs = None
     if experiment is not None:
         try:
-            specs = pubfigures.adopt_legacy_member_specs(experiment).plots
+            specs = pubfigures.curated_specs(experiment)
         except Exception:  # noqa: BLE001
             specs = None
 
