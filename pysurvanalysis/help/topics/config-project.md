@@ -5,7 +5,7 @@ A **Project** is a directory with a `project.yaml` at its root. Each immediate s
 ## In the app
 
 - **Create project…** and **Initialize existing directory…** (Project panel, Create/Load card) write a new `project.yaml`.
-- **Project design…** opens the same editor on the open Project. It has fields for the name, the question, **Treat each experiment as a factor** (`experiment_factor:`), the Experiment Type and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
+- **Project design…** opens the same editor on the open Project. It has fields for the name, the question, **Treat each experiment as a factor** (`experiment_factor:`), and, under *Project Defaults*, **Experiment type:**, **Data:** (**DLife workbook**, **DAM monitor files** or **Worm plate workbook**), **Other deaths:** (shown only for worm plate workbooks) and the `global:` defaults. Everything else in the file (scripts, other default sections, keys from a newer version) is carried through unchanged when you save.
 - **Validate YAMLs** checks `project.yaml` and every member's config.
 
 ## A complete example
@@ -63,13 +63,14 @@ The Project Report is written to `<project>/<directory name>_report.pdf` (and `.
 | `omit` | mapping | none | Merged per list (`analyses`, `plots`). See [The omit: section](help:config-omit). |
 | any other key | any | none | Inherited as a whole value when the member does not state the key. (Experiment Scripts are the exception: share them through `experiment_scripts:` above, not `defaults:`.) |
 | `focuses` | — | — | **Never inherited.** Validation warns and the key is ignored. |
+| `data_file` | — | — | **Never inherited**: it names one member's own file. Validation warns and the key is ignored. |
 | `factors` | — | — | **Legacy.** Validation warns. Members that inherit it become an `Interaction` Focus. |
 
 ## How inheritance works
 
 When a member is loaded, its `survival_config.yaml` is merged over `defaults:`:
 
-1. Start from every `defaults:` key except `focuses`.
+1. Start from every `defaults:` key except `focuses`, `data_file` and `about`, which describe one member and are never inherited.
 2. For each key the member states:
    - `global`, `input`, `exclusions` and `omit` (when both sides are mappings) are merged key by key. The member's value wins for each key it states.
    - Any other key replaces the default wholesale.
@@ -91,9 +92,11 @@ Members of one Project rarely share factors. An inherited Focus would be a Block
 |---|---|
 | `` project.yaml: `defaults: focuses:` is ignored — a member never inherits Focuses. Copy them into the members that share the design (the Focus window's Copy Focuses from…). `` | Remove `focuses:` from `defaults:` and copy Focuses into the members that need them. |
 | `` project.yaml: `defaults: factors:` predates Focuses. Members that inherit it become an `Interaction` Focus on their next analysis; remove it once each has been analysed. `` | Analyse each member once (so the Focus is written into its config), then delete `factors:` from `defaults:`. |
-| `project.yaml: Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.` | Fix or remove `defaults: experiment_type`. |
+| `` project.yaml: `defaults: data_file:` is ignored — it names one member's own file, so it belongs in that member's survival_config.yaml and is never inherited. `` | Move `data_file:` into the member that reads that file. |
+| `project.yaml: Unknown experiment_type '…'. Known types: standard_lifespan, starvation, or omit the key.` | Fix or remove `defaults: experiment_type`. |
 | `project.yaml: experiment_factor must be true or false, not '…'.` | Write `true` or `false`, or tick or untick **Treat each experiment as a factor** in **Project design…** and save. |
 | `<member> reads <file>, but the Project's data is DAM monitor files: put the member's Monitor<N>.txt files in its data/ folder, or make the Project's Data a DLife workbook (Project design…).` | The Project says DAM (`defaults: input: format: dam`) but this member holds a workbook or a table. Move the recording's monitor files in, or, if the Project is a DLife one, choose **Data: DLife workbook** in **Project design…** and save. |
+| `` <member>: `input.format: worm` (its own, or its Project's Data), but <file> is not a worm plate workbook … `` | The Project says worm plate workbooks (`defaults: input: format: worm`) but this member holds something else. Put its workbook in its `data/` folder, or change **Data:** in **Project design…**. |
 | `<member> is a <type> but the Project's type is <type>. Every Member Experiment must share the Project's Experiment Type …` | Make the member's `experiment_type` match, or remove it so it inherits. |
 
 ## See also

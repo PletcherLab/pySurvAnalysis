@@ -13,7 +13,7 @@ Open the Experiment tile and choose the **Plots** sub-tile. With no experiment l
 
 ## Which figures are listed
 
-The Standard Lifespan Plot Set, in order:
+The Plot Set of a Standard Lifespan, and of a Starvation, which shares it, in order:
 
 | Figure | Plot id | Needs |
 |---|---|---|
@@ -28,12 +28,12 @@ The Standard Lifespan Plot Set, in order:
 | Number at risk | `number_at_risk` | — |
 | Hazard-ratio forest | `hazard_ratio_forest` | a comparison; Pairwise hazard ratios ticked |
 | Log-log diagnostic | `log_log` | a comparison |
-| Faceted Kaplan-Meier | `km_faceted` | a figure crossing factors |
-| Lifespan interaction plot | `interaction_lifespan` | a figure crossing factors |
 | Activity raster | `activity_raster` | a DAM recording |
 | Activity over time | `activity_over_time` | a DAM recording |
 | Activity by treatment | `activity_by_treatment` | a DAM recording; Activity ticked |
 | Tube movement traces | `tube_traces` | a DAM recording |
+| Faceted Kaplan-Meier | `km_faceted` | a figure crossing factors |
+| Lifespan interaction plot | `interaction_lifespan` | a figure crossing factors |
 
 A figure's requirement decides how it appears (see [Focus Shape](help:focus-shape)):
 
@@ -44,7 +44,7 @@ A figure's requirement decides how it appears (see [Focus Shape](help:focus-shap
 ## What Generate plots does, and does not do
 
 - It loads the Active Focus's slice, with exclusions applied, and computes the lifetables afresh.
-- If the forest is ticked (and Pairwise hazard ratios is ticked), it computes the pairwise hazard ratios. It computes no other statistic.
+- If the forest is ticked (and Pairwise hazard ratios is ticked), it computes the pairwise hazard ratios. For a DAM recording it reads each tube's movement record, and if **Activity by treatment** is ticked (and **Activity** is ticked on the Analyze panel) it works out each fly's activity in each window. It computes no other statistic.
 - It writes each figure to `analysis/<focus>/plots/<file>_<focus>.png` at 150 dpi, overwriting the earlier version. The file names are listed on each figure's page.
 - It does **not** rewrite the statistics, the report or the Run Summary. They stay as the last **Run analysis** left them. To get new figures into the report, run the analysis again.
 - It also draws the workbook's [Defined Plots](help:defined-plots) that are about the Active Focus, each in its own tab titled `Defined Plot — <name> — <Focus name>`, exactly as a full run does.
@@ -65,7 +65,7 @@ If one figure fails to draw, it is recorded as Not Applicable ("could not be dra
 ## How the figures look
 
 - Treatments are drawn in the **Focus's order**, labelled with its **display names**, in its **colours**: the same order, names and per-curve colours the Publication Figures use. A treatment the Focus gives no colour takes a fixed colour cycle by its position in the Focus's order, so it keeps one colour across every analysis figure of the Focus. (A Publication Figure's fallback is its Style's own cycle instead.)
-- The time axis carries your configured time label (`global: time_label`, or `Age (<time_unit>)`).
+- The time axis carries your configured time label (`global: time_label`, or `Age (<time_unit>)`). The automatic label follows the unit: a Standard Lifespan is drawn in days and a [Starvation](help:experiment-types) in hours unless `global: time_unit` says otherwise, and a label such as `Age (days)` left in the config becomes `Age (hours)` once the unit is hours.
 
 ## See also
 

@@ -4,8 +4,8 @@ This page collects the messages pySurv shows, grouped by where you meet them, ea
 
 ## Finding the data file
 
-**`<name>: no .xlsx/.csv/.tsv found in <folder> or its data/ subdirectory.`**
-The experiment folder has no data file. Put the workbook or CSV in the folder's `data/` subfolder or at its root. (Excel lock files starting `~$`, the `._` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are ignored.)
+**`<name>: no .xlsx/.csv/.tsv found in <folder> or its data/ subdirectory, nor DAM monitor files (Monitor<N>.txt).`**
+The experiment folder has no data file. Put the workbook or CSV (or a DAM recording's monitor files) in the folder's `data/` subfolder or at its root. (Excel lock files starting `~$`, the `._` files a Mac leaves beside a workbook on a shared drive, and `remove_chambers.csv` are ignored.)
 
 **`<name>: 2 data files in data (a.xlsx, b.xlsx). Name one with` `data_file:` `in survival_config.yaml.`**
 More than one candidate file was found, and the app never guesses. Add `data_file: data/a.xlsx` to the config, or move the extra file out. `data/` is searched before the folder root. The Batch preflight shows the same problem as "N data files in data/ (…) — which is the experiment?".
@@ -78,7 +78,7 @@ With assumed censoring on, survivors are `SampleSize` minus those scored; a blan
 **`N row(s) dropped: their time or event is blank or not a number.`** (log, report's Data quality section)
 Some CSV rows could not be read as an individual. Fix or delete them.
 
-**`Unsupported file type: '.xls'. Expected .xlsx, .csv, or .tsv.`**
+**`Unsupported file type: '.xls'. Expected .xlsx, .csv, or .tsv, or a folder of DAM monitor files (Monitor<N>.txt).`**
 Save the file in one of the supported formats.
 
 ## Configuration (Validate YAMLs)
@@ -99,7 +99,7 @@ A DAM recording's activity setting is one pySurv cannot use. Write each window a
 
 **`` `exclusions:` must be a mapping, e.g. `{group: default}`. ``** Write `exclusions: {group: <name>}`.
 
-**`Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.`** Remove the key or correct it. A config with no `experiment_type` is a Standard Lifespan. See [Experiment Types](help:experiment-types).
+**`Unknown experiment_type '…'. Known types: standard_lifespan, starvation, or omit the key.`** Remove the key or correct it. A config with no `experiment_type` is a Standard Lifespan. See [Experiment Types](help:experiment-types).
 
 **`` `global.assume_censored` must be true or false. ``** / **`` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). ``** Fix the value in [the global: section](help:config-global).
 
@@ -126,7 +126,13 @@ Focuses belong to each member. Remove the block and use *Copy Focuses from…* i
 An old shared `factors:` block. Members that inherit it become an `Interaction` Focus on their next analysis. Remove it once each member has been analysed.
 
 **`<member> is a … but the Project's type is …`**
-Every member must share the Project's Experiment Type.
+Every member must share the Project's Experiment Type. A member that names no `experiment_type` follows the Project's, so the simplest fix is often to delete the member's own line.
+
+**`project.yaml:` `defaults: data_file:` `is ignored — …`**
+A `data_file:` names one member's own file, so it is never inherited. Move it into that member's `survival_config.yaml`.
+
+**`<member> reads <file>, but the Project's data is DAM monitor files: …`** / **`` <member>: `input.format: worm` (its own, or its Project's Data), but <file> is not a worm plate workbook … ``**
+The Project's **Data:** says one kind of data and this member holds another. Put the right data in the member's `data/`, or change **Data:** in **Project design…**. See [project.yaml and Project Defaults](help:config-project).
 
 ## Focuses
 
@@ -160,7 +166,7 @@ A Focus still names a factor or level the data file lacks (shown in red in the w
 **`analysis/<new>/ already exists; delete or adopt it before renaming '<old>' to '<new>'.`**
 A results folder of the new name is already on disk (often an orphan). Delete or adopt it from the Focus card, then rename again.
 
-**`An experiment needs at least one Focus.`** You tried to delete the last Focus.
+**`An experiment needs at least one Focus.`** (Focus window) / **`'<F>' is this experiment's only Focus, and an experiment needs at least one. Create another (New…) before deleting it.`** (**Delete…** on the Focus card) You tried to delete the last Focus.
 
 **`This workbook has no DefinedPlots sheet.`** *Import from DefinedPlots…* has nothing to import. See [Defined Plots](help:defined-plots).
 

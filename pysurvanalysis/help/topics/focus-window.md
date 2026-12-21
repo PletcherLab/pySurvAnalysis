@@ -17,7 +17,7 @@ Opening the window writes any *implicit* Focus into `survival_config.yaml` befor
 
 ## The layout
 
-The intro line at the top names the data file the factors come from. Below it the window is split in two:
+The intro line at the top names the data file the factors come from (for a DAM recording, its folder and design file, such as `data/dam_design.csv`). Below it the window is split in two:
 
 - **Left:** the list of this experiment's Focuses, with the buttons that add or remove them.
 - **Right:** the editor for the Focus selected in the list (its name, one box per discovered factor plus one per factor the data file lacks, the preview, and the treatment table).

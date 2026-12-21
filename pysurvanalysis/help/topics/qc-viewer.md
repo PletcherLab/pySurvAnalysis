@@ -2,11 +2,11 @@
 
 The Chamber QC viewer shows each chamber's survival curve, one tab per treatment, so you can spot chambers that behave unlike their siblings: a vial where everyone died in the first days, one that never lost anyone, a curve that falls off a cliff. You can click curves to mark chambers as excluded, then save the selection as a named **Exclusion Group**.
 
-It works for DLife workbooks and DAM recordings, where each tube is a chamber of one fly. A DAM recording is shown as each tube's movement traces rather than survival curves (see **DAM recordings: tube traces** below). It does not work for individual-level CSV data, which has no chambers.
+It works for DLife workbooks, worm plate workbooks, where each plate is a chamber (see [Worm plate workbooks](help:worm-workbooks)), and DAM recordings, where each tube is a chamber of one fly. A DAM recording is shown as each tube's movement traces rather than survival curves (see **DAM recordings: tube traces** below). It does not work for individual-level CSV data, which has no chambers.
 
 ## Opening it
 
-On the Hub, load an experiment, open **QC** under the Experiment tile, and click **Chamber QC viewer…**. The viewer opens on that experiment's directory, together with the Hub's Active Focus. It can also be pointed at another directory with **Pick project…** in its side panel. That button takes any Experiment Directory, not a Project.
+On the Hub, load an experiment, open **QC** under the Experiment tile, and click **Chamber QC viewer…**. The viewer (its window title is `pySurv — QC Viewer`) opens on that experiment's directory, together with the Hub's Active Focus. It can also be pointed at another directory with **Pick project…** in its side panel. That button takes any Experiment Directory, not a Project.
 
 ## The window
 

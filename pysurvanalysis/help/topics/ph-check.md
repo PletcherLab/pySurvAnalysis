@@ -6,7 +6,7 @@ Hazard ratios, the Cox model, and to a degree the log-rank test all rest on the 
 
 ### Where it is run
 
-The test is part of the [Cox factorial model](help:cox-factorial), so it runs whenever **Interaction analyses** is ticked on the Analyze panel and the Focus admits the [Factorial Battery](help:analysis-interaction) (two or more varying factors, fully crossed). It is not run for the pairwise hazard ratios, the log-rank tests, or one-factor Focuses.
+The test is part of the [Cox factorial model](help:cox-factorial), so it runs whenever **Interaction analyses** is ticked on the Analyze panel and the Focus admits the [Factorial Battery](help:analysis-interaction) (two or more varying factors, fully crossed). It is not run for the pairwise hazard ratios, the log-rank tests, or one-factor Focuses. In an Experiment Script, a `cox_interaction` step runs it too and writes the table to the log.
 
 ### What is computed
 

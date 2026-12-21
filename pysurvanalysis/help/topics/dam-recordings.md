@@ -30,7 +30,9 @@ The design belongs to the recording, not to pySurv's config, so any app that rea
 
 ## A Project of DAM recordings
 
-In **Create project…** (or **Initialize existing directory…**, or **Project design…** for a Project you have), choose **Data: DAM monitor files**. It is written as `input: {format: dam}` in the Project Defaults, so each new member reads its `data/` folder as a DAM recording without saying so itself, and a member with no files yet is told what is missing: `No DAM monitor files (Monitor<N>.txt) in <member>'s data/ folder yet.` Copy each recording's `Monitor<N>.txt` files into its member's `data/`, then make the design below. The Experiment Type is chosen apart from it: Starvation for a starvation assay, Standard Lifespan for a lifespan. See [Creating or editing a Project](help:project-create).
+In **Create project…** (or **Initialize existing directory…**, or **Project design…** for a Project you have), choose **Data: DAM monitor files**. It is written as `input: {format: dam}` in the Project Defaults, so each new member reads its `data/` folder as a DAM recording without saying so itself, and a member with no files yet is told what is missing: `No DAM monitor files (Monitor<N>.txt) in <member>'s data/ folder yet.` Copy each recording's `Monitor<N>.txt` files into its member's `data/`, then make the design below. The Experiment Type is chosen apart from it: Starvation for a starvation assay, Standard Lifespan for a lifespan. See [Creating and opening a Project](help:project-create).
+
+**Initialize existing directory…** proposes **DAM monitor files** only when every member that holds data holds DAM monitor files (following each member's `data_file:`), and **DLife workbook** for any mix. One analysis may hold DLife workbooks and DAM recordings together: that is a DLife Project, whose DAM members each state `input: {format: dam}` in their own config, as the lab's catalogue writes them. A DAM Project, the other way round, refuses a member that reads a workbook, and **Validate YAMLs** names it.
 
 ## Making the design
 
@@ -40,9 +42,8 @@ Open the folder in the About Editor (`pysurv-config`, or **Edit About…** in th
 
 To type it:
 
-
-1. **Factors and levels:** **Add factor**, then type its name and its levels, separated by commas, in the order they should be listed. Changing a level's name renames it in every tube that holds it.
-2. **Tubes:** choose a **Monitor**, set **Tubes** *from* and *to*, choose each factor's level beside them, and press **Assign**. **Empty** marks those tubes empty: no fly, so no levels. Each tube's levels can also be changed in its own row, where `—` is a level not chosen yet. The last column says what each tube holds: *no fly (empty)*, *a fly*, or a fly that still needs a level (*a fly: choose Diet*). **Save** refuses a design while any fly still needs one.
+1. **Factors and levels:** **Add factor**, then type its name and its levels, separated by commas, in the order they should be listed. Changing a level's name renames it in every tube that holds it. **Remove factor** takes the selected factor away, and its level from every tube.
+2. **Tubes:** choose a **Monitor:**, set **Tubes** *from* and *to*, choose each factor's level beside them, and press **Assign**. **Empty** marks those tubes empty: no fly, so no levels. Each tube's levels can also be changed in its own row, where `—` is a level not chosen yet. The last column, *Tube holds*, says what each tube holds: *no fly (empty)*, *a fly*, or a fly that still needs a level (*a fly: choose Diet*). **Save** refuses a design while any fly still needs one.
 3. **Save** writes `dam_design.csv` beside the monitor files, and the `about:` section if you changed it.
 
 The About tab's factor rows follow the design as you type it. A design file that cannot be read is said on the tab and is never overwritten. Fix it by hand, or delete it to type the design again.

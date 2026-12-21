@@ -23,7 +23,7 @@ Each checkbox has a **?** button that opens that analysis's help page.
 | Interaction analyses | The Factorial Battery's models: the Cox factorial model and the RMST factorial model together | the Focus varies 2 or more factors |
 | Activity | Each fly's counts per hour while alive in each window of `input.activity`, compared across treatments by ANOVA, Kruskal-Wallis and pairwise Welch t-tests (see [Activity](help:analysis-activity)) | the data is a DAM recording |
 
-Analyses that the Focus is not offered get no checkbox. A quiet italic line under the button names them ("Not offered for Focus …"); hover over it to see why. For example, a one-factor Focus is never offered Interaction analyses, and a single-treatment Focus is offered no comparisons.
+Analyses that the Focus is not offered get no checkbox. A quiet italic line under the button names them ("Not offered for Focus …"); hover over it to see why. For example, a one-factor Focus is never offered Interaction analyses, and a single-treatment Focus is offered no comparisons. Activity is the exception: it follows the data rather than the Focus, so a DLife or worm plate workbook never shows it, and the line does not name it.
 
 A checkbox that is offered but **greyed out** means the analysis is relevant but the Focus's data cannot support it. Its tooltip gives the reason, for example an empty cell in the crossing of two factors. See [Not Applicable and Left Out](help:not-applicable).
 
@@ -45,11 +45,11 @@ omit:
     - gehan_wilcoxon
 ```
 
-The ids are `logrank_pairwise`, `logrank_omnibus`, `gehan_wilcoxon`, `hazard_ratios`, `parametric_aft` and `interaction`. Because the choice is stored in the config, every run of this experiment leaves the same analyses out: Run analysis in the Hub, an Experiment Script's `run_analysis` step, and a Batch Run alike. See [The omit: section](help:config-omit).
+The ids are `logrank_pairwise`, `logrank_omnibus`, `gehan_wilcoxon`, `hazard_ratios`, `parametric_aft`, `interaction` and, for a DAM recording, `activity`. Because the choice is stored in the config, every run of this experiment leaves the same analyses out: Run analysis in the Hub, an Experiment Script's `run_analysis` step, and a Batch Run alike. See [The omit: section](help:config-omit).
 
 An unticked analysis is **Left Out**. It is not computed, and the run records it in the log, in the Run Summary's `left_out` list, and in the report's Focus section under "Left out of this run". Left Out is your choice; Not Applicable is a property of the data.
 
-Unticking **Pairwise hazard ratios** also leaves out the hazard-ratio forest figure, because the forest is drawn from those hazard ratios. On the Plots panel its checkbox greys out and its tooltip says why.
+Unticking **Pairwise hazard ratios** also leaves out the hazard-ratio forest figure, because the forest is drawn from those hazard ratios. On the Plots panel its checkbox greys out and its tooltip says why. Unticking **Activity** does the same to the **Activity by treatment** figure.
 
 ## What Run analysis does
 
@@ -71,12 +71,12 @@ Everything goes into the Focus's own folder, and every file name ends with the F
 
 | Location | Contents |
 |---|---|
-| `analysis/<focus>/data_output/` | `lifetables_<focus>.csv`, `individual_data_<focus>.csv`, `summary_<focus>.csv`, `median_survival_<focus>.csv`, `mean_survival_<focus>.csv` |
-| `analysis/<focus>/statistics/` | `logrank_pairwise_<focus>.csv`, `gehan_wilcoxon_pairwise_<focus>.csv`, `hazard_ratios_<focus>.csv`, `survival_quantiles_<focus>.csv`, `lifespan_treatment_stats_<focus>.csv`, `lifespan_factor_stats_<focus>.csv`, `factorial_01_coefficients_<focus>.csv`, `factorial_01_ph_test_<focus>.csv`, `factorial_02_coefficients_<focus>.csv`, `parametric_aic_<focus>.csv` |
+| `analysis/<focus>/data_output/` | `lifetables_<focus>.csv`, `individual_data_<focus>.csv`, `summary_<focus>.csv`, `median_survival_<focus>.csv`, `mean_survival_<focus>.csv`; for a DAM recording's Activity, `activity_per_fly_<focus>.csv` and `activity_over_time_<focus>.csv` |
+| `analysis/<focus>/statistics/` | `logrank_pairwise_<focus>.csv`, `gehan_wilcoxon_pairwise_<focus>.csv`, `hazard_ratios_<focus>.csv`, `survival_quantiles_<focus>.csv`, `lifespan_treatment_stats_<focus>.csv`, `lifespan_factor_stats_<focus>.csv`, `factorial_01_coefficients_<focus>.csv`, `factorial_01_ph_test_<focus>.csv`, `factorial_02_coefficients_<focus>.csv`, `parametric_aic_<focus>.csv`; for Activity, `activity_summary_<focus>.csv`, `activity_tests_<focus>.csv` and `activity_pairwise_<focus>.csv` |
 | `analysis/<focus>/plots/` | the Plot Set figures |
 | `analysis/<focus>/` | `report_<focus>.md`, `<experiment>_report_<focus>.pdf`, `run_summary_<focus>.json` |
 
-A file appears only when its analysis ran and produced rows. When a later run leaves an analysis out, the pipeline deletes the stale comparison, parametric and factorial tables (and figures) an earlier run of the same Focus wrote, so the folder never shows an out-of-date table as if it were current.
+A file appears only when its analysis ran and produced rows. When a later run leaves an analysis out, the pipeline deletes the stale comparison, parametric, factorial and activity tables (and figures) an earlier run of the same Focus wrote, so the folder never shows an out-of-date table as if it were current.
 
 The omnibus log-rank result has no CSV of its own: it is stored in the Run Summary and shown in the report. The parametric AFT comparison is in `parametric_aic_<focus>.csv` and also in the Run Summary.
 

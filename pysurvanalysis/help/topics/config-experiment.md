@@ -9,13 +9,13 @@ Factors are **never declared** here. They are discovered from the data file (see
 The Hub writes most of this file for you:
 
 - **Create experiment…**, **Initialize existing directory…** and the *Experiment configs…* dialog scaffold it.
-- The QC panel's **Set active group** writes `exclusions:`.
+- The QC panel's **Set active group** writes `exclusions:`, and for a worm plate workbook its **Other deaths:** writes `input.other_deaths`.
 - The Focus window writes `focuses:`.
 - The Analyze and Plots checkboxes write `omit:`.
 - The Script Editor writes `scripts:`.
 - **pysurv-config** (the About Editor) writes `about:`, which describes the recording and is never read by an analysis. See [The about: section and pysurv-config](help:config-about).
 
-**Edit config…** in the Project panel's *Experiment configs…* dialog opens the member in pySurv's config editor, where its About is described. Each other section has its own window in the Hub (Focuses, scripts, exclusions, the Plots and Analyze boxes, and the Project design for `global:`). To change a key by hand, open the file in any text editor. Keys the app does not recognise are kept untouched when the app rewrites the file. The file is read as UTF-8 or, failing that, Windows-1252, and always saved as UTF-8.
+**Edit config…** in the Project panel's *Experiment configs…* dialog opens the member in pySurv's config editor (the same window as **Edit About…**), where its About is described and its design shown; a DAM recording's design is typed there. Each other section has its own window in the Hub (Focuses, scripts, exclusions, the Plots and Analyze boxes, and the Project design for `global:`). To change a key by hand, open the file in any text editor. Keys the app does not recognise are kept untouched when the app rewrites the file. The file is read as UTF-8 or, failing that, Windows-1252, and always saved as UTF-8.
 
 ## A complete example
 
@@ -28,7 +28,7 @@ global:
   assume_censored: true
   min_n_per_chamber: 5
 input:
-  format: auto                         # auto | excel | long | wide
+  format: auto                         # auto | excel | long | wide | dam | worm
   time_col: Age
   event_col: Event
   factor_cols: null
@@ -65,7 +65,7 @@ scripts:
 | `experiment_type` | string | `standard_lifespan` | The [Experiment Type](help:experiment-types): `standard_lifespan` or `starvation`. Omitted, empty, or a retired key (`interaction`, `custom`) all mean Standard Lifespan. Any other unknown value is an error. |
 | `data_file` | path | none | Names the data file, relative to the experiment directory. Overrides the search of `data/` and the root. Required when that search finds several files. May name a file outside the directory (see below). Never inherited from the Project Defaults. |
 | `global` | mapping | type defaults | Time unit, axis label, censoring policy, quality threshold. See [The global: section](help:config-global). |
-| `input` | mapping | see below | How to read a CSV/TSV. See [The input: section](help:config-input). |
+| `input` | mapping | see below | What the data is (`format`), how to read a CSV/TSV, and the settings of a DAM recording (`death_detection`, `activity`) or a worm plate workbook (`other_deaths`). See [The input: section](help:config-input). |
 | `exclusions` | mapping | none | `group: <name>` names the active [Exclusion Group](help:exclusions). Blank (`group: ''`) means no group; absent means no group unless the Project Defaults name one, which a member then inherits. |
 | `focuses` | mapping | `Unfiltered` | Named Focuses (below). |
 | `omit` | mapping | nothing left out | Analyses and figures every run leaves out. See [The omit: section](help:config-omit). |
@@ -127,7 +127,7 @@ A list of saved step lists, each with `name`, optional `notes` and `steps` (each
 
 ## Members and Project Defaults
 
-For a Member Experiment, this file is merged with the Project's `defaults:` before use. Anything the member states wins. `global`, `input`, `exclusions` and `omit` merge key by key, so a member can override one setting without restating the whole section. `focuses` and `data_file` are never inherited. A member scaffolded by the app is deliberately minimal (often just `experiment_type` and `scripts`), so later edits to the Project Defaults keep reaching it. See [project.yaml and Project Defaults](help:config-project).
+For a Member Experiment, this file is merged with the Project's `defaults:` before use. Anything the member states wins. `global`, `input`, `exclusions` and `omit` merge key by key, so a member can override one setting without restating the whole section. `focuses`, `data_file` and `about` are never inherited. A member scaffolded by the app is deliberately minimal (often just `experiment_type` and `scripts`), so later edits to the Project Defaults keep reaching it. See [project.yaml and Project Defaults](help:config-project).
 
 ## Checking the file
 

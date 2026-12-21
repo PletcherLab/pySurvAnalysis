@@ -56,7 +56,7 @@ The life table is saved as `analysis/<focus>/data_output/lifetables_<focus>.csv`
 | Column | Meaning |
 |---|---|
 | `treatment` | Treatment label (levels of the Focus's varying factors joined with `/`) |
-| `time` | A distinct death or censoring time, in the data's time unit |
+| `time` | A distinct death or censoring time, in the run's time unit (`global.time_unit`: days for a Standard Lifespan, hours for a Starvation, unless the config says otherwise) |
 | `n_at_risk` | Number at risk at this time (before its deaths and censorings are removed) |
 | `n_deaths` | Deaths at this time |
 | `n_censored` | Individuals censored at this time |
@@ -81,7 +81,7 @@ The same folder holds `individual_data_<focus>.csv`, the one-row-per-individual 
 
 ## Pitfalls
 
-- **Census data has coarse time.** With census-scored chambers, many deaths share each census time, so the table has one row per census age, and the KM curve drops in steps at those ages.
+- **Census data has coarse time.** With census-scored chambers (a DLife workbook, or a worm plate workbook's plates), many deaths share each census time, so the table has one row per census age, and the KM curve drops in steps at those ages. A DAM recording's deaths are found at the reading where a fly stops moving, so its times are much finer.
 - **The tail is noisy.** Late in the experiment few individuals are at risk, so `qx` and `hx` jump about and the confidence band is wide. The log-log band stays inside 0…1 but becomes lopsided there, wider on the side away from the boundary.
 - **Censoring at the end.** With assumed censoring on, individuals unaccounted for are censored at their chamber's last census. The KM curve then stays above zero at the end of the experiment, and the band does not close.
 - **Pooling.** Chambers are pooled within a treatment; the life table does not model chamber-to-chamber variation. Use the [Chamber QC viewer](help:qc-viewer) to look for outlying chambers.

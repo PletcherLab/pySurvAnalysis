@@ -28,6 +28,8 @@ A config with no `focuses:` block shows one Focus, `Unfiltered`. The Focus you p
   - **Delete Focus, keep results** leaves the folder on disk as [Orphaned Results](help:focus-status), which you can adopt into another Focus or delete later.
   - **Cancel** changes nothing.
 
+  A Focus with no results yet is deleted after one question: **Delete Focus** or **Cancel**.
+
   The first remaining Focus becomes the Active Focus, and the log records what was deleted. The button is off when the experiment has only one Focus, because an experiment needs at least one. Create another with **New…** first.
 
 In the Focus window, nothing is written until you click **Save**. After a save, the Focus that was selected there becomes the Active Focus. If the data file cannot be read, the window does not open and a message says why.

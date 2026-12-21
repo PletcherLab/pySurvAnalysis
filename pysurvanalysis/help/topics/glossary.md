@@ -14,7 +14,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **AI Narrative** – An optional AI-written summary attached to the Project Report: one paragraph per Focus from that Focus's own numbers, plus a qualitative "across Focuses" paragraph. It only summarises the pipeline's results, never performs its own analysis, and goes out of use when the analysis is re-run. → [The AI narrative](help:ai-narrative)
 
-**Analysis Hub** – The main window. A ribbon of three tiles (Batch · Project · Experiment) with a status readout, panels that open under the tiles, and an output area below. The Experiment tile holds the Focus selector and five sub-tiles: QC, Analyze, Plots, Scripts and AI. → [The Analysis Hub](help:hub)
+**Analysis Hub** – The main window. A ribbon of three tiles (Batch · Project · Experiment) with a status readout, panels that open under the tiles, and an output area below. The Experiment tile's panel holds the Focus selector and five sub-tiles: QC, Analyze, Plots, Scripts and AI. → [The Analysis Hub](help:hub)
 
 **Analysis Set** – The optional analyses a run can perform: log-rank pairwise, log-rank omnibus, Gehan-Wilcoxon pairwise, pairwise hazard ratios, parametric AFT models, and the interaction analyses. It excludes any that the Focus is not offered. The survivorship core (life tables, summaries, median and mean survival) is not part of it and always runs. → [The Analyze panel and Run analysis](help:analyze-panel)
 
@@ -30,7 +30,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Batch Project** – One Project a Batch Run can target, identified by its path relative to the Batch folder (for example `Sept2026/ProjA`). → [Batch runs](help:batch-panel)
 
-**Batch Run** – One execution of a Project Script in every checked Project of a Batch. Each Project's failures are logged and the run continues with the next Project. → [Batch runs](help:batch-panel)
+**Batch Run** – One execution of a Project Script in every checked Project of a Batch. Each Project's failures are logged and the run continues with the next Project; a Project in which any member failed counts as failed, and the run then ends with a `✘` line naming them. → [Batch runs](help:batch-panel)
 
 **`batch` script** – The Project Script every new `project.yaml` is given. A Batch Run executes it in each Project unless another script is chosen. → [Batch runs](help:batch-panel)
 
@@ -45,6 +45,8 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 **Custom Experiment** – Retired. It used to mean "no Experiment Type chosen". A config with no `experiment_type` is now simply a Standard Lifespan. → [Experiment Types](help:experiment-types)
 
 ## D
+
+**Data (a Project's)** – What every member's data is, chosen under **Data:** in the Project dialog: **DLife workbook** (the default), **DAM monitor files** or **Worm plate workbook**. The last two are written as `input.format` in the Project Defaults. Separate from the Experiment Type: a DAM recording can be a lifespan or a starvation. → [project.yaml and Project Defaults](help:config-project)
 
 **DAM Design** – `data/dam_design.csv`: which fly is in which tube of a DAM recording, one row per fly with its monitor, channel and a level of every factor (a level such as `none` where one does not apply). A tube with no fly is empty and needs no level: no row, or `Empty` (the lab's mark) for every factor. It belongs to the recording, not to pySurv, and is typed in the Design tab of `pysurv-config`, or imported there from a CSV or Excel file such as the lab's ExpDesign. → [DAM activity monitor recordings](help:dam-recordings)
 
@@ -108,6 +110,8 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 ## O
 
+**Other Deaths** – A worm plate workbook's `OtherDead` worms (bagged, ruptured, crawled off). Counted as deaths by default, or censored at their census with `input.other_deaths: censored`, set by **Other deaths:** on the QC panel or in the Project dialog. → [Worm plate workbooks](help:worm-workbooks)
+
 **Orphaned Results** – A folder under `analysis/` that no declared Focus names, left behind when a Focus is deleted and its results are kept, or renamed by hand in the YAML. Listed in the Focus card with *Adopt…* and *Delete…*, and never included in a report. → [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status)
 
 **Out of Date** – A Focus whose saved results were produced from something that has since changed: its definition (factors, levels, level order, Reference Levels), the Exclusion Group or the chambers it removes, the data file's contents, the censoring policy, or what the run left out. The report shows none of those results until the Focus is re-run. → [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status)
@@ -146,7 +150,7 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **`Standard analysis` script** – The Experiment Script every new `survival_config.yaml` is given. The Project's `batch` script runs it in each member. → [Running Experiment Scripts](help:experiment-scripts)
 
-**Standard Lifespan** – The general Experiment Type: a DLife census workbook of chambers scored to death, with assumed censoring on, analysed in days by default. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](help:experiment-types)
+**Standard Lifespan** – The general Experiment Type: chambers scored to death (in a DLife workbook, a DAM recording or a worm plate workbook), with assumed censoring on, analysed in days by default. Every analysis is reachable from it, gated by Focus Shape. → [Experiment Types](help:experiment-types)
 
 **Starvation** – The Experiment Type of a starvation assay: a Standard Lifespan analysed in hours by default. → [Experiment Types](help:experiment-types)
 
@@ -164,11 +168,15 @@ The words pySurv uses, in plain language, in alphabetical order. Each entry link
 
 **Unfiltered** – The Focus every experiment has when its config declares none: every discovered factor at every level. It is written into the config the first time the experiment is analysed or its Focuses are opened in the Focus window. → [What a Focus is](help:focus)
 
-**Upgrade** – Rewriting a pre-overhaul folder layout into the current one. No longer a Hub button; use *Initialize existing directory…* to bring an old folder into a Project. → [The Experiments card — members](help:project-members)
+**Upgrade** – Rewriting a pre-overhaul folder layout into the current one. No longer a Hub button: use *Initialize existing directory…* to bring an old folder into a Project, or the command `pysurvanalysis upgrade` ([Command-line use](help:command-line)). → [The Experiments card — members](help:project-members)
 
 ## V
 
 **Varying (factor role)** – A factor a Focus names with two or more levels. Its levels make up the treatment labels. → [What a Focus is](help:focus)
+
+## W
+
+**Worm Plate Workbook** – The lab's `.xlsx` template for a *C. elegans* survival experiment: About, Design and Data sheets, plates censused by date and time from Day 0. Recognised by its sheets whatever its name (`input.format: worm`); each plate is a chamber. → [Worm plate workbooks](help:worm-workbooks)
 
 ## See also
 
