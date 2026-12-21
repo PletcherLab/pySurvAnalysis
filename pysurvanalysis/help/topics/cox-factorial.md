@@ -4,7 +4,7 @@ The Cox factorial model is the hazard-ratio half of the [Factorial Battery](help
 
 ## In the app
 
-Tick **Interaction analyses** on the Analyze panel and click **Run analysis**. This fits the Cox model together with the [RMST factorial model](help:rmst-factorial). It is offered only when the Active Focus varies two or more factors, and it is computed only when every pair of them is fully crossed in the data. Otherwise the battery is recorded as Not Applicable. In an Experiment Script, the `cox_interaction` step fits it on its own and writes the formula, the LR test and the coefficients to the log.
+Tick **Interaction analyses** on the Analyze panel and click **Run analysis**. This fits the Cox model together with the [RMST factorial model](help:rmst-factorial). It is offered only when the Active Focus varies two or more factors, and it is computed only when every pair of them is fully crossed in the data. Otherwise the battery is recorded as Not Applicable. In an Experiment Script, the `cox_interaction` step fits it on its own and writes the formula, the LR test, the coefficients and the proportional-hazards check to the log.
 
 The baseline of each factor is its **Reference Level**, set in the [Focus window](help:focus-window) or with `reference:` in the Focus's config:
 

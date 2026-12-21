@@ -16,9 +16,9 @@ One top-level row per Project, with child rows for what is wrong inside it.
 
 | Column | Project row | Child row |
 |---|---|---|
-| **Project** | checkbox and key (path relative to the Batch folder) | a blocked member's folder name, `member · Focus` for a Blocked Focus, or where a script problem is (`script 'batch'`, `member · Experiment Script`) |
+| **Project** | checkbox and key (path relative to the Batch folder) | a blocked member's folder name, `member · Focus` for a Blocked Focus, or where a script problem is (`script`, `script 'batch'`, `run_in_experiments`, `only: <name>`, `member · Experiment Script`) |
 | **Members** | usable / total member folders | blank |
-| **Status** | `ok`, or any of `N blocked`, `N focus(es) blocked`, `script will not start`, `script: N problem(s)` | the member's status (`no config`, `no data`, `ambiguous`, `conflict`, `duplicate`, `unreadable`, `bad config`), `focus blocked`, or the script problem (`not found`, `will not start`, `not a member`, `cannot be checked`) |
+| **Status** | `ok`, or any of `N blocked`, `N focus(es) blocked`, `script will not start`, `script: N problem(s)` | the member's status (`no config`, `no data`, `ambiguous`, `conflict`, `duplicate`, `unreadable`, `bad config`), `focus blocked`, or the script problem (`not found`, `two of one name`, `will not start`, `not a member`, `cannot be read`, `cannot be checked`) |
 
 Projects with anything blocked are shown in red and expanded. Hover over a child row for the full reason.
 
@@ -38,10 +38,14 @@ Projects with anything blocked are shown in red and expanded. Hover over a child
 Each Project's script is checked as the run will find it: the script the Batch panel's picker names, or with none, the Project's own `batch` script (its first script when none is called `batch`). Its child rows say what the run would meet:
 
 - **not found** on `script`: no Project Script of that name in the Project, in `batch.yaml` or among the built-ins, or a Project with no script at all;
+- **two of one name** on `script`: two Project Scripts of the name where the run looks for it. The run skips that Project rather than guess which was meant;
+- **cannot be read** on `project.yaml`: the Project's file does not parse, so its script cannot be found;
 - **will not start** on `script '<name>'`: a step the script check refuses, such as an experiment action in a Project Script. The script would refuse to start;
+- **will not start** on `run_in_experiments`: the step names no Experiment Script (`script:`), or the Project's central `experiment_scripts:` holds two of that name. This stops the whole Project's run;
 - **not found** on `member · Experiment Script`: a `run_in_experiments` step names an Experiment Script that member does not have (centrally, in its own config, or built in). That member would fail, and the others still run;
-- **will not start** on `member · Experiment Script`: that member's Experiment Script has a step its Experiment Type does not provide. This stops the whole Project's run, as it would during the run;
-- **not a member**: the step's `only:` names a folder that is not a member;
+- **will not start** on `member · Experiment Script`: that member's Experiment Script has a step the check refuses, such as one its Experiment Type does not provide. This stops the whole Project's run, as it would during the run;
+- **two of one name** on `member · Experiment Script`: the member's own `scripts:` holds two of that name. That member would fail, and the others still run;
+- **not a member** on `only: <name>`: the step's `only:` names a folder that is not a member;
 - **cannot be checked**: something the check could not read, such as an unknown Experiment Type. The run decides.
 
 A Project whose script will not start begins unchecked, as one with nothing usable does, because it could only fail; you can still check it. Fix a script in the [Script Editor](help:script-editor): open the Project, then **Edit scripts…** on its Scripts card. **Fix selected…** does not fix scripts. Hover over a row for the whole sentence.

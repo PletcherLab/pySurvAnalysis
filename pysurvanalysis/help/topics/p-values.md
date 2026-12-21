@@ -1,6 +1,6 @@
 # Reading p-values and multiple comparisons
 
-A run can produce dozens of p-values: one per treatment pair for two different tests, one per model coefficient, one per PH check. This page explains what each p-value tests, which ones the app adjusts for multiple comparisons (only two tables are), and how the report displays them, so you can judge what is genuinely significant.
+A run can produce dozens of p-values: one per treatment pair for two different tests, one per model coefficient, one per PH check. This page explains what each p-value tests, which ones the app adjusts for multiple comparisons (only the pairwise tables are), and how the report displays them, so you can judge what is genuinely significant.
 
 ## What a p-value means here
 
@@ -19,10 +19,13 @@ A p-value is the probability of seeing a difference at least as large as the one
 | [RMST factorial model](help:rmst-factorial) coefficients | each coefficient = 0 (robust z-test) | none |
 | [Schoenfeld PH check](help:ph-check) | each term's effect is constant with age | none |
 | [Parametric AFT models](help:analysis-parametric-aft) | no p-values (models are compared by AIC) | not applicable |
+| [Activity](help:analysis-activity), ANOVA and Kruskal-Wallis (DAM recordings) | the treatments' activity in a window is equal | none needed (one test per window) |
+| [Activity](help:analysis-activity), Welch t-test per pair | two treatments' mean activity in a window is equal | **Bonferroni** across the window's pairs (`p_bonferroni`) |
+| [Tests across experiments](help:across-experiments) (a Project) | the treatments are equal within every experiment; the treatment's effect is the same in every experiment | none (each is a single test; the shared hazard ratios carry unadjusted p-values) |
 
 ### Bonferroni, as the app applies it
 
-For the two pairwise tables, with m = the number of pairs (k treatments give m = k(k − 1)/2):
+For the two pairwise survival tables, with m = the number of pairs (k treatments give m = k(k − 1)/2), and the same way for each window of the activity pairs:
 
 ```
 p_bonferroni = min(1, p × m)

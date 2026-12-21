@@ -23,7 +23,7 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `survival_config.yaml, line N: not valid YAML — <problem>. (<path>)` | The file is not YAML at all, so none of the checks below can run (see *YAML syntax errors* below). |
 | `survival_config.yaml: cannot be read as text — it is neither UTF-8 nor Windows-1252. Save it again as UTF-8. (<path>)` | Open the file in a text editor and save it as UTF-8. A config saved by Notepad as "ANSI" is read without this; only bytes in neither encoding draw it. |
 | `Config must be a YAML mapping.` / `… must contain a YAML mapping, got list.` | The file must be `key: value` lines at the top level, not a list or a single value. |
-| `Unknown experiment_type '…'. Known types: standard_lifespan, or omit the key.` | Correct or delete `experiment_type`. When this appears, the other checks are skipped until it is fixed. |
+| `Unknown experiment_type '…'. Known types: standard_lifespan, starvation, or omit the key.` | Correct or delete `experiment_type`. When this appears, the other checks are skipped until it is fixed. |
 | `` `input.format` must be auto, excel, long, wide, worm or dam (got '…'). `` | Fix the value. See [The input: section](help:config-input). |
 | `` `input.format: wide` needs … `` / `` `input.factor_names` … `` / `` `input.factor_levels` … `` / `` `input.col_mapping` … `` | A wide-format CSV's keys are missing or malformed. See [The input: section](help:config-input). |
 | `` `input.death_detection…` `` | A DAM recording's death-detection setting is not a number it can use. See [DAM activity monitor recordings](help:dam-recordings). |
@@ -34,10 +34,11 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 | `` `global.time_unit` must be one of days, hours, minutes (it is '…'). `` | Choose one of the three. |
 | `` `global.assume_censored` must be true or false. `` | Use unquoted `true` or `false`. |
 | `` `global.min_n_per_chamber` must be a non-negative integer (0 turns the check off). `` | A whole number ≥ 0. |
-| `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` in `data/` or the directory root, or fix `data_file:`. |
+| `No input data file found in <dir> (looked in data/ and the directory root).` | Put the `.xlsx`/`.csv`/`.tsv` (or the DAM monitor files) in `data/` or the directory root, or fix `data_file:`. |
 | `No worm plate workbook (.xlsx) in <dir>'s data/ folder yet.` | The member reads worm data (its own `input.format: worm`, or its Project's **Data: Worm plate workbook**). Copy the experiment's workbook into its `data/`. See [Worm plate workbooks](help:worm-workbooks). |
 | `<workbook>: the About sheet's Start Date, '…', is not a date, so Day 0 is unknown: …` and the other messages naming a worm plate workbook's sheet and row | The workbook cannot be read as it stands: Day 0, a census's date or time, or a count. Correct the cell the message names. See [Worm plate workbooks](help:worm-workbooks). |
 | `` `input.other_deaths` must be death or censored (got '…'). `` | Fix the value. See [Worm plate workbooks](help:worm-workbooks). |
+| `` `input.format: worm` (its own, or its Project's Data), but <file> is not a worm plate workbook … `` | The config or the Project says worm, but the data file is something else. Put the workbook in `data/`, or change the Project's **Data:**. |
 | `No DAM monitor files (Monitor<N>.txt) in <dir>'s data/ folder yet.` | The member reads DAM data (its own `input.format: dam`, or its Project's **Data: DAM monitor files**). Copy the recording's monitor files into its `data/`. See [DAM activity monitor recordings](help:dam-recordings). |
 
 ### focuses: problems
@@ -72,9 +73,11 @@ Member problems are prefixed with the member's name (`cohort_a: …`).
 |---|---|
 | `` project.yaml: `defaults: focuses:` is ignored — a member never inherits Focuses. … `` | Remove it. Copy Focuses into members with **Copy Focuses from…**. |
 | `` project.yaml: `defaults: factors:` predates Focuses. … `` | Analyse each member once, then remove it. |
+| `` project.yaml: `defaults: data_file:` is ignored — it names one member's own file … `` | Move `data_file:` into the member that reads the file. |
 | `project.yaml: Unknown experiment_type '…'. …` | Fix `defaults: experiment_type`. Members are not checked until it is fixed. |
 | `project.yaml: experiment_factor must be true or false, not '…'.` | Write `true` or `false`, or tick or untick **Treat each experiment as a factor** in **Project design…** and save. Until then the option reads as off, and a `test_across_experiments` step fails. See [Tests across experiments](help:across-experiments). |
 | `<member> is a <type> but the Project's type is <type>. …` | Make the member's type match the Project's. |
+| `<member> reads <file>, but the Project's data is DAM monitor files: …` | The Project's **Data:** is DAM monitor files, and this member holds a workbook or a table. Put its `Monitor<N>.txt` files in its `data/`, or make the Project's Data a DLife workbook in **Project design…**. See [project.yaml and Project Defaults](help:config-project). |
 | `<path> is not a Project — no project.yaml. …` | Shown when opening a folder without one. Use **Create project…** or **Initialize existing directory…**. |
 
 ## Blocked members (layout)
@@ -85,10 +88,10 @@ A subdirectory of a Project that a run cannot use is a **Blocked Member**. It is
 |---|---|
 | `no config — holds <file> but no survival_config.yaml` | Scaffold one: double-click its row in the members table, or **Create config** in *Experiment configs…*. |
 | `no config — holds N data files but no survival_config.yaml` | Scaffold the config first, then name the data file. |
-| `no data — survival_config.yaml but no .xlsx/.csv/.tsv in data/ or the directory root` | Add the data file. |
+| `no data — survival_config.yaml but no .xlsx/.csv/.tsv or DAM monitor files in data/ or the directory root` | Add the data file. |
 | `` no data — `data_file: …` does not exist (looked at …) `` | Correct the path in `data_file:`. |
 | `` no data — `data_file: …` resolves to …, which does not exist `` | A `data_file:` outside the folder points at nothing. Correct the path; it is relative to the experiment folder. |
-| `` no data — `data_file: …` resolves to …, which is a folder, not a file `` | Name the workbook inside that folder, not the folder. |
+| `` no data — `data_file: …` resolves to …, which is a folder, not a file (nor a folder of DAM monitor files) `` | Name the workbook inside that folder, not the folder. A folder is read only when it holds `Monitor<N>.txt` files. |
 | `` conflict — `data_file: …` resolves to …, outside <name>, but <name> also holds a data file of its own (…) `` | Decide which file is the experiment: remove `data_file:`, or move the local file out of the folder. |
 | `duplicate — reads the same data file as <member> (…) — only <member> is analysed` | Two members read one file. Point one of them at a different file, or remove it. |
 | `ambiguous — N data files in data/ (…) — which is the experiment?` | **Set data file…** in *Experiment configs…* (or the preflight) writes `data_file:` for you. |
@@ -124,7 +127,7 @@ These are not part of Validate YAMLs. They appear in the Hub's members table (re
 
 ## When adding data to a Project
 
-Adding a workbook or directory checks the workbook's headers first. These messages mean it is not a usable DLife workbook:
+Adding a workbook or directory checks the workbook's headers first. A [worm plate workbook](help:worm-workbooks) is checked as one, with the messages of *Day 0 and ages* there. These messages mean it is not a usable DLife workbook:
 
 - `<file>: not a file.` / `<file>: not an .xlsx workbook.` / `<file>: cannot be opened as an Excel workbook (…).`
 - `<file>: no 'Design' sheet.` / `<file>: no 'RawData' sheet.`

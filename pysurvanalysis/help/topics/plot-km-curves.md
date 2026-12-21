@@ -10,7 +10,7 @@ The Kaplan-Meier (KM) figure draws one survival curve per treatment of the Focus
 
 ## What is drawn
 
-- **x axis:** age, from 0, labelled with your configured time label: `global: time_label`, or `Age (<time_unit>)` (for example "Age (days)"). The numbers are in that unit: a workbook's hours are converted into `global.time_unit`.
+- **x axis:** age, from 0, labelled with your configured time label: `global: time_label`, or `Age (<time_unit>)` (for example "Age (days)"). The numbers are in that unit: a DLife workbook's hours, a DAM recording's death times and a worm plate workbook's census dates (counted from its Day 0) are all converted into `global.time_unit`, days for a Standard Lifespan and hours for a Starvation unless the config says otherwise.
 - **y axis:** "Survival Probability", from 0 to 1.
 - **One step curve per treatment**, starting at S(0) = 1 and dropping at every age where deaths were recorded.
 - **95% CI band:** a shaded staircase around each curve.

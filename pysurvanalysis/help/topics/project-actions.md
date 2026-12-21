@@ -24,7 +24,7 @@ Member reports are written by **Run analysis** (on the experiment's Analyze pane
 
 ## Plot editor…
 
-Opens the [Plot Editor](help:plot-editor), where you author Publication Figures: each figure's Spec (labels, axis limits, a narrowing of treatments) and its Style. A Spec belongs to one experiment, so the editor always opens on one member, chosen in this order:
+Opens the [Plot Editor](help:plot-editor), where you author Publication Figures: each figure's Spec (labels, axis limits, a narrowing of treatments) and its Style. What you save is the Project's: one `plot_specs.yaml` in the Project folder, which every member renders with. The preview needs one member's data and Active Focus, so the editor always opens on one member, chosen in this order:
 
 1. the member **selected** (single-clicked) in the members table on the Experiments card;
 2. otherwise the **loaded** member;
@@ -39,12 +39,12 @@ Greyed unless the open Project has **Treat each experiment as a factor** ticked 
 
 ## Render publication figures
 
-Renders the Project's **curated** Publication Figures (those saved into the Project's `plot_specs.yaml` from the Plot Editor) for every member, in the format chosen in the box beside the button:
+Renders the Project's **curated** Publication Figures (those saved into the Project's `plot_specs.yaml` from the Plot Editor) for every member, each drawn from that member's own saved results, in the format chosen in the box beside the button:
 
-- `svg` (default) or `pdf`: vector output with editable text, the point of a publication figure;
+- `svg` (default) or `pdf`: vector output with editable text, the point of a publication figure. Each also gets a PNG of the same figure beside it, at 300 dpi, for slides and for LabData's AI summaries, which read no SVG;
 - `png`: for a slide.
 
-Files go to each member's `figures/<focus>/` folder, one set per Focus, each file named for its Focus. A member with nothing curated is skipped (`nothing curated — skipped`). Within a member, a Focus that is not analysed, or whose results are Out of Date, is named in the log and skipped, because a figure of it would describe a slice the config no longer declares. If no member has curated figures, the log says *nothing rendered. Curate figures in the Plot Editor first.*
+Files go to each member's `figures/<focus>/` folder, one set per Focus, each file named for its Focus. A member with nothing to render is skipped (`nothing curated — skipped`). Within a member, a Focus that is not analysed, or whose results are Out of Date, is named in the log and skipped, because a figure of it would describe a slice the config no longer declares. If no member has curated figures, the log says *nothing rendered. Curate figures in the Plot Editor first.*
 
 This button runs the same `render_publication_figures` action a Project Script step does, so the button and a Batch Run render the same figures. See [Publication Figures, Specs and Styles](help:publication-figures).
 

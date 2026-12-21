@@ -19,13 +19,13 @@ Batch/                       any folder with Projects beneath it (batch.yaml opt
 
 ## Experiment Directory
 
-One data file's folder. It holds `survival_config.yaml` at its root, the input workbook or CSV either at the root or in `data/`, results in `analysis/<focus>/`, QC state in `qc/` and Publication Figures in `figures/`. The data file may contain several experiments, and the directory holds them all. Its Focuses tell them apart.
+One data file's folder. It holds `survival_config.yaml` at its root, the input either at the root or in `data/` (a DLife workbook, a [worm plate workbook](help:worm-workbooks), a CSV, or the monitor files and design of a [DAM recording](help:dam-recordings)), results in `analysis/<focus>/`, QC state in `qc/` and Publication Figures in `figures/`. The data file may contain several experiments, and the directory holds them all. Its Focuses tell them apart.
 
 An Experiment Directory can stand alone with no Project above it. Opening it in the Hub loads it directly.
 
 ## Focus
 
-A **Focus** is a named selection of the factors and levels **discovered** in the data file. You never declare factors: they are read from the Design sheet's columns after `StartTime` (or a CSV's factor columns), with levels in the order they first appear. Each discovered factor plays one of three roles in a Focus:
+A **Focus** is a named selection of the factors and levels **discovered** in the data file. You never declare factors: they are read from the Design sheet's columns after `StartTime` (a worm plate workbook's Design columns after `Plate`, a DAM recording's `dam_design.csv` columns after `DAM` and `Channel`, or a CSV's factor columns), with levels in the order they first appear. Each discovered factor plays one of three roles in a Focus:
 
 - named with **two or more levels**, it is **varying**, and its levels label the treatments;
 - named with **one level**, it is a **filter** (keep only that level);
@@ -40,7 +40,7 @@ What a Focus is offered depends on its **Focus Shape**. Comparisons need two or 
 A **Project** is a folder with a `project.yaml` at its root. Its immediate subfolders that hold a `survival_config.yaml` are its **Member Experiments**: separate experiments addressing one question, often with different designs.
 
 - **A Project never pools.** There is no combined analysis, pooled curve or mixed model. The Project Report binds one independent section per Focus of every member. When members share a design, **Treat each experiment as a factor** (off by default) adds one statistic across them, stratified by experiment: see [Tests across experiments](help:across-experiments).
-- **Project Defaults** (the `defaults:` section of `project.yaml`) are a seed, not a rule. A member that says nothing about a setting (time unit, censoring policy, input settings, Exclusion Group name) inherits it. A member that states its own value keeps it. Focuses are never inherited.
+- **Project Defaults** (the `defaults:` section of `project.yaml`) are a seed, not a rule. A member that says nothing about a setting (time unit, censoring policy, input settings such as the Project's **Data:**, Exclusion Group name) inherits it. A member that states its own value keeps it. Focuses are never inherited.
 - **The Experiment Type is the one rule.** Every member must share the Project's Experiment Type: Standard Lifespan or Starvation.
 - When members differ in data-source settings (censoring, active Exclusion Group, time unit), the difference is allowed but declared. The Project Report carries a **Divergence Note**.
 

@@ -21,6 +21,8 @@ For a Focus named, say, `diet` in the experiment `Exp12`:
 | `Exp12/analysis/diet/Exp12_report_diet.pdf` | the PDF report |
 | `Exp12/analysis/diet/report_diet.md` | the same report as Markdown |
 
+A script's `report` step given an `output_dir` also writes a copy there, named for the member as well as the Focus (`Exp12_report_diet.pdf`, `Exp12_report_diet.md` and its `_figures/` folder), so one folder can collect several members' reports. See [Script action reference](help:script-actions).
+
 The PDF and Markdown are built from the same content, so they always agree. If the PDF cannot be produced, the Markdown is still written. Re-running the analysis overwrites both. When a report is written from the Hub (Run analysis, or a script), the Markdown copy opens as a tab in the output area, titled `<member>_report (<focus>)`; running again replaces the tab. A Batch Run writes many reports and opens none: use **View reports**.
 
 ## The cover
@@ -31,14 +33,17 @@ The title is `<experiment> · <focus> — Survival Analysis`, with a short descr
 |---|---|
 | Focus | the Focus name |
 | Slice | one line describing it: varying factors with levels and reference, any filters (`only sex = F`), any factors pooled over |
-| Experiment type | e.g. Standard Lifespan |
-| Data file | the input file name |
+| Experiment type | Standard Lifespan or Starvation |
+| Data file | the input file name (a DAM recording's folder name) |
+| Data location | only when the config's `data_file:` names a file elsewhere: `data_file: <as written> → <where it was found>` |
 | Generated | date and time the report was built |
 | Varying factors | the factors that define the treatments |
 | Treatments, Individuals, Deaths | counts in this Focus |
 | Censored | number and percentage censored |
 | Exclusion group | the active Exclusion Group and how many chambers it actually removed — or "no chambers removed (… listed, none present in this data)", "nothing listed", "none" |
 | Censoring policy | "unaccounted individuals censored" or "unaccounted individuals ignored" |
+| Day 0 | worm plate workbooks only: the start the ages count from, as the workbook's About sheet gives it |
+| Other deaths | worm plate workbooks only: how many OtherDead worms there were, and whether they were "counted as deaths" or "censored at their census" (`input.other_deaths`; see [Worm plate workbooks](help:worm-workbooks)) |
 
 ### Cover status lines
 
@@ -50,7 +55,7 @@ Up to three short coloured lines summarise the run:
 
 ## The sections
 
-For the Standard Lifespan type the sections appear in this order. A section with nothing to show is left out entirely.
+For the Standard Lifespan and Starvation types the sections appear in this order. A section with nothing to show is left out entirely.
 
 **Focus.** A sentence naming the Focus and the slice, then a *Focus definition* table (Factor, Levels in display order, Role — varying, filter or pooled over — and Reference level). A line gives the Focus Shape (e.g. `2×2`, or `2×2 (3 of 4 cells)`), the treatments, and any cells the levels imply but the data never held. If some individuals have no recorded level for a factor the Focus names, it says how many were outside the analysis. Then two tables when they apply:
 

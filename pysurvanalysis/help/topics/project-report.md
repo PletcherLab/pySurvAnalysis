@@ -26,7 +26,7 @@ In the Project folder, named after it: `<project>/<project>_report.pdf` and `<pr
 
 Title `<project> — Project Report`, with the Project's question (from `project.yaml`) as the subtitle, then: Experiment type, Members, Focuses (the total number across members), Generated (date and time) and Path.
 
-**Status line:** "N of M Focus(es) analysed and current." — green when all are, amber otherwise. With no resolvable Focus it reads "No Focus could be resolved for any member."; with no members, "This Project has no Member Experiments yet."
+**Status line:** "N of M Focus(es) analysed and current." — green when all are, amber otherwise. With no resolvable Focus it reads "No Focus could be resolved for any member."; with no members, "This Project has no Member Experiments yet." A further amber line names each duplicate (a data file found under two members) and the member it is bound under.
 
 ### Focus Inventory
 
@@ -43,6 +43,10 @@ One row per Focus of every member, in member order then the order the Focuses ar
 | Not applicable | the actions recorded as Not Applicable for that Focus |
 
 Rows not in the `analysed` state are highlighted. The caption reminds the reader that nothing is pooled across Focuses or members. With **Treat each experiment as a factor** on, it says instead that no curve is pooled, and that the one statistic across experiments is in *Across experiments*.
+
+### Data files read from outside the Project
+
+Shown only when a member's `data_file:` names a file outside its own folder (a run filed in the Lab Data Store, say). A table gives each such member, its `data_file` as written and where it resolved to. Nothing was copied into the Project.
 
 ### Divergence Note
 
@@ -70,7 +74,7 @@ Each section starts on a new page titled `<member> · <focus>`, with the Focus's
 - **Blocked** — "Focus … is blocked", with a table of the reasons. The member's other Focuses are unaffected.
 - **Not analysed** — "Focus … has not been analysed. Run its analysis and rebuild this report; nothing was computed on its behalf here." If the member has configuration problems they are listed under *Why it cannot be analysed as configured*.
 - **Out of date** — the results are not shown; the reasons (what changed since the analysis) are given, with a request to re-run.
-- **Analysed and current** — the AI paragraph for this Focus (if any), then the same sections as the [experiment report](help:experiment-report): Focus, Experiment summary, Survivorship figures, Factorial analysis, Lifespan statistics, Survival comparisons, Data quality. They are rebuilt from the saved Run Summary, CSV tables and figure files, and curated Publication Figures replace the default figures exactly as in the member report. If one section cannot be rebuilt, a one-line note replaces it and the rest of the report is still written.
+- **Analysed and current** — the AI paragraph for this Focus (if any), then the same sections as the [experiment report](help:experiment-report): Focus, Experiment summary, Survivorship figures, Factorial analysis, Lifespan statistics, Survival comparisons, Activity (DAM recordings only), Data quality. They are rebuilt from the saved Run Summary, CSV tables and figure files, and curated Publication Figures replace the default figures exactly as in the member report. If one section cannot be rebuilt, a one-line note replaces it and the rest of the report is still written.
 
 ## Differences from the member reports
 

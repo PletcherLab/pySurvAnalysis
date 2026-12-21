@@ -30,7 +30,7 @@ Each conditional analysis or figure declares a **Requirement**, and each Require
 | **Factorial model** | the Focus varies 2 or more factors | as above, **and** every pair of varying factors is fully crossed | the interaction analyses: the Cox factorial model and the RMST factorial model |
 | **Activity** | the data is a [DAM recording](help:dam-recordings), which records each fly's movement | 1 or more treatments hold flies | the Activity analysis, the activity raster, activity over time, activity by treatment and the tube movement traces |
 
-Everything else needs nothing and is always offered: life tables, summary statistics, median and mean survival, Kaplan-Meier curves (with and without the at-risk table), Nelson-Aalen, the smoothed hazard, mortality (qx), number at risk, the lifespan distribution and the parametric AFT fits.
+Everything else needs nothing and is always offered: life tables, summary statistics, median and mean survival, Kaplan-Meier curves (with and without the at-risk table), Nelson-Aalen, cumulative deaths, the hazard rate, the smoothed hazard, mortality (qx), number at risk, the lifespan distribution and the parametric AFT fits.
 
 The Activity Requirement is the one decided by the data source rather than the definition: a DLife workbook or a CSV records no movement, so its Focuses are never offered the activity items, and the Hub does not list them as not offered either. A DAM recording's Focuses are offered them whatever their shape.
 
@@ -59,7 +59,7 @@ An *absent* cell (one the data never contained) and a cell *emptied by exclusion
 
 ## Estimated before anything runs
 
-The Hub and the Focus window know the shape before you analyse. The Hub reads the workbook's Design sheet (one row per chamber) and removes the chambers excluded by the active Exclusion Group and the workbook's chamber flags; it does not read the census data. The Focus window computes N and the shape from the loaded data. A run then measures the shape exactly from the data it loaded. For a CSV, which has no chambers, the estimate is simply the cells the file contains.
+The Hub and the Focus window know the shape before you analyse. The Hub reads the design alone (a DLife workbook's Design sheet, one row per chamber; a DAM recording's `dam_design.csv`, one row per tube; a worm plate workbook's Design sheet, one row per plate) and removes the chambers excluded by the active Exclusion Group and the workbook's chamber flags; it does not read the census data. The Focus window computes N and the shape from the loaded data. A run then measures the shape exactly from the data it loaded. For a CSV, which has no chambers, the estimate is simply the cells the file contains.
 
 ## The Headline Figure follows the shape
 
@@ -67,7 +67,7 @@ When the Focus can draw the faceted KM (two or more varying factors and two popu
 
 ## Scripts
 
-A script step can name any action, whatever the Focus. When a step's Requirement is not admitted (not relevant, or not computable) for the Focus it runs under, the step is **Not Applicable**: it is logged and recorded, and the script carries on. Only an action name the app does not know at all is a hard error that stops the script from starting. See [Script action reference](help:script-actions).
+A script step can name any action, whatever the Focus. When a step's Requirement is not admitted (not relevant, or not computable) for the Focus it runs under, the step is **Not Applicable**: it is logged and recorded, and the script carries on. What stops a script from starting is a fault in the script itself, found by the check before anything runs: an action name the app does not know, a setting the action does not have, a value of the wrong kind, a required value missing (see [Experiment and Project Scripts](help:scripts-overview)). See [Script action reference](help:script-actions).
 
 ## See also
 

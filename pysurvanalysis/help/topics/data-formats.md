@@ -1,6 +1,6 @@
 # Input data formats
 
-pySurv reads three kinds of file: a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. It also reads a **DAM recording**, a folder of TriKinetics activity monitor files whose flies' deaths it finds from their movement: see [DAM activity monitor recordings](help:dam-recordings). And it reads a **worm plate workbook**, the lab's template for *C. elegans* lifespans, whose plates are censused by date and time: see [Worm plate workbooks](help:worm-workbooks). Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
+pySurv reads four kinds of data. The first two are a **DLife Excel workbook** (`.xlsx`), which records chambers of individuals scored at each census, and **CSV/TSV files** (`.csv`, `.tsv`) holding one record per individual, in either *long* or *wide* layout. It also reads a **DAM recording**, a folder of TriKinetics activity monitor files whose flies' deaths it finds from their movement: see [DAM activity monitor recordings](help:dam-recordings). And it reads a **worm plate workbook**, the lab's template for *C. elegans* lifespans, whose plates are censused by date and time: see [Worm plate workbooks](help:worm-workbooks). Whatever the format, the loader turns the file into one row per individual with an age (`time`), an outcome (`event`: 1 = death observed, 0 = right-censored), a chamber id, and one column per treatment factor. Every analysis starts from that table.
 
 The file type is decided by its extension, and a workbook's kind by its sheets: one with `Design` and `Data` sheets (and no `RawData`) is a worm plate workbook, any other a DLife workbook. For a workbook, `input.format` in `survival_config.yaml` makes no difference, except that `worm` refuses one that is not a worm plate workbook. For a CSV/TSV, `input.format` chooses between long and wide (see [The input: section](help:config-input)).
 
@@ -118,13 +118,14 @@ Individual-level CSV data has no chamber identities (the chamber column reads `N
 | `Wide column '…' must set event to 0 or 1.` | Each `col_mapping` entry needs `event: 0` or `event: 1`. |
 | `A wide-format CSV needs input.col_mapping, or input.factor_levels (each factor's levels, matched against the column names).` | Give one of the two. |
 | `Could not infer complete wide mapping from column names. Mapped N columns, expected M. Provide explicit col_mapping.` | With `factor_levels`, some column names do not name one level of each factor plus an outcome, or a combination lacks its death or censored column. Rename the columns or give `col_mapping`. |
-| `Unsupported file type: …` | Only `.xlsx`, `.csv` and `.tsv` are read. |
+| `Unsupported file type: …` | Only `.xlsx`, `.csv` and `.tsv` files are read, or a folder of DAM monitor files (`Monitor<N>.txt`). |
 | `…: the About sheet's Start Date, '…', is not a date, so Day 0 is unknown: write it as m/d/yyyy, such as 11/30/2026.` | A worm plate workbook's Day 0 cannot be read. Correct the Start Date. See [Worm plate workbooks](help:worm-workbooks). |
 
 ## Pitfalls
 
 - **Level order is set by the data.** It is set by the first rows of the Design sheet (or CSV), not by the alphabet. Once a Focus is saved, its level order is frozen in the config, so re-sorting the sheet later does not move a Reference Level.
 - **More deaths than `SampleSize`.** If RawData records more deaths and censorings for a chamber than its `SampleSize`, nothing extra is added, N uses the recorded count, and the run warns: `Chamber <id>: RawData records <n> deaths and censorings but its SampleSize is <s> — N uses the <n> recorded; check the Design sheet or RawData.` The warning appears in the run log and the report's Data quality section, whatever the censoring policy.
+- **A blank `SampleSize`.** With assumed censoring on, a chamber whose `SampleSize` is blank has no number to assume survivors from, so N is what RawData records, and the run warns: `Chamber <id>: SampleSize is blank, so no survivors are assumed — N is the <n> recorded in RawData; check the Design sheet.`
 - **Ages are not adjusted for `StartTime`.** Survival time is `AgeH` exactly as recorded.
 
 ## See also

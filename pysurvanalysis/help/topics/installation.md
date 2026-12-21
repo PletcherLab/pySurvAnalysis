@@ -34,7 +34,7 @@ Keep the Software Folder out of any online, synced folder, such as OneDrive, iCl
 
 ## Updating
 
-After pulling a newer version (`git pull`), run `uv sync` again so the environment matches. `uv sync --upgrade` moves every package to its newest compatible release.
+In the lab, the Lab Hub's **Get the latest** brings every app up to date and rebuilds its environment. By hand, after pulling a newer version (`git pull`, in `pySurvAnalysis` and in `pyLabKit`), run `uv sync` again so the environment matches. Leave out `uv sync --upgrade`: it rewrites `uv.lock`, which the lab keeps as committed so every computer builds the same environment.
 
 ## Launching
 

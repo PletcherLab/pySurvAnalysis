@@ -20,6 +20,20 @@ Then the censoring policy decides what happens to individuals that were never ac
 
 If a chamber's recorded deaths and censorings already add up to `SampleSize` or more, assumed censoring adds nobody.
 
+### Worm plate workbooks (census data)
+
+A [worm plate workbook](help:worm-workbooks) is scored by plate at each census, as a DLife workbook is by chamber. Each row of its **Data** sheet contributes:
+
+- `Dead` deaths at that census, each with event = 1;
+- `OtherDead` (worms lost to bagging, rupture or crawling off) deaths there too, unless `input.other_deaths: censored` says to censor them at that census instead. The QC panel's **Other deaths:** sets it per experiment, and the Project dialog per Project;
+- `Censored` censored at that census, each with event = 0.
+
+Assumed censoring works as for a DLife workbook, but only when the **Design** sheet has a column of starting counts (`Worms`, or `N`): the worms of a plate never scored are then censored at its last census. Without that column a plate's N is the worms it scores, and nothing is added. A worm scored at Day 0 itself is left out, with a warning naming its plate.
+
+### DAM recordings
+
+A [DAM recording](help:dam-recordings) has one fly per tube, and its death is found from when it stops moving. A fly still moving at the last reading is **censored there**; a tube that never moved is left out with a warning. **The assumed-censoring setting has no effect on a DAM recording.**
+
 ### CSV and TSV files
 
 These are already one row per individual, so censoring comes from the data: in long format, from the event column (default name `Event`, 1 = death, 0 = censored); in wide format, from the columns mapped to event 0. **The assumed-censoring setting has no effect on CSV or TSV input.** See [Input data formats](help:data-formats).
@@ -41,7 +55,7 @@ The value must be `true` or `false`; [Validate YAMLs](help:validation) reports a
 
 ## How it shows in the results
 
-- **Report cover**: the "Censoring policy" line reads *unaccounted individuals censored* (on) or *unaccounted individuals ignored* (off). The cover also gives the total number and percentage censored.
+- **Report cover**: the "Censoring policy" line reads *unaccounted individuals censored* (on) or *unaccounted individuals ignored* (off). It is shown for every input, though the setting changes nothing for a DAM recording or a CSV. The cover also gives the total number and percentage censored, and for a worm plate workbook an "Other deaths" line saying how OtherDead worms were counted.
 - **Per-treatment summary**: `n_censored` and `pct_censored` for each treatment ([Summary statistics](help:survival-summary)).
 - **Run Summary**: `assume_censored` is recorded in `run_summary_<focus>.json`.
 - **Project Report**: when members of a Project use different policies, a Divergence Note says so, because the same raw counts give different survival estimates under the two policies.
@@ -55,7 +69,7 @@ With it **off**, the unscored individuals simply do not exist in the analysis. T
 
 ## Pitfalls
 
-- **Changing the policy does not mark existing results Out of Date.** Out of Date tracks the Focus definition and the Exclusion Group, not the censoring policy. After changing `assume_censored`, re-run every Focus you rely on.
+- **Changing the policy marks existing results Out of Date.** Each analysed Focus then reads "analysed with assumed censoring on, config now has it off" (or the reverse) until it is re-run. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
 - **A wrong SampleSize becomes censoring.** With the policy on, a typo that makes `SampleSize` too large adds phantom censored individuals at the last census. Check `pct_censored` for any treatment that looks implausible.
 - **Censoring must be uninformative.** Every method here assumes that being censored says nothing about when an individual would have died. Escapes due to sickness, or removing the frailest individuals, break this assumption.
 - **The last census.** Assumed-censored individuals are placed at each chamber's own last census age, so chambers scored for different lengths of time contribute censorings at different ages.

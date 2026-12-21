@@ -42,7 +42,7 @@ The Reference Level does **not** change Kaplan-Meier curves, life tables, the lo
 
 ## Discovered order protects the default
 
-Levels are discovered in **first-appearance order in the Design sheet**, never alphabetically. You usually enter the control first, so the default reference is usually the control. Alphabetical order would, for example, make `mDilp235bx` the reference over `wCS`. When the Unfiltered Focus (or a migrated Interaction Focus) is first written into the config, that order is frozen, so re-sorting the Design sheet later cannot move a Reference Level.
+Levels are discovered in **first-appearance order in the design** (a DLife or worm plate workbook's Design sheet, or a DAM recording's `dam_design.csv`), never alphabetically. You usually enter the control first, so the default reference is usually the control. Alphabetical order would, for example, make `mDilp235bx` the reference over `wCS`. When the Unfiltered Focus (or a migrated Interaction Focus) is first written into the config, that order is frozen, so re-sorting the design later cannot move a Reference Level.
 
 ## Changing it after analysing
 
