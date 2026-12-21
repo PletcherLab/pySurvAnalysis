@@ -10,7 +10,9 @@ Every analysis is run under a **Focus**, and everything it produces goes into th
 cohort_a/
 ├── survival_config.yaml          the experiment's configuration
 ├── data/
-│   └── cohort_a.xlsx             the data file (or at the directory root)
+│   └── cohort_a.xlsx             the data file (or at the directory root);
+│                                 a DAM recording's Monitor<N>.txt files
+│                                 and dam_design.csv instead
 ├── qc/
 │   └── remove_chambers.csv       Exclusion Groups
 ├── analysis/
@@ -126,7 +128,8 @@ The Project Report and the AI narrative are named after the Project's directory.
 ## Renaming and deleting Focuses
 
 - Renaming a Focus **in the Focus window** moves its folder and renames the `_<focus>` suffix of every file inside it, so nothing is lost. The Markdown report's image folder (`report_<focus>_figures/`) is renamed with it, and the report's image links are rewritten to match.
-- Renaming one **by hand in the YAML**, or deleting one, leaves its folder behind as **Orphaned Results**. The Hub lists these and offers *adopt as…* or *delete*. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
+- **Delete…** on the Focus card asks first: **Delete Focus and results** removes its folder too, and **Delete Focus, keep results** leaves it as **Orphaned Results**.
+- Renaming one **by hand in the YAML**, or deleting one in the Focus window or the YAML, leaves its folder behind as Orphaned Results. The Focus card lists these and offers **Adopt…** (make them a declared Focus's results) or **Delete…**. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
 - `plots`, `statistics` and `data_output` directly under `analysis/`, `analysis/run_summary.json`, `analysis/report.md` and `analysis/*_report.pdf` are results from before Focuses existed. They are shown as legacy results and offered for deletion, never adopted. For this reason, a Focus cannot be named `plots`, `statistics` or `data_output`.
 
 ## Pitfalls

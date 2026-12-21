@@ -15,6 +15,8 @@ The editor is opened from the **Project** panel's actions card, with the **Plot 
 
 The preview draws that member's **Active Focus**, and the window title shows both: `pySurv — Plot Editor — <member> · Focus <name>`. Press **F1** in the editor to open this page.
 
+The editor is also a program of its own: `pysurv-plots <experiment folder>` opens it on that experiment, inside its Project if the folder above is one.
+
 ## The window
 
 **Top bar** (right-hand side):
@@ -47,6 +49,8 @@ The **Figure** combo lists:
 
 - every figure already saved in `plot_specs.yaml`; and
 - a default for each figure in the Active Focus's Plot Set that is relevant to the Focus's definition: `km_curves`, `cumulative_events`, `survival_distribution`, `mortality`, `hazard`, `smoothed_hazard`, `nelson_aalen`, `number_at_risk`, `hazard_ratio_forest` and `log_log` (the last two only with two or more treatments), plus `km_faceted` and `interaction_lifespan` when the Focus varies two or more factors.
+
+A DAM recording's [activity figures](help:analysis-activity) and its [tube traces](help:plot-tube-traces) are not offered: they have no Publication Figure, and are drawn only as the Plot Set's PNGs.
 
 There is no separate `km_risk_table` entry, because in a Publication Figure the at-risk counts are a Style option of `km_curves`. The editor opens on the **Headline Figure**: `km_faceted` when it is offered, otherwise `km_curves` (the publication form of the KM with at-risk table).
 

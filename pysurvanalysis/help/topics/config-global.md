@@ -12,16 +12,16 @@ global:
   min_n_per_chamber: 5
 ```
 
-This is exactly what a Standard Lifespan experiment is scaffolded with.
+This is exactly what a Standard Lifespan experiment is scaffolded with. A [Starvation](help:experiment-types) experiment starts the same, except `time_unit: hours` and `time_label: Age (hours)`.
 
 ## Keys
 
 | Key | Type | Default (Standard Lifespan) | Effect |
 |---|---|---|---|
-| `time_unit` | `days`, `hours` or `minutes` | `days` | The unit every age is analysed and shown in. A DLife workbook records ages in hours (its `AgeH` column), and a run **converts** them into this unit as the data loads: the lifetables, medians, means, RMST, the AFT fits, the Run Summary and every figure's time axis are all in it. A DAM recording's ages are hours too, converted in the same way. A CSV's time column names no unit, so its ages are read as already being in this one and are not converted. Case and a missing plural are forgiven (`Day` is `days`). The Project Report's Divergence Note compares it across members. |
-| `time_label` | string | `Age (days)` | The time-axis label on every analysis figure (and the QC viewer), and the default x-axis label of Publication Figures in the Plot Editor. A label of the form `Age (<unit>)` follows `time_unit`: with `time_unit: hours`, `Age (days)` is drawn as `Age (hours)`. Any other label is drawn as written. |
-| `assume_censored` | true / false | `true` | DLife workbooks only. When true, each chamber starts with its Design-sheet `SampleSize`, and individuals not accounted for by deaths or explicit censorings are right-censored at the chamber's last census. When false, only what RawData records is counted. No effect on CSV data. See [Censoring policy](help:censoring). |
-| `min_n_per_chamber` | non-negative integer | `5` | A per-chamber minimum sample size, where `0` means "off". A chamber with fewer individuals is **flagged, never excluded**: the Chamber QC viewer draws it in amber and lists it, and the report's Data quality section names it as a warning. Whether to exclude it is your QC decision. |
+| `time_unit` | `days`, `hours` or `minutes` | `days` (`hours` for Starvation) | The unit every age is analysed and shown in. A DLife workbook records ages in hours (its `AgeH` column), and a run **converts** them into this unit as the data loads: the lifetables, medians, means, RMST, the AFT fits, the Run Summary and every figure's time axis are all in it. A DAM recording's ages are hours too, and so are a worm plate workbook's (counted from its Day 0), converted in the same way. A CSV's time column names no unit, so its ages are read as already being in this one and are not converted. Case and a missing plural are forgiven (`Day` is `days`). The Project Report's Divergence Note compares it across members. |
+| `time_label` | string | `Age (days)` (`Age (hours)` for Starvation) | The time-axis label on every analysis figure (and the QC viewer), and the default x-axis label of Publication Figures in the Plot Editor. A label of the form `Age (<unit>)` follows `time_unit`: with `time_unit: hours`, `Age (days)` is drawn as `Age (hours)`. Any other label is drawn as written. |
+| `assume_censored` | true / false | `true` | DLife workbooks, and worm plate workbooks whose Design sheet gives starting counts. When true, each chamber starts with its Design-sheet `SampleSize` (a worm plate its `Worms`), and individuals not accounted for by deaths or explicit censorings are right-censored at the chamber's last census. When false, only what the census records is counted. No effect on CSV data or DAM recordings. See [Censoring policy](help:censoring). |
+| `min_n_per_chamber` | non-negative integer | `5` | A per-chamber minimum sample size, where `0` means "off". Not applied to a DAM recording, whose chambers are tubes of one fly. A chamber with fewer individuals is **flagged, never excluded**: the Chamber QC viewer draws it in amber and lists it, and the report's Data quality section names it as a warning. Whether to exclude it is your QC decision. |
 
 Keys the type does not define are kept as they are. The Project editor shows them too, so they are not lost when the project is saved.
 

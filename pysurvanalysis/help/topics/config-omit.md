@@ -33,6 +33,7 @@ Any other key under `omit:` is a validation error.
 | `hazard_ratios` | Pairwise hazard ratios | the Focus implies 2+ treatments |
 | `parametric_aft` | Parametric AFT models | always |
 | `interaction` | Interaction analyses (Cox + RMST factorial models) | the Focus varies 2+ factors |
+| `activity` | Activity | the data are a [DAM recording](help:dam-recordings) |
 
 Lifetables, summary statistics, median and mean survival are the survivorship core. They always run and cannot be omitted.
 
@@ -53,6 +54,10 @@ Lifetables, summary statistics, median and mean survival are the survivorship co
 | `log_log` | Log-log diagnostic | yes, with 2+ treatments |
 | `km_faceted` | Faceted Kaplan-Meier | added when the Focus varies 2+ factors |
 | `interaction_lifespan` | Lifespan interaction plot | added when the Focus varies 2+ factors |
+| `tube_traces` | Tube movement traces | yes, for a DAM recording only |
+| `activity_raster` | Activity raster | yes, for a DAM recording only |
+| `activity_over_time` | Activity over time | yes, for a DAM recording only |
+| `activity_by_treatment` | Activity by treatment | yes, for a DAM recording only |
 
 ## In the app
 
@@ -60,14 +65,14 @@ On the Hub, load an experiment and open **Analyze** or **Plots** under the Exper
 
 - **Unticking** a box adds its id to `omit:` immediately. **Ticking** it removes the id. The output log confirms the change (`… left out of <experiment>'s runs — survival_config.yaml omit:`).
 - A box that is **greyed** is either Not Applicable to this Focus's data (the tooltip gives the reason), or a figure that draws from an unticked analysis.
-- Items the Focus is not offered at all are not shown as boxes. One quiet line ("Not offered for Focus …") names them.
+- Items the Focus is not offered at all are not shown as boxes. One quiet line ("Not offered for Focus …") names them. The activity items are never listed there for a workbook or a CSV: they belong to DAM recordings alone.
 
 The `omit:` block belongs to the **experiment**, not to a Focus. Unticking an analysis leaves it out of every Focus that would have been offered it.
 
 ## What a run does with it
 
 - Each left-out item is written in the run log (`Left out — <label>: unticked in the Hub (omit: in survival_config.yaml)`), in the Run Summary's `left_out` list, and in a **Left out of this run** table in the Focus's report section.
-- **The forest follows the hazard ratios.** If `hazard_ratios` is omitted, the Hazard-ratio forest is left out too, with the reason "draws from Pairwise hazard ratios, which is unticked". Its Plots box is greyed until you tick the analysis again.
+- **The forest follows the hazard ratios.** If `hazard_ratios` is omitted, the Hazard-ratio forest is left out too, with the reason "draws from Pairwise hazard ratios, which is unticked". Its Plots box is greyed until you tick the analysis again. Activity by treatment follows `activity` in the same way.
 - Files an earlier run wrote for an item that is now left out (its PNG, or its statistics CSV) are **deleted**, so the folder never shows an old figure as if it were current.
 - Only items the Focus is offered can be left out of it. Omitting `interaction` means nothing to a one-factor Focus and is not reported there.
 - Left Out is not the same as **Not Applicable**. Left Out is your choice. Not Applicable means the data could not support the item. See [Not Applicable and Left Out](help:not-applicable).

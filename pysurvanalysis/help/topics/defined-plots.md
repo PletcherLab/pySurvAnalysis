@@ -4,7 +4,7 @@ A **Defined Plot** is a named group of treatments that you write into the DLife 
 
 ## The DefinedPlots sheet
 
-Defined Plots are read only from an Excel (`.xlsx`) DLife workbook with a sheet named exactly `DefinedPlots`. CSV inputs have none.
+Defined Plots are read only from an Excel (`.xlsx`) DLife workbook with a sheet named exactly `DefinedPlots`. CSV inputs, [DAM recordings](help:dam-recordings) and [worm plate workbooks](help:worm-workbooks) have none.
 
 - **One column per plot.**
 - **Row 1:** the plot's name. It is used as the figure title, the report heading and in the file name.

@@ -64,6 +64,7 @@ The fitted parameters themselves (for example the Weibull scale and shape) are n
 ## Pitfalls
 
 - **Census data is interval data.** Deaths are recorded at census ages, so many share a time. The models treat each recorded age as exact.
+- **An age of 0 cannot be fitted.** The three distributions need every time above 0. pySurv leaves out a worm scored at Day 0 of a [worm plate workbook](help:worm-workbooks) for this reason, with a warning naming its plate.
 - **Assumed censoring adds a block of censored individuals at the last census**, which mostly affects the upper tail of the fit.
 - **Per-treatment fits only.** The app does not fit an AFT regression with treatment or factor effects. To model factor effects, use the [Cox](help:cox-factorial) or [RMST](help:rmst-factorial) factorial models.
 

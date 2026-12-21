@@ -21,17 +21,18 @@ If a Focus is both blocked and analysed, it is shown as **blocked**.
 
 ## Out of Date
 
-When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, the time unit a workbook's ages were converted into, a DAM recording's death-detection settings, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
+When a run finishes it writes into the Run Summary what it was run from: the Focus's **analytic definition** (factors, ordered levels and Reference Levels), the Exclusion Group's name and the chambers actually removed, a fingerprint (sha256) of the data file, the censoring policy, the time unit a workbook's ages were converted into, a DAM recording's death-detection and activity settings, how a worm plate workbook's OtherDead worms were counted, and what the run left out. Afterwards the app compares that record with what a run would use now. A difference gives one of these reasons:
 
 - "the Focus's factors or levels changed" – a level added or removed, a factor added or removed, or the **level order** changed
 - "a Reference Level changed" – compared as the baseline the model actually uses, so writing down the default reference (as the Focus window does on Save) is not a change
 - "analysed under exclusion group 'A', config now asks for 'B'"
 - "the excluded chambers changed — now also excludes chamber(s) …; no longer excludes …" – the active group's rows were edited (or the workbook's ChamberFlags changed). Only chambers inside this Focus count: excluding a chamber of another slice changes none of this Focus's numbers.
-- "the data file's contents changed since the analysis" – the workbook or CSV was edited or replaced, or a DAM recording's monitor files or `dam_design.csv` changed
+- "the data file's contents changed since the analysis" – the workbook (DLife or worm plate) or CSV was edited or replaced, or a DAM recording's monitor files or `dam_design.csv` changed
 - "analysed with assumed censoring on, config now has it off" (or the reverse) – workbooks only, since the policy changes nothing for CSV data
 - "analysed with ages in hours, config now asks for days" – `global.time_unit` changed. Workbooks and DAM recordings only, since a CSV's ages are never converted. Results saved before the unit converted anything were in hours.
 - "deaths were found with a 6-hour window and threshold 3, config now asks for a 4-hour window and threshold 3" – a DAM recording's `input.death_detection` changed (see [DAM activity monitor recordings](help:dam-recordings))
 - "activity was measured over 0–24 h in 60-minute bins (raster 30 minutes), config now asks for over 0–12 h, 12–24 h in 60-minute bins (raster 30 minutes)" – a DAM recording's `input.activity` changed (see [Activity](help:analysis-activity))
+- "OtherDead worms were counted as deaths, config now has them censored at their census" (or the reverse) – a worm plate workbook's `input.other_deaths` changed, set by **Other deaths:** on the QC panel or in the Project dialog (see [Worm plate workbooks](help:worm-workbooks))
 - "analysed before pySurv measured a DAM recording's activity" – a DAM recording analysed by a version of pySurv without the Activity analysis; re-run it to add the activity results
 - "the analyses selection changed — now leaves out …" / "the plots selection changed — now includes …" – boxes ticked or unticked on the Analyze or Plots panels (the `omit:` block)
 - "the saved results predate Focuses and record no definition"
@@ -70,7 +71,7 @@ Data holding levels the Focus does not name is normal, since selecting a subset 
 
 **Empty** – a treatment the data file *does* contain has no individuals once the active Exclusion Group and the workbook's chamber flags are applied ("treatment 'Male/40x' is in the data file but has no individuals once exclusions are applied — change the Exclusion Group or drop that level from the Focus"). QC has removed a whole cell from under the Focus. Either change the Exclusion Group or untick that level. A cell the data *never* had is merely absent, and absence does not block. A Focus that selects no individuals at all is blocked with "Focus '…' selects no individuals".
 
-The Hub and the preflight estimate blocking from the Design sheet and the excluded chambers. A run confirms it from the loaded data.
+The Hub and the preflight estimate blocking from the design (the Design sheet, or a DAM recording's `dam_design.csv`) and the excluded chambers. A run confirms it from the loaded data.
 
 A blocked Focus's section in the Project Report says it "is blocked — it cannot run as declared, so nothing was analysed for it", lists the reasons, and notes that the member's other Focuses are unaffected.
 

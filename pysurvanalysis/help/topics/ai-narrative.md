@@ -4,7 +4,7 @@ The AI narrative is an optional, AI-written prose summary for the Project Report
 
 ## Setting up a provider
 
-Two providers are supported. The app uses whichever has an API key set:
+Two providers are supported, both through pyLabKit, the shell the lab's analysis apps share. The app uses whichever has an API key set:
 
 | Provider | Environment variable | Model used | Python package |
 |---|---|---|---|
@@ -14,9 +14,9 @@ Two providers are supported. The app uses whichever has an API key set:
 Set the key either:
 
 - as an environment variable before starting the app, or
-- in a file named `.env` in the folder you start the app from (or any folder above it), containing a line such as `ANTHROPIC_API_KEY=sk-...`.
+- in a file named `.env` containing a line such as `ANTHROPIC_API_KEY=sk-...`, either in pySurv's own settings folder (`~/.config/pysurvanalysis/.env`, or under `$XDG_CONFIG_HOME` when that is set) or in the folder you start the app from (or any folder above it; the Lab Hub starts pySurv in its own folder).
 
-A variable already set in the environment takes precedence over the `.env` file. The model is fixed per provider; it cannot be chosen in the app. Keep your key out of shared folders and version control.
+A variable already set in the environment takes precedence over either file, and the settings folder's `.env` over the other one. A key added to a `.env` while pySurv is open is read the next time it starts. The model is fixed per provider; it cannot be chosen in the app. Keep your key out of shared folders and version control.
 
 ## In the app
 
@@ -62,11 +62,11 @@ For each Focus, the app sends a compact text **digest** of that Focus's saved re
 
 For the across-Focuses paragraph it sends the Project's question (from `project.yaml`) and the per-Focus paragraphs the AI has just written — not the numbers again.
 
-**Never sent:** the data file or any individual-level records, census counts, chamber identities, file names or paths, life tables, figures, the hazard-ratio, Gehan-Wilcoxon, parametric or proportional-hazards tables, and any Focus whose results are not current. Your API key goes only to its own provider.
+**Never sent:** the data file or any individual-level records, census counts, chamber identities, file names or paths, life tables, figures, the hazard-ratio, Gehan-Wilcoxon, parametric or proportional-hazards tables, a DAM recording's activity tables, and any Focus whose results are not current. Your API key goes only to its own provider.
 
 ## The instructions the AI is given
 
-Every request carries the same rules: summarise numbers that have already been computed; never compute, infer or estimate anything; never speculate about mechanism; write plain prose without headings or lists; and if a number is absent, say the analysis does not report it rather than guess. The across-Focuses request adds: describe agreement and disagreement qualitatively, and do not combine, average or meta-analyse the numbers or state a combined effect or p-value. The Standard Lifespan type also asks for median and mean lifespan per treatment, which log-rank comparisons were significant, and — when a factorial model is present — each main effect and whether the interaction was significant, relative to the Reference Levels.
+Every request carries the same rules: summarise numbers that have already been computed; never compute, infer or estimate anything; never speculate about mechanism; write plain prose without headings or lists; and if a number is absent, say the analysis does not report it rather than guess. The across-Focuses request adds: describe agreement and disagreement qualitatively, and do not combine, average or meta-analyse the numbers or state a combined effect or p-value. The Standard Lifespan type also asks for median and mean lifespan per treatment, which log-rank comparisons were significant, and — when a factorial model is present — each main effect and whether the interaction was significant, relative to the Reference Levels. The Starvation type asks for the same, but as a starvation-resistance experiment: median and mean survival time under starvation per treatment, in the time unit given.
 
 ## When it fails
 

@@ -13,9 +13,10 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | Key | Meaning |
 |---|---|
 | `analyzed_at` | date and time of the run (to the second) |
-| `input_file` | name of the data file |
-| `data_sha256` | the SHA-256 hash of the data file's contents, so an edited data file can be told from the one analysed |
-| `experiment_type` | the Experiment Type key, e.g. `standard_lifespan` |
+| `input_file` | name of the data file (for a DAM recording, its folder) |
+| `data_location` | only when the config's `data_file:` names a file elsewhere: `{written, resolved}`, the path as written and where it was found |
+| `data_sha256` | the SHA-256 hash of the data file's contents, so an edited data file can be told from the one analysed. A DAM recording's design and monitor files are hashed together |
+| `experiment_type` | the Experiment Type key: `standard_lifespan` or `starvation` |
 | `focus` | the Focus record (see below) |
 | `factors` | the Focus's varying factors |
 | `discovered_factors` | every factor found in the data file |
@@ -26,8 +27,9 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | `n_chambers` | number of chambers |
 | `time_min`, `time_max` | the observation window |
 | `assume_censored` | the censoring policy: `true` when individuals unaccounted for at the last census are censored |
-| `time_unit` | the unit ages were given in (`days`, `hours` or `minutes`), for workbooks and DAM recordings |
+| `time_unit` | the unit ages were given in (`days`, `hours` or `minutes`), for workbooks (DLife and worm plate) and DAM recordings |
 | `death_detection` | DAM recordings: the `{window_hours, threshold}` deaths were found with |
+| `worm` | worm plate workbooks: `day_0` (the start, as a date and time), `day_0_text` (as the About sheet gives it), `other_deaths` (`death` or `censored`) and `other_dead` (how many OtherDead worms were scored after Day 0 on the plates not excluded). See [Worm plate workbooks](help:worm-workbooks) |
 | `activity` | DAM recordings: the `input.activity` settings used (`windows_hours`, `bin_minutes`, `raster_bin_minutes`) |
 | `activity_tests` | DAM recordings: one record per activity window with `window`, `n_treatments`, `n_flies`, `anova_F`, `anova_p`, `kruskal_H` and `kruskal_p`; absent when no window could be tested. See [Activity](help:analysis-activity) |
 | `exclusion_group` | name of the config's active Exclusion Group, or `null` |
@@ -69,7 +71,7 @@ Summaries written by earlier versions lack some of these keys (`excluded_chamber
 
 ## How it is used
 
-- **Out of Date.** The Hub compares the recorded `focus.definition` and `exclusion_group` with what the config declares now, and, where this file recorded them, `data_sha256`, `excluded_chambers`, `assume_censored`, `time_unit`, `death_detection`, `activity` and `omit` with the data file, exclusions and settings as they are now. If any of them changed, the Focus is **Out of Date**: the Hub says so, and the Project Report shows no results for it until it is re-run. Display names and colours are not part of the comparison. A summary with no recorded definition (from before Focuses existed) is always Out of Date. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
+- **Out of Date.** The Hub compares the recorded `focus.definition` and `exclusion_group` with what the config declares now, and, where this file recorded them, `data_sha256`, `excluded_chambers`, `assume_censored`, `time_unit`, `death_detection`, `activity`, `worm` (its `other_deaths`) and `omit` with the data file, exclusions and settings as they are now. If any of them changed, the Focus is **Out of Date**: the Hub says so, and the Project Report shows no results for it until it is re-run. Display names and colours are not part of the comparison. A summary with no recorded definition (from before Focuses existed) is always Out of Date. See [Analysed, Out of Date, Blocked and Orphaned results](help:focus-status).
 - **Not analysed.** A Focus with no Run Summary is "not analysed"; the report never analyses it on your behalf.
 - **The Project Report** rebuilds each Focus's section from this file plus the saved CSVs and figures, and fills the Focus Inventory from it.
 - **The AI narrative** reads the same saved numbers.

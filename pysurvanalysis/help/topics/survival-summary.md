@@ -90,7 +90,7 @@ A blank cell means the curve never fell that far.
 
 ## Reading the results
 
-- All times are in the data's time unit (`global.time_unit`, for example days).
+- All times are in the run's time unit (`global.time_unit`): days for a Standard Lifespan and hours for a Starvation, unless the config says otherwise. A DLife workbook's hours, a DAM recording's death times and a worm plate workbook's census dates are converted into it as the data loads.
 - Every table lists treatments in the Focus's display order (the order of its levels), never alphabetically.
 - With census data, medians, their confidence limits and quantiles always fall on census ages, because the KM curve and its band only drop at those times. Two treatments can share a median even though their curves differ.
 - The report rounds numbers to 3 decimal places. For full precision, use the CSV files.

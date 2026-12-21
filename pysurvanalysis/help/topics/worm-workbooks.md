@@ -52,7 +52,7 @@ Changing it makes the results [Out of Date](help:focus-status). The run log, the
 
 ## A Project of worm experiments
 
-In **Create project…** (or **Initialize existing directory…**, which reads it from the members' data), choose **Data: Worm plate workbook**. It is written as `input: {format: worm}` in the Project Defaults, and a member whose `data/` holds no workbook yet is told so: `No worm plate workbook (.xlsx) in <member>'s data/ folder yet.` See [Creating or editing a Project](help:project-create).
+In **Create project…** (or **Initialize existing directory…**, which proposes it when every member that holds data holds a worm plate workbook), choose **Data: Worm plate workbook**. It is written as `input: {format: worm}` in the Project Defaults, and a member whose `data/` holds no workbook yet is told so: `No worm plate workbook (.xlsx) in <member>'s data/ folder yet.` See [Creating and opening a Project](help:project-create).
 
 ## Plates as chambers
 

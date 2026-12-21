@@ -27,7 +27,7 @@ An offered item is Not Applicable when the populated treatments cannot support i
 
 ### In the Hub, before running
 
-The Hub estimates the shape from the Design sheet and the active exclusions. An offered item that is estimated not to be computable has its checkbox **greyed out**, and its tooltip ends with `Not applicable to Focus X: <reason>.` The Focus card's shape line marks the same items *(not computable: …)*.
+The Hub estimates the shape from the design alone (the workbook's Design sheet, or a DAM recording's `dam_design.csv`) and the active exclusions. An offered item that is estimated not to be computable has its checkbox **greyed out**, and its tooltip ends with `Not applicable to Focus X: <reason>.` The Focus card's shape line marks the same items *(not computable: …)*.
 
 ### Where a run records it
 

@@ -22,7 +22,7 @@ strict,12,suspicious survival
 | Column | Meaning |
 |---|---|
 | `group` | The group's name. Rows with a blank group are ignored. |
-| `chamber` | A chamber id, as on the workbook's Design sheet. A whole number is read as that number however it is written (`12`, `12.0`, ` 12 `). Anything else is read as text. In a DAM recording a chamber is one tube, written monitor-then-channel: `M2-05` (also matched as `m2-5` or `M2 - 05`). |
+| `chamber` | A chamber id, as on the workbook's Design sheet. A whole number is read as that number however it is written (`12`, `12.0`, ` 12 `). Anything else is read as text. In a DAM recording a chamber is one tube, written monitor-then-channel: `M2-05` (also matched as `m2-5` or `M2 - 05`). In a worm plate workbook a chamber is a plate, as on its Design sheet's `Plate` column. |
 | `note` | Optional free text. The app keeps notes it finds but does not display them. |
 
 A chamber may appear in several groups. The file lives in the experiment's `qc/` folder. An older experiment may still have the file at the directory root. That copy is read while `qc/` has none, but nothing is ever written back to it: the first save copies all its groups into `qc/remove_chambers.csv`, which is used from then on. The old root file is left in place and can be deleted.
@@ -31,7 +31,7 @@ You can edit the file by hand, in any editor or spreadsheet (a "CSV UTF-8" save 
 
 ## Making a group active
 
-On the Hub's QC panel, pick the group in **Active group** and click **Set active group**. This writes:
+On the Hub's QC panel, pick the group in **Active group:** and click **Set active group**. Its first item, **none: exclude no chambers**, means no group. This writes:
 
 ```yaml
 exclusions:
@@ -63,7 +63,7 @@ The active group applies to the whole Experiment Directory. A chamber's validity
 
 ## In scripts
 
-An Experiment Script's `run_analysis` step uses the active group from the config, like the Hub. The separate `apply_exclusions` step (parameter `group`, default `default`) adds a named group's chambers on top for the rest of that script; the runs it changes name both groups (`default + extra`) and show as Out of Date against the config. See [Script action reference](help:script-actions).
+An Experiment Script's `run_analysis` step uses the active group from the config, like the Hub. The separate `apply_exclusions` step (parameter `group`, default `default`) adds a named group's chambers on top for the rest of that script; the runs it changes name both groups (`default + extra`) and show as Out of Date against the config. A group the file does not hold stops the step with a message naming the groups it does hold, so a mistyped name never runs as an empty group. See [Script action reference](help:script-actions).
 
 ## Pitfalls
 

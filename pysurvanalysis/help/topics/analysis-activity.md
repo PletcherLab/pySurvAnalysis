@@ -1,6 +1,6 @@
 # Activity (DAM recordings)
 
-A DAM monitor counts how often each tube's fly crosses its infrared beam at every reading. pySurv finds each fly's death from those counts ([DAM activity monitor recordings](help:dam-recordings)), and the **Activity** analysis measures how active each fly was while it was alive, compares the treatments, and tables the activity over time. It is offered only for a DAM recording; a DLife workbook or a CSV has no movement record, and the analysis is not listed for them at all.
+A DAM monitor counts how often each tube's fly crosses its infrared beam at every reading. pySurv finds each fly's death from those counts ([DAM activity monitor recordings](help:dam-recordings)), and the **Activity** analysis measures how active each fly was while it was alive, compares the treatments, and tables the activity over time. It is offered only for a DAM recording; a DLife workbook, a worm plate workbook or a CSV has no movement record, and the analysis is not listed for them at all. An Experiment Script has no step of its own for it: a `run_analysis` step computes it with the rest.
 
 ## In the app
 

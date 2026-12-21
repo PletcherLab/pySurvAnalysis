@@ -14,7 +14,7 @@ There are two: **Standard Lifespan**, the general case, and **Starvation**, whic
 | Label (in the app) | Standard Lifespan |
 | Describes | A census-scored lifespan cohort (DLife workbook): chambers of individuals scored to death, with unaccounted individuals treated as censored. |
 
-Standard Lifespan is the general case. Every analysis the app can do is reachable from it, gated by Focus Shape rather than by type. CSV/TSV cohorts are read under it too (see [Input data formats](help:data-formats)).
+Standard Lifespan is the general case. Every analysis the app can do is reachable from it, gated by Focus Shape rather than by type. CSV/TSV cohorts, [DAM recordings](help:dam-recordings) and [worm plate workbooks](help:worm-workbooks) are read under it too: the data's kind is `input.format` (in a Project, its **Data:**), not a type (see [Input data formats](help:data-formats)).
 
 ### Default global: settings
 
@@ -41,16 +41,17 @@ See [The global: section](help:config-global) for what each does.
 9. Number at risk (`number_at_risk`)
 10. Hazard-ratio forest (`hazard_ratio_forest`) — only when the Focus implies 2+ treatments
 11. Log-log diagnostic (`log_log`) — only when the Focus implies 2+ treatments
+12. Activity raster (`activity_raster`), Activity over time (`activity_over_time`), Activity by treatment (`activity_by_treatment`) and Tube movement traces (`tube_traces`) — only for a [DAM recording](help:dam-recordings); a census never shows them
 
 A Focus that varies two or more factors also gets the **Faceted Kaplan-Meier** (`km_faceted`, which becomes its Headline Figure) and the **Lifespan interaction plot** (`interaction_lifespan`).
 
 ### Analysis Set
 
-Log-rank pairwise, log-rank omnibus, Gehan-Wilcoxon pairwise, pairwise hazard ratios (each offered when the Focus implies 2+ treatments), parametric AFT models (always offered), and the interaction analyses (offered when the Focus varies 2+ factors). Lifetables, summary statistics, median and mean survival always run. See [The Analyze panel and Run analysis](help:analyze-panel).
+Log-rank pairwise, log-rank omnibus, Gehan-Wilcoxon pairwise, pairwise hazard ratios (each offered when the Focus implies 2+ treatments), parametric AFT models (always offered), the interaction analyses (offered when the Focus varies 2+ factors), and [Activity](help:analysis-activity) (offered only for a DAM recording). Lifetables, summary statistics, median and mean survival always run. See [The Analyze panel and Run analysis](help:analyze-panel).
 
 ### Report sections
 
-Each run writes an experiment report for its Focus, with these sections in order: Focus · Experiment summary · Survivorship figures · Factorial analysis · Lifespan statistics · Survival comparisons · Data quality. A section with nothing to show is left out of that report. See [The experiment report](help:experiment-report).
+Each run writes an experiment report for its Focus, with these sections in order: Focus · Experiment summary · Survivorship figures · Factorial analysis · Lifespan statistics · Survival comparisons · Activity · Data quality. A section with nothing to show is left out of that report. See [The experiment report](help:experiment-report).
 
 ## Starvation
 
@@ -79,7 +80,7 @@ global:
 - **In a Project:** choose it in the Project editor (**Create project…**, **Initialize existing directory…** or **Project design…**). It is stored as `defaults: experiment_type:` in `project.yaml`. Members scaffolded by the app also write `experiment_type:` into their own config. Choosing another type changes the *Global* fields to that type's defaults (days for Standard Lifespan, hours for Starvation), except a value you set yourself, which is kept. **Initialize existing directory…** starts from the type its experiments already state.
 - **For a standalone experiment:** the `experiment_type:` key in its `survival_config.yaml`, for example `experiment_type: starvation`. On the command line, `pysurvanalysis upgrade <dir> --type starvation` scaffolds one.
 
-A config with no `experiment_type` key is a Standard Lifespan.
+A standalone config with no `experiment_type` key is a Standard Lifespan. A member that names none takes its Project's type, from `defaults:`, as the members the lab's catalogue (LabData) writes do.
 
 ## Retired types
 

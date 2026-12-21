@@ -7,9 +7,11 @@ A **Focus** is a *named* slice of the factors and levels found in one data file.
 You never type the factors into the config. The app reads them from the data file:
 
 - **DLife workbook** – the factor columns are the Design sheet's columns after `StartTime`, one row per chamber.
+- **DAM recording** – the columns of `dam_design.csv` after `DAM` and `Channel`, one row per tube with a fly (see [DAM activity monitor recordings](help:dam-recordings)).
+- **Worm plate workbook** – the Design sheet's columns after `Plate`, one row per plate; a `Worms` (or `N`) column of starting counts is not a factor (see [Worm plate workbooks](help:worm-workbooks)).
 - **CSV/TSV** – the factor columns of the file (see [Input data formats](help:data-formats)).
 
-Each factor's levels are listed in **first-appearance order**, i.e. the order you typed them in the Design sheet. They are never sorted alphabetically, because controls are usually entered first and alphabetical sorting could silently make a mutant the reference.
+Each factor's levels are listed in **first-appearance order**, i.e. the order you typed them in the Design sheet (or in the design file). They are never sorted alphabetically, because controls are usually entered first and alphabetical sorting could silently make a mutant the reference.
 
 ## The three roles a factor can play
 
@@ -78,6 +80,7 @@ Focuses belong to one Member Experiment. They are **never** inherited from `proj
 - A Focus that pools over a factor (for example sex) mixes those individuals into every curve. If sexes differ, analyse them in separate Focuses, or keep the factor varying.
 - Changing a Focus's factors, levels, level order or Reference Level after it has been analysed makes its saved results **Out of Date** until it is re-run.
 - Renaming a Focus by hand in the YAML leaves its old results folder behind as **Orphaned Results**. Rename in the Focus window instead, which moves the results with the name.
+- **Delete…** in the Focus card deletes the Active Focus from the config and asks whether its results in `analysis/<focus>/` go with it (**Delete Focus and results**) or stay as Orphaned Results (**Delete Focus, keep results**). The last Focus cannot be deleted: an experiment needs one.
 
 ## See also
 

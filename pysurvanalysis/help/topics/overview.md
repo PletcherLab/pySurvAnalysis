@@ -1,12 +1,12 @@
 # What pySurv does
 
-pySurv analyses lifespan experiments: cohorts of individuals (flies in vials or chambers, for example) scored at each census until death. It reads a DLife census workbook (`.xlsx`) or a CSV/TSV cohort, builds life tables and Kaplan-Meier survivorship, compares treatments with the usual tests (log-rank, Gehan-Wilcoxon, Cox hazard ratios, parametric AFT fits and, for designs that cross two or more factors, Cox and RMST interaction models), draws the standard figures, and writes a PDF report for every analysis it runs.
+pySurv analyses lifespan and starvation experiments: cohorts of individuals (flies in vials or chambers, worms on plates) scored at each census until death. It reads a DLife census workbook (`.xlsx`), a [worm plate workbook](help:worm-workbooks) of *C. elegans* plates, a [DAM recording](help:dam-recordings) (TriKinetics activity monitors, where a fly's death is found from when it stops moving) or a CSV/TSV cohort, builds life tables and Kaplan-Meier survivorship, compares treatments with the usual tests (log-rank, Gehan-Wilcoxon, Cox hazard ratios, parametric AFT fits and, for designs that cross two or more factors, Cox and RMST interaction models), draws the standard figures (and, for a DAM recording, each fly's activity), and writes a PDF report for every analysis it runs.
 
-Everything the app does can also be run headless from the command line, and the same settings drive both, so a report made in the Hub and one made by an unattended Batch Run are the same report.
+The main runs (one experiment's analysis, a Project Script, a Batch Run) can also be made headless from the [command line](help:command-line), and the same settings drive both, so a report made in the Hub and one made by an unattended Batch Run are the same report.
 
 ## The ideas you need
 
-- **Experiment Directory** — one data file's folder: `survival_config.yaml` at its root, the workbook or CSV at the root or in `data/`, results in `analysis/<focus>/`, quality-control state in `qc/`.
+- **Experiment Directory** — one data file's folder: `survival_config.yaml` at its root, the workbook, CSV or DAM monitor files at the root or in `data/`, results in `analysis/<focus>/`, quality-control state in `qc/`.
 - **Focus** — a named slice of the factors and levels found in the data file (for example *Females only, 20x vs 40x density*). Each Focus is analysed on its own, and every output file carries its name. A config with no Focuses has one anyway, called `Unfiltered`.
 - **Project** — a folder with a `project.yaml` whose subfolders are **Member Experiments**: separate experiments asking one question in slightly different ways. A Project binds their results into one Project Report but **never pools them**.
 - **Batch** — any folder with Projects somewhere beneath it, used to run a script in every Project unattended.

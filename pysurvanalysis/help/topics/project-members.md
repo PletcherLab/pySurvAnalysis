@@ -1,6 +1,6 @@
 # The Experiments card — members
 
-The **Experiments** card is the second card in the Project panel. It lists the open Project's Member Experiments, along with any subfolders that are not members yet, and holds the six ways to make a new member. Double-click a member to load it. The card is dimmed, and all five buttons are disabled, until a Project is open.
+The **Experiments** card is the second card in the Project panel. It lists the open Project's Member Experiments, along with any subfolders that are not members yet, and holds the buttons that make new members. Double-click a member to load it. The card is dimmed, and all six buttons are disabled, until a Project is open.
 
 ## The members table
 
@@ -12,7 +12,7 @@ There is one row per member (a subfolder with a `survival_config.yaml`), in name
 | **Config** | whether the folder has a `survival_config.yaml` | `yes`, or `missing` (in red) for a folder that is not a member yet |
 | **Focuses** | how many Focuses the member has, and the first three names | `2: Unfiltered, FemalesOnly`, `5: A, B, C …` when there are more than three; `—` when none can be resolved (no declared Focus and the data file cannot be read, for example a member with no data yet) |
 | **N** | individuals in one analysed slice | for the loaded member, the Active Focus's total when it has current results; otherwise the largest Focus with current results. Hover over the cell to see which Focus it is. `—` when no Focus has current results (an Out of Date result is not counted). It is never a sum over Focuses, which overlap |
-| **Analysed** | how far the member's Focuses are analysed (see below) | `no`, `1/3`, a timestamp, `yes`, `re-run needed`, `1/3 · 1 blocked`, `blocked: no data`, `blocked: ambiguous`, `blocked: conflict`, `blocked: duplicate` |
+| **Analysed** | how far the member's Focuses are analysed (see below) | `no`, `1/3`, a timestamp, `yes`, `re-run needed`, `1/3 · 1 blocked`, `blocked: no data`, `blocked: ambiguous`, `blocked: conflict`, `blocked: duplicate`, `blocked: unreadable`, `blocked: bad config` |
 | **Exclusions** | the active Exclusion Group in the member's config | the group name, or `none` |
 
 ### The Analysed column
@@ -20,6 +20,7 @@ There is one row per member (a subfolder with a `survival_config.yaml`), in name
 Hover over the **N** and **Analysed** column headers for a reminder of what they count. The first rule that applies wins:
 
 - `blocked: no data` / `blocked: ambiguous`: the member itself cannot run — its config names no data file the loader can find, or the folder holds several candidate data files and no `data_file:` says which is the experiment (see *Red rows* below).
+- `blocked: unreadable` / `blocked: bad config`: the folder cannot be listed, or its config does not parse. The tooltip says what is wrong; it has to be sorted out by hand.
 - `blocked: conflict`: the member's `data_file:` names a file outside its folder, but the folder also holds a data file of its own. The app will not guess which one is the experiment. Remove `data_file:` or move the local file out.
 - `blocked: duplicate`: an earlier member (in name order) already reads the same data file. Only that member is analysed. The row shows no Focuses and cannot be loaded; decide which member should read the file.
 - `k/n · b blocked`: at least one Focus is **Blocked** (it names a level the data lacks, or the active Exclusion Group empties one of its cells). Here *k* is the number of Focuses with current results, *n* the number of Focuses, and *b* the number blocked.
@@ -41,7 +42,7 @@ Selecting a row (single click) also tells **Plot editor…** on the Actions card
 
 ### Right-click
 
-On a member row, **Edit About…** opens the About Editor (pysurv-config) on that member's folder, to describe the recording: its title, purpose, flies, protocol and what each level means. It writes the `about:` section of the member's config and nothing else, and no analysis reads it. See [The about: section and pysurv-config](help:config-about).
+On a member row, **Edit About… (*member*)** opens the About Editor (pysurv-config) on that member's folder, to describe the recording: its title, purpose, flies, protocol and what each level means. It writes the `about:` section of the member's config and nothing else, and no analysis reads it. On a `missing` row the item is greyed: scaffold the config first. See [The about: section and pysurv-config](help:config-about).
 
 ## Making a member
 
@@ -49,7 +50,7 @@ The first three buttons cover folders inside the Project.
 
 | Button | When | What it does |
 |---|---|---|
-| **Create experiment…** | the member folder does not exist yet | Asks for a folder name, creates it with an empty `data/`, and writes a minimal `survival_config.yaml` that inherits everything from the Project Defaults. It then offers **Add data file…** (copies a `.xlsx`, `.csv` or `.tsv` into `data/`), **Copy config from…** (replaces the scaffold with another member's config, refused if its Experiment Type differs; its `data_file:` is left behind, because it names that member's own file, and of its `about:` only what members share comes along, never its title, purpose, notes or `run:`), or **Later**. It refuses a name that is not a single folder name, and a folder that already exists (use *Initialize* for that). |
+| **Create experiment…** | the member folder does not exist yet | Asks for a folder name, creates it with an empty `data/`, and writes a minimal `survival_config.yaml` that inherits everything from the Project Defaults. It then offers **Add data file…** (copies a `.xlsx`, `.csv` or `.tsv` into `data/`; a file whose name Windows cannot hold is refused, so rename it first), **Copy config from…** (replaces the scaffold with another member's config, refused if its Experiment Type differs; its `data_file:` is left behind, because it names that member's own file, and of its `about:` only what members share comes along, never its title, purpose, notes or `run:`), or **Later**. It refuses a name that is not a single folder name or that Windows cannot make (such as one holding `:` or ending in a dot), and a folder that already exists (use *Initialize* for that). |
 | **Initialize existing directory…** | the folder is in the Project but has no config | Lists the Project's subfolders that have no config, each with its state (for example `empty`, `no config`), and scaffolds a minimal config in the one you pick. Nothing is moved, because the loader already finds a data file at the folder root or in `data/`. If the folder holds several candidate data files, it then asks which one is the experiment and writes `data_file:` into the config. When every folder already has a config it says so and points you to *Create experiment…*. A folder that cannot be listed (`unreadable`) is refused, and has to be fixed outside the app. |
 | **Experiment configs…** | to see or fix many at once | Opens the bulk view (below). |
 
@@ -57,11 +58,13 @@ The three buttons under **Bring one in from outside** reach outside the Project.
 
 | Button | What it needs | What it does |
 |---|---|---|
-| **Add directory…** | a folder **outside** the Project with a `data/` subfolder holding a `.xlsx` that validates as a DLife workbook | **Copies** the whole folder into the Project. If it has no `survival_config.yaml`, a minimal one is written (with `data_file:` when `data/` holds more than one data file). A folder that is already a direct child of the Project is refused with a pointer to *Initialize existing directory…*. A destination that already exists is refused rather than merged. |
-| **Add experiment…** | one DLife workbook (`.xlsx`) | Creates a member named after the file (`cohort_a.xlsx` becomes `cohort_a/`), puts the workbook in its `data/` (**moved** if it was already inside the Project tree, **copied** otherwise), and writes a minimal config. |
-| **Reference data file…** | one DLife workbook (`.xlsx`) **outside** the Project | Creates a member named after the file and writes a minimal config whose `data_file:` is the workbook's path relative to the new member folder. The workbook is **neither copied nor moved**: it is only ever read where it is. Refused, with nothing written, for a workbook inside the Project (use *Add experiment…*), one on another drive (no relative path exists), a member folder that already exists, and a workbook another member already reads. |
+| **Add directory…** | a folder **outside** the Project with a `data/` subfolder holding a `.xlsx` that validates as a DLife workbook or a [worm plate workbook](help:worm-workbooks) | **Copies** the whole folder into the Project. If it has no `survival_config.yaml`, a minimal one is written (with `data_file:` when `data/` holds more than one data file). A folder that is already a direct child of the Project is refused with a pointer to *Initialize existing directory…*. A destination that already exists is refused rather than merged, and so is a Project, or a folder whose config reads its data through a `data_file:` outside itself (use *Reference data file…* on that workbook). |
+| **Add experiment…** | one DLife or worm plate workbook (`.xlsx`) | Creates a member named after the file (`cohort_a.xlsx` becomes `cohort_a/`), puts the workbook in its `data/` (**moved** if it was already inside the Project tree, **copied** otherwise), and writes a minimal config. |
+| **Reference data file…** | one DLife or worm plate workbook (`.xlsx`) **outside** the Project | Creates a member named after the file and writes a minimal config whose `data_file:` is the workbook's path relative to the new member folder. The workbook is **neither copied nor moved**: it is only ever read where it is. Refused, with nothing written, for a workbook inside the Project (use *Add experiment…*), one on another drive (no relative path exists), a member folder that already exists, and a workbook another member already reads. |
 
-A workbook validates as DLife when it has Design and RawData sheets with the columns each needs and at least one factor column after `StartTime`.
+A workbook validates as DLife when it has Design and RawData sheets with the columns each needs and at least one factor column after `StartTime`. A worm plate workbook is recognised by its About, Design and Data sheets, and must pass the checks on [its page](help:worm-workbooks).
+
+A [DAM recording](help:dam-recordings) has no workbook, so none of these buttons takes one. Make the member with *Create experiment…* (choose **Later**), or *Initialize existing directory…* on a folder that already holds it, and put its `Monitor<N>.txt` files and design in its `data/`. The monitor files are found as a DAM recording whatever the Project's **Data** says, so a DLife Project can hold DAM members too; only a DAM Project refuses a workbook member.
 
 ### Reading a workbook where it lies
 
