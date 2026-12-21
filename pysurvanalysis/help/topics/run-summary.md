@@ -29,7 +29,7 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | `assume_censored` | the censoring policy: `true` when individuals unaccounted for at the last census are censored |
 | `time_unit` | the unit ages were given in (`days`, `hours` or `minutes`), for workbooks (DLife and worm plate) and DAM recordings |
 | `death_detection` | DAM recordings: the `{window_hours, threshold}` deaths were found with |
-| `worm` | worm plate workbooks: `day_0` (the start, as a date and time), `day_0_text` (as the About sheet gives it), `other_deaths` (`death` or `censored`) and `other_dead` (how many OtherDead worms were scored after Day 0 on the plates not excluded). See [Worm plate workbooks](help:worm-workbooks) |
+| `worm` | worm plate workbooks: `day_0` (the start, as a date and time), `day_0_text` (as the About sheet gives it), `other_deaths` (`death` or `censored`) and `other_dead` (how many OtherDead worms were scored after Day 0 on this Focus's plates, less any excluded). See [Worm plate workbooks](help:worm-workbooks) |
 | `activity` | DAM recordings: the `input.activity` settings used (`windows_hours`, `bin_minutes`, `raster_bin_minutes`) |
 | `activity_tests` | DAM recordings: one record per activity window with `window`, `n_treatments`, `n_flies`, `anova_F`, `anova_p`, `kruskal_H` and `kruskal_p`; absent when no window could be tested. See [Activity](help:analysis-activity) |
 | `exclusion_group` | name of the config's active Exclusion Group, or `null` |

@@ -105,8 +105,8 @@ class AnalysisResult:
         #: input): ``{"window_hours", "threshold"}``.
         self.death_detection: dict | None = None
         #: A worm plate workbook's Day 0 and how its OtherDead worms were
-        #: counted (ADR-0018): ``{"day_0", "other_deaths", "other_dead"}``.
-        #: None for any other input.
+        #: counted (ADR-0018): ``{"day_0", "other_deaths", "other_dead"}``,
+        #: ``other_dead`` over the Focus's plates. None for any other input.
         self.worm: dict | None = None
         #: A DAM recording's activity (ADR-0017): an ActivityResult holding
         #: its flies' tubes and, when the analysis ran, its tables; and the
@@ -356,10 +356,6 @@ def run_analysis(
         other_deaths=other_deaths,
     )
     worm_counts = raw_data.attrs.get("worm")
-    if worm_counts:
-        emit(f"  Day 0: {worm_counts['day_0_text']}, the About sheet's start. "
-             f"{worm_counts['other_dead']} OtherDead worm(s) "
-             f"{worm.describe_other_deaths(worm_counts[worm.OTHER_DEATHS_KEY])}.")
     if dam_recording:
         settings = dam.detection_settings(detection)
         emit(f"  Deaths found from movement: more than {settings['threshold']} "
@@ -386,6 +382,16 @@ def run_analysis(
     if stale:
         raise BlockedFocusError(focus, stale)
     individual_data = fm.apply_focus(raw_data, focus)
+    if worm_counts:
+        ## OtherDead worms on the Focus's plates alone: a plate outside the
+        ## Focus is not in its report or its Run Summary.
+        worm_counts = worm.counted_over(
+            worm_counts, raw_data.attrs.get(worm.OTHER_DEAD_BY_PLATE) or {},
+            individual_data["chamber"].unique() if len(individual_data) else ())
+        emit(f"  Day 0: {worm_counts['day_0_text']}, the About sheet's start. "
+             f"{worm_counts['other_dead']} OtherDead worm(s) "
+             f"{worm.describe_other_deaths(worm_counts[worm.OTHER_DEATHS_KEY])} "
+             f"(on this Focus's plates).")
     named = [f for f in focus.factors if f in raw_data.columns]
     unassigned = int(raw_data[named].isna().any(axis=1).sum()) if named else 0
     if unassigned:

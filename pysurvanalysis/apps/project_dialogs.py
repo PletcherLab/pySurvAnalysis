@@ -59,6 +59,7 @@ from ..domain import (
 )
 from ..domain.project import refuse_unportable_folder
 from ..experiment_types import available_types, get_type
+from ..help.pages import MANUAL
 from ..help.window import HelpButton, install_f1, with_help
 
 #: ``defaults:`` keys this dialog owns. Anything else in the section rides
@@ -195,7 +196,10 @@ class ProjectInfoDialog(QDialog):
             "written as input.format: dam or worm in the Project Defaults, so "
             "every member reads its data that way.")
         self.data_combo.currentIndexChanged.connect(self._on_data_changed)
-        dform.addRow("Data:", with_help(self.data_combo, "dam-recordings"))
+        data_row = with_help(self.data_combo, "dam-recordings")
+        ## Its ? follows the choice: the worm page for worm plate workbooks.
+        self._data_help = data_row.findChild(HelpButton)
+        dform.addRow("Data:", data_row)
         ## A worm plate workbook's OtherDead column: deaths, or censored at
         ## their census (ADR-0018). Shown only for worm plate workbooks.
         self.other_combo = QComboBox()
@@ -395,11 +399,16 @@ class ProjectInfoDialog(QDialog):
             self.other_combo.setCurrentIndex(index)
 
     def _sync_other_row(self) -> None:
-        """Other deaths: is a worm plate workbook's question alone."""
+        """Other deaths: is a worm plate workbook's question alone, and the
+        Data: row's ? opens the page for the data chosen."""
+        worm_data = self.data_combo.currentData() == "worm"
+        topic = "worm-workbooks" if worm_data else "dam-recordings"
+        self._data_help.set_ref(
+            topic, tooltip=MANUAL.labels.button_tooltip.format(
+                title=MANUAL.pages.title(topic), topic=topic))
         form = getattr(self, "_data_form", None)
         if form is not None:
-            form.setRowVisible(self._other_row,
-                               self.data_combo.currentData() == "worm")
+            form.setRowVisible(self._other_row, worm_data)
 
     # ── the type and its globals ───────────────────────────────────────────
 

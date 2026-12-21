@@ -41,9 +41,9 @@ The title is `<experiment> · <focus> — Survival Analysis`, with a short descr
 | Treatments, Individuals, Deaths | counts in this Focus |
 | Censored | number and percentage censored |
 | Exclusion group | the active Exclusion Group and how many chambers it actually removed — or "no chambers removed (… listed, none present in this data)", "nothing listed", "none" |
-| Censoring policy | "unaccounted individuals censored" or "unaccounted individuals ignored" |
+| Censoring policy | DLife and worm plate workbooks only: "unaccounted individuals censored" or "unaccounted individuals ignored" (see [Censoring policy](help:censoring)) |
 | Day 0 | worm plate workbooks only: the start the ages count from, as the workbook's About sheet gives it |
-| Other deaths | worm plate workbooks only: how many OtherDead worms there were, and whether they were "counted as deaths" or "censored at their census" (`input.other_deaths`; see [Worm plate workbooks](help:worm-workbooks)) |
+| Other deaths | worm plate workbooks only: how many OtherDead worms there were on this Focus's plates, and whether they were "counted as deaths" or "censored at their census" (`input.other_deaths`; see [Worm plate workbooks](help:worm-workbooks)) |
 
 ### Cover status lines
 

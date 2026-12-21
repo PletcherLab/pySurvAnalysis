@@ -934,7 +934,7 @@ input:
   other_deaths: censored   # or death, the default
 ```
 
-Changing it makes the results [Out of Date](#focus-status). The run log, the Run Summary and the report's cover say how many OtherDead worms there were and how they were counted.
+Changing it makes the results [Out of Date](#focus-status). The run log, the Run Summary and the report's cover say how many OtherDead worms there were and how they were counted. Each Focus counts only its own plates, so a Focus of one genotype names that genotype's OtherDead worms alone.
 
 ### A Project of worm experiments
 
@@ -1336,7 +1336,7 @@ The value must be `true` or `false`; [Validate YAMLs](#validation) reports anyth
 
 ### How it shows in the results
 
-- **Report cover**: the "Censoring policy" line reads *unaccounted individuals censored* (on) or *unaccounted individuals ignored* (off). It is shown for every input, though the setting changes nothing for a DAM recording or a CSV. The cover also gives the total number and percentage censored, and for a worm plate workbook an "Other deaths" line saying how OtherDead worms were counted.
+- **Report cover**: the "Censoring policy" line reads *unaccounted individuals censored* (on) or *unaccounted individuals ignored* (off). It is shown for a DLife or worm plate workbook only: for a DAM recording or a CSV the setting changes nothing, so the line is left off. The cover also gives the total number and percentage censored, and for a worm plate workbook an "Other deaths" line saying how OtherDead worms were counted.
 - **Per-treatment summary**: `n_censored` and `pct_censored` for each treatment ([Summary statistics](#survival-summary)).
 - **Run Summary**: `assume_censored` is recorded in `run_summary_<focus>.json`.
 - **Project Report**: when members of a Project use different policies, a Divergence Note says so, because the same raw counts give different survival estimates under the two policies.
@@ -6040,7 +6040,7 @@ plots:
 - **Save Project default** in the Plot Editor writes **one figure at a time**: its Spec under `plots:` and its Style under `styles:`, both under the figure's plot id. Figures you never saved are not in the file.
 - Unknown top-level keys are kept when the editor saves, so the file can be edited by hand.
 - Valid plot ids under `plots:` are `km_curves`, `km_faceted`, `nelson_aalen`, `number_at_risk`, `cumulative_events`, `mortality`, `hazard`, `smoothed_hazard`, `log_log`, `survival_distribution`, `hazard_ratio_forest` and `interaction_lifespan`. Other ids are ignored. A DAM recording's activity figures and tube traces have no Publication Figure. A Spec saved under the retired id `km_risk_table` is read as `km_curves`, because the at-risk counts are a Style option (`risk_table`) there.
-- **Axis labels follow the time unit in the editor.** The Plot Editor shows an automatic label such as `Age (days)` saved in a Spec as `Age (hours)` once the experiment's `global: time_unit` is hours (a [Starvation](#experiment-types), say), and **Save Project default** writes it so. Words of your own are kept as typed. Until the figure is saved again, the file still holds the old label, and rendering uses what the file holds.
+- **Axis labels follow the time unit.** An automatic label such as `Age (days)` saved in a Spec is drawn as `Age (hours)` once the experiment's `global: time_unit` is hours (a [Starvation](#experiment-types), say): in the Plot Editor, by **Render publication figures** and in the report's curated figures. Words of your own are kept as typed. The file keeps the old label until **Save Project default** writes the figure again.
 - **Legacy member files.** Earlier versions saved Specs in each member's own `plot_specs.yaml`. Those are still read, but only for plot ids the container has no Spec for.
 
 ### Rendering
@@ -6624,9 +6624,9 @@ The title is `<experiment> · <focus> — Survival Analysis`, with a short descr
 | Treatments, Individuals, Deaths | counts in this Focus |
 | Censored | number and percentage censored |
 | Exclusion group | the active Exclusion Group and how many chambers it actually removed — or "no chambers removed (… listed, none present in this data)", "nothing listed", "none" |
-| Censoring policy | "unaccounted individuals censored" or "unaccounted individuals ignored" |
+| Censoring policy | DLife and worm plate workbooks only: "unaccounted individuals censored" or "unaccounted individuals ignored" (see [Censoring policy](#censoring)) |
 | Day 0 | worm plate workbooks only: the start the ages count from, as the workbook's About sheet gives it |
-| Other deaths | worm plate workbooks only: how many OtherDead worms there were, and whether they were "counted as deaths" or "censored at their census" (`input.other_deaths`; see [Worm plate workbooks](#worm-workbooks)) |
+| Other deaths | worm plate workbooks only: how many OtherDead worms there were on this Focus's plates, and whether they were "counted as deaths" or "censored at their census" (`input.other_deaths`; see [Worm plate workbooks](#worm-workbooks)) |
 
 #### Cover status lines
 
@@ -6711,7 +6711,7 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | `assume_censored` | the censoring policy: `true` when individuals unaccounted for at the last census are censored |
 | `time_unit` | the unit ages were given in (`days`, `hours` or `minutes`), for workbooks (DLife and worm plate) and DAM recordings |
 | `death_detection` | DAM recordings: the `{window_hours, threshold}` deaths were found with |
-| `worm` | worm plate workbooks: `day_0` (the start, as a date and time), `day_0_text` (as the About sheet gives it), `other_deaths` (`death` or `censored`) and `other_dead` (how many OtherDead worms were scored after Day 0 on the plates not excluded). See [Worm plate workbooks](#worm-workbooks) |
+| `worm` | worm plate workbooks: `day_0` (the start, as a date and time), `day_0_text` (as the About sheet gives it), `other_deaths` (`death` or `censored`) and `other_dead` (how many OtherDead worms were scored after Day 0 on this Focus's plates, less any excluded). See [Worm plate workbooks](#worm-workbooks) |
 | `activity` | DAM recordings: the `input.activity` settings used (`windows_hours`, `bin_minutes`, `raster_bin_minutes`) |
 | `activity_tests` | DAM recordings: one record per activity window with `window`, `n_treatments`, `n_flies`, `anova_F`, `anova_p`, `kruskal_H` and `kruskal_p`; absent when no window could be tested. See [Activity](#analysis-activity) |
 | `exclusion_group` | name of the config's active Exclusion Group, or `null` |
