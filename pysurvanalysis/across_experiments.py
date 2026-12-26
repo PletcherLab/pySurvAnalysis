@@ -501,6 +501,7 @@ def write(project, record: dict) -> dict[str, Path]:
     """
     out = Outputs.of(project)
     out.folder.mkdir(parents=True, exist_ok=True)
+    made_with.clear(out.made_with)
     out.record.write_text(json.dumps(record, indent=2, default=str),
                           encoding="utf-8", newline="\n")
     written = {"record": out.record}
