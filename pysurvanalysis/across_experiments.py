@@ -18,8 +18,9 @@ those experiments:
 
 The step reads each experiment's data as its own run would (the Focus's
 slice, its exclusions applied) and never writes into a member. It writes into
-the Project's ``analysis/`` folder: the record :data:`RECORD`, and the tables
-:data:`TESTS` and :data:`HAZARD_RATIOS`. The Project Report reads them back
+the Project's ``analysis/`` folder: the record :data:`RECORD`, the tables
+:data:`TESTS` and :data:`HAZARD_RATIOS`, and :data:`MADE_WITH`, which pySurv
+made them (:mod:`pysurvanalysis.made_with`). The Project Report reads them back
 (:func:`load_record`) and, by the report's own rule, shows nothing a change
 has made out of date (:func:`out_of_date_reasons`).
 
@@ -40,6 +41,7 @@ from pathlib import Path
 import pandas as pd
 from labkit.project import experiment as factor
 
+from . import made_with
 from . import statistics as st
 from .domain import config as cfgmod
 from .domain import focus as focusmod
@@ -73,6 +75,7 @@ FOLDER = "analysis"
 RECORD = "across_experiments.json"
 TESTS = "across_experiments_tests.csv"
 HAZARD_RATIOS = "across_experiments_hazard_ratios.csv"
+MADE_WITH = "made_with_across_experiments.json"
 
 #: The three tests, as the tables name them.
 LOGRANK = "Log-rank, stratified by experiment"
@@ -134,7 +137,7 @@ def with_option(config: dict, on: bool) -> dict:
 
 @dataclass(frozen=True)
 class Outputs:
-    """The Project's ``analysis/`` folder and the step's three files."""
+    """The Project's ``analysis/`` folder and the step's files."""
 
     folder: Path
 
@@ -153,6 +156,10 @@ class Outputs:
     @property
     def hazard_ratios(self) -> Path:
         return self.folder / HAZARD_RATIOS
+
+    @property
+    def made_with(self) -> Path:
+        return self.folder / MADE_WITH
 
 
 # ---------------------------------------------------------------------------
@@ -428,6 +435,8 @@ def run(project, log=None) -> dict | None:
             emit(f"  {note['focus']}: not tested — {note['why_not']}.")
     for path in write(project, record).values():
         emit(f"Wrote {path}")
+    stamp = Outputs.of(project).made_with
+    emit(made_with.save_across(stamp, SECTION, project, record) or f"Wrote {stamp}")
     return record
 
 

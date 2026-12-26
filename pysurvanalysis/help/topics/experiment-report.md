@@ -37,6 +37,7 @@ The title is `<experiment> · <focus> — Survival Analysis`, with a short descr
 | Data file | the input file name (a DAM recording's folder name) |
 | Data location | only when the config's `data_file:` names a file elsewhere: `data_file: <as written> → <where it was found>` |
 | Generated | date and time the report was built |
+| Made with | the version of pySurv that ran the analysis, and its commit |
 | Varying factors | the factors that define the treatments |
 | Treatments, Individuals, Deaths | counts in this Focus |
 | Censored | number and percentage censored |

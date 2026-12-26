@@ -24,7 +24,7 @@ In the Project folder, named after it: `<project>/<project>_report.pdf` and `<pr
 
 ### Cover
 
-Title `<project> — Project Report`, with the Project's question (from `project.yaml`) as the subtitle, then: Experiment type, Members, Focuses (the total number across members), Generated (date and time) and Path.
+Title `<project> — Project Report`, with the Project's question (from `project.yaml`) as the subtitle, then: Experiment type, Members, Focuses (the total number across members), Generated (date and time), Report made with (the version of pySurv that built the report, and its commit) and Path. The results it binds may be another version's: each Focus's `made_with_<focus>.json` says which made them.
 
 **Status line:** "N of M Focus(es) analysed and current." — green when all are, amber otherwise. With no resolvable Focus it reads "No Focus could be resolved for any member."; with no members, "This Project has no Member Experiments yet." A further amber line names each duplicate (a data file found under two members) and the member it is bound under.
 

@@ -27,6 +27,7 @@ cohort_a/
 ```
 analysis/Crowding20v40/
 ├── run_summary_Crowding20v40.json
+├── made_with_Crowding20v40.json
 ├── cohort_a_report_Crowding20v40.pdf
 ├── report_Crowding20v40.md
 ├── report_Crowding20v40_figures/       images used by the Markdown report
@@ -38,6 +39,7 @@ analysis/Crowding20v40/
 | File | What it is |
 |---|---|
 | `run_summary_<focus>.json` | The [Run Summary](help:run-summary): counts, the Focus's definition, the Exclusion Group and chambers removed, figures written, Not Applicable and Left Out items, the omnibus test, factorial model headlines. The Hub and the Project Report read this instead of re-analysing. |
+| `made_with_<focus>.json` | Which pySurv made these results: its version and commit, the libraries', the settings, each data file's SHA-256 and the chambers left out. It is written last, and a run that cannot write it says so in the log and still finishes. LabData reads it when the analysis is marked done; pySurv never compares it, so a newer version does not make a result Out of Date. |
 | `<experiment>_report_<focus>.pdf` | The [experiment report](help:experiment-report) for this Focus. |
 | `report_<focus>.md` | The same report as Markdown. Its images are in `report_<focus>_figures/`. |
 
@@ -118,7 +120,8 @@ MyProject/
 ├── analysis/                         only with Treat each experiment as a factor on:
 │   ├── across_experiments.json           what Test across experiments did
 │   ├── across_experiments_tests.csv      its tests, one row each
-│   └── across_experiments_hazard_ratios.csv
+│   ├── across_experiments_hazard_ratios.csv
+│   └── made_with_across_experiments.json which pySurv made them, from which files
 ├── cohort_a/                         a Member Experiment, laid out as above
 └── cohort_b/
 ```

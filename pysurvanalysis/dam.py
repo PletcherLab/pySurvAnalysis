@@ -675,11 +675,10 @@ def detect_death(counts: Iterable[float], hours: Iterable[float], *,
 # Loading a recording
 # ---------------------------------------------------------------------------
 
-def fingerprint(folder: str | Path, file_hash) -> str | None:
-    """One sha256 for the recording: the design file and the monitor files it
-    names (every monitor file when the design cannot be read), by name and
-    content. *file_hash* hashes one file (cached by the caller). ``None`` when
-    a file cannot be read."""
+def recording_files(folder: str | Path) -> list[Path]:
+    """The files the recording is read from: its design file and the monitor
+    files it names (every monitor file when the design cannot be read), in
+    name order."""
     folder = Path(folder)
     files = monitor_files(folder)
     try:
@@ -688,8 +687,15 @@ def fingerprint(folder: str | Path, file_hash) -> str | None:
     except DamError:
         chosen = list(files.values())
     design = design_path(folder)
+    return sorted(chosen + ([design] if design else []), key=lambda p: p.name)
+
+
+def fingerprint(folder: str | Path, file_hash) -> str | None:
+    """One sha256 for the recording: its :func:`recording_files`, by name and
+    content. *file_hash* hashes one file (cached by the caller). ``None`` when
+    a file cannot be read."""
     digest = hashlib.sha256()
-    for path in sorted(chosen + ([design] if design else []), key=lambda p: p.name):
+    for path in recording_files(folder):
         one = file_hash(path)
         if one is None:
             return None

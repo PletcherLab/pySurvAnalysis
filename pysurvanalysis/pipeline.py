@@ -24,7 +24,10 @@ from typing import Any, Iterable, Optional
 
 import pandas as pd
 
-from . import activity as activity_mod, dam, data_loader, lifetable, plotting, statistics, worm
+from . import (
+    activity as activity_mod, dam, data_loader, lifetable, made_with, plotting, statistics,
+    worm,
+)
 
 #: Why an item a run left out is missing — in the reader's words.
 UNTICKED = "unticked in the Hub (`omit:` in survival_config.yaml)"
@@ -165,14 +168,10 @@ class AnalysisResult:
         chambers come from its design (the Design sheet), which is read
         before any exclusion.
         """
-        from .domain.focus import norm_chamber
+        from .domain.focus import chambers_held
 
-        listed = {norm_chamber(c) for c in self.excluded_chambers or ()}
-        if not listed or not self.has_chambers():
-            return []
-        held = {norm_chamber(chamber)
-                for chamber, _cell in (getattr(self.design, "chamber_cells", None) or ())}
-        return sorted(str(c) for c in listed & held)
+        return (chambers_held(self.design, self.excluded_chambers)
+                if self.has_chambers() else [])
 
     def n_excluded_applied(self) -> int:
         """How many excluded chambers this input actually held."""
@@ -642,7 +641,11 @@ def run_analysis(
     ## The caller's own log, not `emit`: with none given, a PDF that fails
     ## is still printed rather than passed over in silence.
     report_builder.write_experiment_report(result, output_dir, log=log)
-    _write_run_summary(result, output_dir)
+    summary = _write_run_summary(result, output_dir)
+    ## Last of all: which pySurv made what is above, and from which files.
+    problem = made_with.save_focus(outs, summary, input_path)
+    if problem:
+        (log or print)(f"  {problem}")
 
     import matplotlib.pyplot as mpl_plt
 
@@ -1082,8 +1085,9 @@ def _sha256(path: Path) -> str | None:
     return digest.hexdigest()
 
 
-def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
-    """A small JSON the Hub and the Project Report read instead of re-analysing.
+def _write_run_summary(result: AnalysisResult, output_dir: Path) -> dict:
+    """A small JSON the Hub and the Project Report read instead of re-analysing;
+    returned as written.
 
     The Exclusion Group and the chambers it actually removed are stamped here
     and on every report, so a saved result always says what was excluded. So is
@@ -1183,3 +1187,4 @@ def _write_run_summary(result: AnalysisResult, output_dir: Path) -> None:
         else Path(output_dir) / "run_summary.json"
     target.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8",
                       newline="\n")
+    return payload
