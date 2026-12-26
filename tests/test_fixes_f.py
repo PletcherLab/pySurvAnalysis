@@ -101,16 +101,14 @@ def test_edit_about_from_the_configs_dialog_is_not_blocked_by_the_dialog(
 # The About Editor says a folder it cannot look inside, and carries on
 # ---------------------------------------------------------------------------
 
-def test_the_about_editor_opens_a_folder_it_cannot_look_inside(qapp, tmp_path):
+def test_the_about_editor_opens_a_folder_it_cannot_look_inside(
+        needs_chmod, qapp, tmp_path):
     """A folder that can be listed but not entered (no execute permission).
     ``Path.is_file`` raises ``PermissionError`` there on Python 3.13 — the
     reason ``config.is_experiment_dir`` uses ``os.path.isfile`` — and the
     editor let it escape: out of ``main()`` before any window, and out of
     **Open folder…**'s slot, which aborts the program."""
-    import os
     import stat
-
-    import pytest
 
     from pysurvanalysis.apps.config_editor import ConfigEditorWindow
     from tests.conftest import write_dlife_workbook
@@ -119,8 +117,6 @@ def test_the_about_editor_opens_a_folder_it_cannot_look_inside(qapp, tmp_path):
     write_dlife_workbook(folder / "data" / "R-1.xlsx")
     folder.chmod(stat.S_IRUSR | stat.S_IWUSR)            # rw-, no x
     try:
-        if os.access(folder / "data", os.F_OK):
-            pytest.skip("permissions are not enforced here (root?)")
         window = ConfigEditorWindow()
         window._confirm_discard = lambda: True
         try:

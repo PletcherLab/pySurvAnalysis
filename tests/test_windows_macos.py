@@ -86,6 +86,13 @@ def test_a_result_open_in_excel_stops_the_run_before_anything_is_written(
     ## The Hub's failure line keeps these words on Windows too: they name
     ## every file, where Windows' own for a PermissionError name one at most.
     monkeypatch.setattr(labkit_worker, "_OPEN_FILES_ARE_LOCKED", True)
+    reason = labkit_worker.failure_reason(err.value)
+    assert reason.startswith(f"Nothing was written: {locked.name} in ")
+    assert reason.endswith("and run again.")
+    ## Word for word, on a line with room for this temporary folder's path:
+    ## pyLabKit takes the middle out of a reason past 300 characters.
+    monkeypatch.setattr(labkit_worker, "_REASON_LIMIT",
+                        max(labkit_worker._REASON_LIMIT, len(message)))
     assert labkit_worker.failure_reason(err.value) == message
     after = {p: p.stat().st_mtime_ns for p in outs.root.rglob("*") if p.is_file()}
     assert after == before
@@ -405,6 +412,78 @@ def test_a_new_focus_named_for_a_windows_device_is_refused(tmp_path, name):
     ## Nothing moved, nothing saved.
     assert sorted(p.name for p in experiment.analysis_dir.iterdir()) == before
     assert [f.name for f in SurvivalExperiment(directory).focuses()] == [FACTORIAL]
+
+
+@pytest.fixture
+def nul_exists_everywhere(monkeypatch):
+    """Windows' own answer, given on every system: ``nul`` exists in every
+    folder, though it is no folder and none can be made there."""
+    real = os.path.lexists
+    monkeypatch.setattr(os.path, "lexists", lambda path: (
+        os.path.basename(str(path)).lower() == "nul" or real(path)))
+
+
+KEPT_FOR_NUL = "Windows keeps the name nul for a device.*every computer"
+
+
+def test_a_focus_named_nul_is_told_so_where_windows_says_it_exists(
+        nul_exists_everywhere, tmp_path):
+    """Windows says ``analysis/nul`` exists, so it was taken for a folder
+    already on disk: the new Focus was saved, and its run could not write."""
+    directory = make_experiment_dir(tmp_path / "dev")
+    experiment = SurvivalExperiment(directory)
+    [focus] = experiment.focuses()
+    experiment.analysis_dir.mkdir()           # nul exists only in a folder that does
+    given = {
+        "new": lambda: experiment.save_focuses(
+            [focus, Focus("nul", dict(focus.factors))]),
+        "renamed": lambda: experiment.rename_focus(FACTORIAL, "nul"),
+        "edited": lambda: experiment.apply_focus_edits(
+            [focus.copy(name="nul")], {FACTORIAL: "nul"}),
+    }
+    for how, give in given.items():
+        with pytest.raises(ExperimentError, match=KEPT_FOR_NUL):
+            give()
+        assert [f.name for f in SurvivalExperiment(directory).focuses()] == [FACTORIAL], how
+    ## Typed into the file by hand: its run says the same.
+    config = cfgmod.load_config(directory)
+    config["focuses"] = {"nul": config["focuses"][FACTORIAL]}
+    cfgmod.save_config(directory, config)
+    with pytest.raises(ValueError, match=KEPT_FOR_NUL):
+        SurvivalExperiment(directory).run_analysis()
+
+
+def test_a_member_or_project_named_nul_is_told_so_where_windows_says_it_exists(
+        nul_exists_everywhere, project, tmp_path):
+    book = write_dlife_workbook(tmp_path / "cohort.xlsx")
+    before = sorted(os.listdir(project.directory))
+    for give in (lambda: project.member_dir("nul"),
+                 lambda: project.add_member("nul"),
+                 lambda: project.adopt_data_file(book, name="nul"),
+                 lambda: project.reference_data_file(book, name="nul"),
+                 lambda: Project.create(tmp_path / "nul", name="P"),
+                 lambda: Project.create(tmp_path / "nul" / "inner", name="P")):
+        with pytest.raises(ProjectError, match=KEPT_FOR_NUL):
+            give()
+    assert sorted(os.listdir(project.directory)) == before
+    assert sorted(os.listdir(tmp_path)) == ["cohort.xlsx", "proj"]
+
+
+def test_create_experiment_says_why_a_member_cannot_be_named_nul(
+        nul_exists_everywhere, qapp, project, monkeypatch):
+    """It said that 'nul' already exists, and to initialize that directory."""
+    from pysurvanalysis.apps.hub import HubWindow
+
+    hub = HubWindow(str(project.directory))
+    warnings: list[str] = []
+    monkeypatch.setattr(hub, "_warn", warnings.append)
+    monkeypatch.setattr(hub, "_prompt_text", lambda *_a: "nul")
+    try:
+        hub._action_create_experiment()
+    finally:
+        hub.close()
+    [warning] = warnings
+    assert "for a device" in warning and "already exists" not in warning
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows cannot make the folder")

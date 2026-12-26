@@ -18,6 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from labkit.testing import long_paths_work
 
 from pysurvanalysis.domain import Project, SurvivalExperiment, config as cfgmod, layout
 from pysurvanalysis.domain.experiment import ExperimentError
@@ -96,8 +97,12 @@ def build_managed(tmp: Path) -> Path:
 
 
 @pytest.fixture
-def managed(tmp_path) -> Path:
-    return build_managed(tmp_path)
+def managed(tmp_path, tmp_path_factory) -> Path:
+    ## A result lies 178 characters deep in this tree. Where a path cannot
+    ## pass 260 (Windows, unless long paths are turned on), a temporary folder
+    ## named for the test makes it too long, and a short one does not.
+    return build_managed(tmp_path if long_paths_work()
+                         else tmp_path_factory.mktemp("m"))
 
 
 def snapshot(root: Path) -> dict[str, str]:
@@ -330,7 +335,8 @@ def test_s5_a_second_member_reading_the_same_file_is_a_duplicate(managed):
     assert "R-dup" in rendered and "duplicate" in rendered
 
 
-def test_s5_two_plain_members_sharing_data_by_symlink_are_both_kept(tmp_path):
+def test_s5_two_plain_members_sharing_data_by_symlink_are_both_kept(
+        needs_symlinks, tmp_path):
     """The lenient rule: no key, no change — even where the tidier rule
     would call them one recording."""
     root = tmp_path / "proj"
@@ -338,10 +344,7 @@ def test_s5_two_plain_members_sharing_data_by_symlink_are_both_kept(tmp_path):
     write_dlife_workbook(root / "a" / "data" / "a.xlsx")
     cfgmod.save_config(root / "a", {"experiment_type": "standard_lifespan"})
     (root / "b").mkdir()
-    try:
-        os.symlink(root / "a" / "data", root / "b" / "data")
-    except OSError:
-        pytest.skip("symlinks are not available here")
+    os.symlink(root / "a" / "data", root / "b" / "data")
     cfgmod.save_config(root / "b", {"experiment_type": "standard_lifespan"})
     project = Project(root)
     assert [d.name for d in project.member_dirs()] == ["a", "b"]
@@ -489,14 +492,19 @@ def test_s8_a_relative_key_is_accepted_silently(managed):
 
 def test_s8_an_absolute_key_warns_but_still_loads(managed):
     absolute = os.path.realpath(workbook(managed, RUN_1))
+    ## Alone in reading the run: a second reader is a duplicate, which the
+    ## Project names as that and says nothing else of.
+    shutil.rmtree(analysis_dir(managed) / RUN_1)
     member = write_member(analysis_dir(managed), "R-abs", absolute)
     experiment = SurvivalExperiment(member)
     assert experiment.validate() == []                 # never fatal
-    ## (On Windows the same path also has backslashes: a second warning.)
-    [warning] = [w for w in experiment.warnings() if "absolute" in w]
+    ## The warning's own words, not "absolute" alone: this test's temporary
+    ## folder has that word in its name, and on Windows a second warning, of
+    ## the path's backslashes, quotes the path too.
+    [warning] = [w for w in experiment.warnings() if "is an absolute path" in w]
     assert absolute in warning
     assert experiment.data_file() == Path(absolute)
-    assert any("R-abs" in w and "absolute" in w
+    assert any("R-abs" in w and "is an absolute path" in w
                for w in Project(analysis_dir(managed)).warnings())
 
 

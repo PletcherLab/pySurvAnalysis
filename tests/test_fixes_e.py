@@ -233,7 +233,8 @@ def test_a_cell_kept_alive_by_a_blank_factor_chamber_is_not_blocked(tmp_path):
 # The Project and Batch discovery agree on who the members are
 # ---------------------------------------------------------------------------
 
-def test_a_symlinked_copy_of_a_member_is_one_member_to_the_project_too(project):
+def test_a_symlinked_copy_of_a_member_is_one_member_to_the_project_too(
+        needs_symlinks, project):
     from pysurvanalysis.domain import Project, layout
 
     (project.directory / "rep_a_link").symlink_to(project.directory / "rep_a",
@@ -273,7 +274,7 @@ def test_an_exclusion_file_saved_by_excel_as_plain_csv_still_excludes(tmp_path):
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
                     reason="root reads any file")
-def test_a_run_refuses_an_exclusion_file_it_cannot_read(tmp_path):
+def test_a_run_refuses_an_exclusion_file_it_cannot_read(needs_chmod, tmp_path):
     from pysurvanalysis import exclusions
 
     exp = SurvivalExperiment(make_experiment_dir(tmp_path / "lone",

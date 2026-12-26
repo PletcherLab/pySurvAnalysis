@@ -63,10 +63,12 @@ def _refuse_if_open(path: Path) -> None:
 def refuse_unportable_folder(directory: str | Path) -> None:
     """Refuse to make *directory* when a folder it would add is one Windows
     cannot make: a Project made on a Mac or on Linux is opened on Windows too
-    (Scott, 2026-12-12). Folders already on disk are taken as they are."""
+    (Scott, 2026-12-12). Folders already on disk are taken as they are, and
+    asked for as folders: Windows says that ``nul`` exists in every folder,
+    though it is a device."""
     d = Path(directory)
     new: list[str] = []
-    while not os.path.lexists(d) and d != d.parent:
+    while not os.path.isdir(d) and d != d.parent:
         new.append(d.name)
         d = d.parent
     for name in reversed(new):
@@ -338,9 +340,10 @@ class Project:
                 f"name inside the project.")
         directory = self.directory / name
         ## A Project made on a Mac or on Linux is opened on Windows too, from
-        ## the Lab Data Store or a share (Scott, 2026-12-12).
+        ## the Lab Data Store or a share (Scott, 2026-12-12). isdir, since
+        ## Windows says that `nul`, a device, exists in every folder.
         why = name_problem(name)
-        if why and not os.path.lexists(directory):
+        if why and not os.path.isdir(directory):
             raise ProjectError(
                 f"{name!r} cannot be a member's folder name: {why}, and a "
                 f"Project must open on every computer. Choose another name"
