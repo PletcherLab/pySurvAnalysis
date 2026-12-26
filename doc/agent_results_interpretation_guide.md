@@ -166,6 +166,7 @@ Drosophila lifespan tool), but do not assume the organism; check (Section 4.6).
         └── analysis/
             └── <focus>/                  one folder per Focus
                 ├── run_summary_<focus>.json          THE authoritative record of the run
+                ├── made_with_<focus>.json            which version of pySurv made these results
                 ├── report_<focus>.md                 the experiment report (Markdown)
                 ├── report_<focus>_figures/           images for the Markdown report
                 ├── <Member>_report_<focus>.pdf       the same report as PDF

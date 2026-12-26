@@ -52,6 +52,7 @@ Into the Project's own `analysis/` folder, never into a member:
 | `analysis/across_experiments_tests.csv` | One row per test of each tested Focus: `focus`, `test`, `experiments`, `treatments`, `n`, `deaths`, `statistic` (χ²), `df`, `p_value`, `note` (a model's warning, the warning above, a treatment the log-rank test could not compare, or why a test could not run, with an empty `p_value`). A Focus not tested has one row, `test` = `Not tested`, with the reason in `note`. |
 | `analysis/across_experiments_hazard_ratios.csv` | One row per treatment of each tested Focus: `focus`, `treatment`, `reference`, `hazard_ratio`, `hr_ci_lo`, `hr_ci_hi`, `p_value`. |
 | `analysis/across_experiments.json` | The record the report reads: when it ran, each Focus's experiments and treatments, those left out and why, the tests, and what each experiment's numbers depended on (its Focus, Exclusion Group, data file and censoring). |
+| `analysis/made_with_across_experiments.json` | Which pySurv made the files above: its version and commit, the settings, and the data files of every experiment in a test. |
 
 Each run replaces them. A table with no rows is not written, and an older copy is removed.
 

@@ -23,6 +23,8 @@ import pandas as pd
 from labkit.report import model as m
 from labkit.report.render import render
 
+from . import made_with
+
 
 # ---------------------------------------------------------------------------
 # Formatting helpers
@@ -208,6 +210,7 @@ def _cover(result, name: str) -> m.Cover:
                                       f"{location['resolved']}"))
     meta += [
         ("Generated", datetime.now().strftime("%Y-%m-%d %H:%M")),
+        ("Made with", made_with.version()),
         ("Varying factors", ", ".join(result.factors) or "none"),
         ("Treatments", str(es.get("n_treatments", "?"))),
         ("Individuals", str(es.get("n_total", "?"))),

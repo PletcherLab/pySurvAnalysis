@@ -654,7 +654,8 @@ class SurvivalExperiment:
 
     def _move_results(self, source: Path, old_slug: str, focus: Focus) -> None:
         """Move a result directory to *focus*'s place, renaming the
-        ``_<old>`` suffix of every file and rewriting the Run Summary's name.
+        ``_<old>`` suffix of every file and rewriting the name in the Run
+        Summary and in the stamp of the version that made them.
 
         The Markdown report's image directory (``report_<old>_figures/``,
         named for the report) is renamed with it and the report's image links
@@ -697,6 +698,9 @@ class SurvivalExperiment:
                 updated = updated.replace(f"]({old_name}/", f"]({new_name}/")
             if updated != text:
                 report.write_text(updated, encoding="utf-8", newline="\n")
+        from .. import made_with
+
+        made_with.rename_focus(self.outputs(focus).made_with, focus.name)
         summary = self.outputs(focus).summary
         if summary.is_file():
             try:

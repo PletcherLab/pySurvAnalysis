@@ -41,6 +41,7 @@ from labkit.report.render import render
 from labkit.project.experiment import format_p
 
 from . import across_experiments as across
+from . import made_with
 from . import report_builder as rb
 from .domain.focus import FocusOutputs
 
@@ -538,6 +539,9 @@ def build_project_report(project, narrative: dict[str, str] | None = None) -> m.
             ("Members", str(len(project.members()))),
             ("Focuses", str(len(rows))),
             ("Generated", datetime.now().strftime("%Y-%m-%d %H:%M")),
+            ## The report alone: another version may have made the results it
+            ## binds, and each says its own in its made_with_<focus>.json.
+            ("Report made with", made_with.version()),
             ("Path", str(project.directory)),
         ],
         status=status,

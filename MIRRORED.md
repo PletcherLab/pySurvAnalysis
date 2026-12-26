@@ -23,7 +23,9 @@ budget), `apps/hub.py` (its excepthook message, its worker's failure text) and,
 since 2026-12-11, `across_experiments.py` (the Experiment as a factor,
 `labkit.project.experiment`: off by default, pySurv's own tooltip for the
 `labkit.ui.experiment_box` tick box, and its own sentences, since it pools and
-corrects nothing). Since 2026-12-20 `pyproject.toml` turns on the test setup's
+corrects nothing), and since 2026-12-26 `made_with.py` (`labkit.project.made_with`:
+which settings, raw files and left-out chambers the stamp beside each result names,
+and lifelines beside the shared libraries). Since 2026-12-20 `pyproject.toml` turns on the test setup's
 `delete_windows_left_behind` for every test (`usefixtures`), which replaced
 pySurv's own copy of it in `tests/conftest.py` (the Lab Hub's TW1), and every
 command that opens a window (`pysurv`, `pysurv-hub`, `pysurv-qc`, `pysurv-plots`,

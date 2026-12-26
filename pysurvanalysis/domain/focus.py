@@ -1150,6 +1150,11 @@ class FocusOutputs:
     def summary(self) -> Path:
         return self.root / self.name("run_summary", ".json")
 
+    @property
+    def made_with(self) -> Path:
+        """Which pySurv made these results (:mod:`pysurvanalysis.made_with`)."""
+        return self.root / self.name("made_with", ".json")
+
     def report(self, experiment_name: str, suffix: str) -> Path:
         by_member = suffix != ".md" or self._md_by_member
         stem = f"{experiment_name}_report" if by_member else "report"
@@ -1188,6 +1193,14 @@ def focus_chambers(focus: Focus, design: DiscoveredDesign | None) -> set[str] | 
         return None
     return {str(norm_chamber(chamber)) for chamber, cell in design.chamber_cells
             if focus.contains(dict(zip(design.factors, cell)))}
+
+
+def chambers_held(design: DiscoveredDesign | None,
+                  chambers: Iterable[Any] | None) -> list[str]:
+    """Those of *chambers* the data file holds, as sorted text ids: a listed
+    chamber the file never had removed nothing."""
+    cells = getattr(design, "chamber_cells", None) or ()
+    return sorted(_chamber_ids(chambers) & _chamber_ids(chamber for chamber, _ in cells))
 
 
 def _chamber_ids(values: Iterable[Any] | None) -> set[str]:

@@ -511,6 +511,7 @@ cohort_a/
 ```
 analysis/Crowding20v40/
 ├── run_summary_Crowding20v40.json
+├── made_with_Crowding20v40.json
 ├── cohort_a_report_Crowding20v40.pdf
 ├── report_Crowding20v40.md
 ├── report_Crowding20v40_figures/       images used by the Markdown report
@@ -522,6 +523,7 @@ analysis/Crowding20v40/
 | File | What it is |
 |---|---|
 | `run_summary_<focus>.json` | The [Run Summary](#run-summary): counts, the Focus's definition, the Exclusion Group and chambers removed, figures written, Not Applicable and Left Out items, the omnibus test, factorial model headlines. The Hub and the Project Report read this instead of re-analysing. |
+| `made_with_<focus>.json` | Which pySurv made these results: its version and commit, the libraries', the settings, each data file's SHA-256 and the chambers left out. It is written last, and a run that cannot write it says so in the log and still finishes. LabData reads it when the analysis is marked done; pySurv never compares it, so a newer version does not make a result Out of Date. |
 | `<experiment>_report_<focus>.pdf` | The [experiment report](#experiment-report) for this Focus. |
 | `report_<focus>.md` | The same report as Markdown. Its images are in `report_<focus>_figures/`. |
 
@@ -602,7 +604,8 @@ MyProject/
 ├── analysis/                         only with Treat each experiment as a factor on:
 │   ├── across_experiments.json           what Test across experiments did
 │   ├── across_experiments_tests.csv      its tests, one row each
-│   └── across_experiments_hazard_ratios.csv
+│   ├── across_experiments_hazard_ratios.csv
+│   └── made_with_across_experiments.json which pySurv made them, from which files
 ├── cohort_a/                         a Member Experiment, laid out as above
 └── cohort_b/
 ```
@@ -2274,6 +2277,7 @@ Into the Project's own `analysis/` folder, never into a member:
 | `analysis/across_experiments_tests.csv` | One row per test of each tested Focus: `focus`, `test`, `experiments`, `treatments`, `n`, `deaths`, `statistic` (χ²), `df`, `p_value`, `note` (a model's warning, the warning above, a treatment the log-rank test could not compare, or why a test could not run, with an empty `p_value`). A Focus not tested has one row, `test` = `Not tested`, with the reason in `note`. |
 | `analysis/across_experiments_hazard_ratios.csv` | One row per treatment of each tested Focus: `focus`, `treatment`, `reference`, `hazard_ratio`, `hr_ci_lo`, `hr_ci_hi`, `p_value`. |
 | `analysis/across_experiments.json` | The record the report reads: when it ran, each Focus's experiments and treatments, those left out and why, the tests, and what each experiment's numbers depended on (its Focus, Exclusion Group, data file and censoring). |
+| `analysis/made_with_across_experiments.json` | Which pySurv made the files above: its version and commit, the settings, and the data files of every experiment in a test. |
 
 Each run replaces them. A table with no rows is not written, and an older copy is removed.
 
@@ -6630,6 +6634,7 @@ The title is `<experiment> · <focus> — Survival Analysis`, with a short descr
 | Data file | the input file name (a DAM recording's folder name) |
 | Data location | only when the config's `data_file:` names a file elsewhere: `data_file: <as written> → <where it was found>` |
 | Generated | date and time the report was built |
+| Made with | the version of pySurv that ran the analysis, and its commit |
 | Varying factors | the factors that define the treatments |
 | Treatments, Individuals, Deaths | counts in this Focus |
 | Censored | number and percentage censored |
@@ -6813,7 +6818,7 @@ In the Project folder, named after it: `<project>/<project>_report.pdf` and `<pr
 
 #### Cover
 
-Title `<project> — Project Report`, with the Project's question (from `project.yaml`) as the subtitle, then: Experiment type, Members, Focuses (the total number across members), Generated (date and time) and Path.
+Title `<project> — Project Report`, with the Project's question (from `project.yaml`) as the subtitle, then: Experiment type, Members, Focuses (the total number across members), Generated (date and time), Report made with (the version of pySurv that built the report, and its commit) and Path. The results it binds may be another version's: each Focus's `made_with_<focus>.json` says which made them.
 
 **Status line:** "N of M Focus(es) analysed and current." — green when all are, amber otherwise. With no resolvable Focus it reads "No Focus could be resolved for any member."; with no members, "This Project has no Member Experiments yet." A further amber line names each duplicate (a data file found under two members) and the member it is bound under.
 
