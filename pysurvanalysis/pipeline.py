@@ -587,9 +587,11 @@ def run_analysis(
                 emit(f"  Activity, {row['window']}: ANOVA p = "
                      f"{_p_text(row['anova_p'])}, Kruskal-Wallis p = "
                      f"{_p_text(row['kruskal_p'])}")
+            made_with.clear(outs.made_with)
             _write_activity_tables(result.activity, outs)
 
     # ── Save tabular outputs ───────────────────────────────────────────────
+    made_with.clear(outs.made_with)
     fm.write_table(lifetables, outs.data("lifetables"))
     fm.write_table(individual_data, outs.data("individual_data"))
     fm.write_table(summary, outs.data("summary"))

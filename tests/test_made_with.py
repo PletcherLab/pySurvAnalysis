@@ -18,9 +18,12 @@ from labkit.report import model as m
 
 import pysurvanalysis
 from pysurvanalysis import across_experiments as across
-from pysurvanalysis import cli, exclusions, made_with, plot_registry, report_builder
+from pysurvanalysis import (
+    cli, exclusions, made_with, pipeline, plot_registry, report_builder,
+)
 from pysurvanalysis.domain import Project, SurvivalExperiment
 from pysurvanalysis.domain import config as cfgmod
+from pysurvanalysis.domain import focus as fm
 from pysurvanalysis.project_report import build_project_report
 
 REPO = Path(__file__).resolve().parents[1]
@@ -182,17 +185,11 @@ def test_without_git_the_version_is_still_said(quick, monkeypatch):
     assert stamp["app"]["commit"] is None and stamp["app"]["changed"] is None
 
 
-def test_a_read_only_stamp_leaves_the_analysis_finished_and_said(quick):
+def test_a_stamp_that_cannot_be_replaced_leaves_the_analysis_finished_and_said(quick):
     outs = quick.outputs(FACTORIAL)
-    outs.root.mkdir(parents=True)
-    outs.made_with.write_text("{}", encoding="utf-8")
-    outs.made_with.chmod(0o444)
+    outs.made_with.mkdir(parents=True)  # a folder: no system can write a file over it
     logged: list[str] = []
-    try:
-        result = quick.run_analysis(log=logged.append)
-    finally:
-        if outs.made_with.exists():
-            outs.made_with.chmod(0o644)
+    result = quick.run_analysis(log=logged.append)
     assert result.outputs.summary.is_file()
     assert any("made_with_Factorial.json" in line and "was not written" in line
                for line in logged)
@@ -210,6 +207,35 @@ def test_a_stamp_that_cannot_be_worked_out_leaves_the_analysis_finished(
     assert not result.outputs.made_with.exists()
     ## With no log given it is printed, as a PDF that fails is.
     assert "was not written: no such library" in capsys.readouterr().out
+
+
+def test_a_run_that_stops_part_way_leaves_no_stamp_of_the_run_before(quick, monkeypatch):
+    outs = quick.run_analysis().outputs
+    assert outs.made_with.is_file()
+    write = fm.write_table
+
+    def _full(frame, path):
+        if Path(path) == outs.data("summary"):
+            raise OSError(28, "No space left on device", str(path))
+        return write(frame, path)
+
+    monkeypatch.setattr(fm, "write_table", _full)
+    with pytest.raises(OSError):
+        quick.run_analysis()
+    assert not outs.made_with.exists()
+
+
+def test_a_run_that_stops_before_it_writes_leaves_the_stamp(quick, monkeypatch):
+    outs = quick.run_analysis().outputs
+    before = outs.made_with.read_bytes()
+
+    def _broken(*_args, **_options):
+        raise ValueError("no survival curve")
+
+    monkeypatch.setattr(pipeline.lifetable, "compute_lifetables", _broken)
+    with pytest.raises(ValueError):
+        quick.run_analysis()
+    assert outs.made_with.read_bytes() == before
 
 
 # ── the tests across a Project's experiments ────────────────────────────────

@@ -64,6 +64,14 @@ def inputs_of(data_file: Path, prefix: str = "") -> Iterator[dict]:
         yield kit.file_input(path, prefix + path.name)
 
 
+def clear(path: Path) -> None:
+    """Take away the stamp a run is about to replace, before its first file is written: a
+    run that stops part way leaves no stamp that speaks for a mixture. One that cannot be
+    removed is said when the new one is written."""
+    with contextlib.suppress(OSError):
+        path.unlink(missing_ok=True)
+
+
 def _focus_title(name: str) -> str:
     return f"Focus {name}"
 
