@@ -453,6 +453,8 @@ def _across_focus_blocks(entry: dict) -> list:
             caption="Each treatment against the reference, one ratio shared by "
                     "every experiment: below 1, the treatment dies at the lower "
                     "rate. 95% interval and p from the Cox model."))
+    for note in (entry.get("logrank") or {}).get("warnings") or []:
+        blocks.append(m.Paragraph(f"{across.LOGRANK}: {note}."))
     notes = [w for key in ("cox", "interaction")
              for w in (entry.get(key) or {}).get("warnings") or []]
     if entry.get("warning"):

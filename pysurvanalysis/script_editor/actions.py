@@ -344,13 +344,21 @@ def _exec_forest(_params: dict, ctx: RunContext) -> None:
         hr, display_names=_figure_options(ctx)["display_names"]))
 
 
+def _log_pairwise(ctx: RunContext, title: str, table) -> None:
+    from .. import statistics
+
+    ctx.log(title)
+    ctx.log(table.to_string(index=False, na_rep="—"))
+    note = statistics.pairwise_note(table)
+    if note:
+        ctx.log(note)
+
+
 def _exec_logrank_pairwise(_params: dict, ctx: RunContext) -> None:
     from .. import statistics
 
     _require_data(ctx, "log_rank_pairwise")
-    res = statistics.pairwise_logrank(ctx.data)
-    ctx.log("Pairwise log-rank tests:")
-    ctx.log(res.to_string(index=False))
+    _log_pairwise(ctx, "Pairwise log-rank tests:", statistics.pairwise_logrank(ctx.data))
 
 
 def _exec_logrank_omnibus(_params: dict, ctx: RunContext) -> None:
@@ -358,16 +366,22 @@ def _exec_logrank_omnibus(_params: dict, ctx: RunContext) -> None:
 
     _require_data(ctx, "log_rank_omnibus")
     res = statistics.logrank_multi(ctx.data)
-    ctx.log("Omnibus log-rank: " + ", ".join(f"{k}={v}" for k, v in res.items()))
+    note = statistics.comparison_note(res)
+    if not statistics.has_p_value(res):
+        ctx.log(f"Omnibus log-rank: {note}.")
+        return
+    ctx.log("Omnibus log-rank: " + ", ".join(
+        f"{k}={res[k]}" for k in ("chi2", "p_value", "df", "groups")))
+    if note:
+        ctx.log(f"  {note[0].upper()}{note[1:]}.")
 
 
 def _exec_gehan_wilcoxon(_params: dict, ctx: RunContext) -> None:
     from .. import statistics
 
     _require_data(ctx, "gehan_wilcoxon")
-    res = statistics.pairwise_gehan_wilcoxon(ctx.data)
-    ctx.log("Pairwise Gehan-Wilcoxon tests:")
-    ctx.log(res.to_string(index=False))
+    _log_pairwise(ctx, "Pairwise Gehan-Wilcoxon tests:",
+                  statistics.pairwise_gehan_wilcoxon(ctx.data))
 
 
 def _exec_cox(params: dict, ctx: RunContext) -> None:

@@ -104,6 +104,82 @@ def _build_count_table(
     return pd.DataFrame(records)
 
 
+# ---------------------------------------------------------------------------
+# What could not be compared
+# ---------------------------------------------------------------------------
+#
+# A death says something about two treatments only while both have somebody at
+# risk, and only when somebody at risk outlives it. Treatments that share no
+# such death were not compared, which is not the same as finding no
+# difference: there is then no p-value (``None``; an empty cell in a table),
+# never p = 1.
+
+#: The death a comparison needs, in words.
+_SUCH_A_DEATH = "at a death time that anyone outlived"
+
+
+def has_p_value(result: dict | None) -> bool:
+    """Whether a test's result (or one read back from a file) holds a p-value."""
+    p = (result or {}).get("p_value")
+    return p is not None and p == p
+
+
+def comparison_note(result: dict | None) -> str:
+    """What a :func:`logrank_multi` or :func:`stratified_logrank` result says
+    nothing about, as a clause with no full stop: that no test could be made,
+    or which treatments it does not cover. ``""`` when it covers them all, and
+    for a result saved before this was recorded."""
+    if not result:
+        return ""
+    if not has_p_value(result):
+        groups = result.get("groups")
+        if isinstance(groups, list) and len(groups) < 2:
+            return "no test could be made: there are fewer than two treatments to compare"
+        return (f"no test could be made: no two treatments were at risk together "
+                f"{_SUCH_A_DEATH}")
+    left_out = result.get("not_compared") or []
+    if not left_out:
+        return ""
+    return (f"not compared: {', '.join(map(str, left_out))} "
+            f"(never at risk together with another treatment {_SUCH_A_DEATH})")
+
+
+def pairwise_note(table: pd.DataFrame | None) -> str:
+    """The sentence a pairwise table needs when some of its pairs could not
+    be compared, else ``""``."""
+    if table is None or "p_value" not in table or not table["p_value"].isna().any():
+        return ""
+    return (f"A pair with no p-value could not be compared: its two treatments "
+            f"were never at risk together {_SUCH_A_DEATH}.")
+
+
+def _one_df(difference: float, variance: float) -> tuple[float, float | None]:
+    """χ² and p of one observed-minus-expected sum: ``(0.0, None)`` when it
+    has no variance, since then nothing was compared.
+
+    The upper tail is taken directly: ``1 - cdf`` is 0 for any p below about
+    1e-16."""
+    if not variance > 0:
+        return 0.0, None
+    chi2 = difference ** 2 / variance
+    return chi2, float(stats.chi2.sf(chi2, 1))
+
+
+def _adjusted(results: list[dict]) -> pd.DataFrame:
+    """A pairwise table of *results*, with Bonferroni over every pair asked
+    about — those that could not be compared too, whose cells stay empty."""
+    df = pd.DataFrame(results)
+    if len(df) > 0:
+        df["p_value"] = df["p_value"].astype(float)     # None becomes NaN
+        df["p_bonferroni"] = (df["p_value"] * len(df)).clip(upper=1.0)
+        df["significant_0.05"] = df["p_bonferroni"] < 0.05
+    return df
+
+
+# ---------------------------------------------------------------------------
+# The tests
+# ---------------------------------------------------------------------------
+
 def logrank_test(
     data: pd.DataFrame,
     group1: str,
@@ -118,7 +194,8 @@ def logrank_test(
 
     Returns
     -------
-    dict with keys: group1, group2, chi2, p_value, df
+    dict with keys: group1, group2, chi2, p_value, df. *p_value* is ``None``
+    when the two could not be compared (:func:`pairwise_note` says why).
     """
     subset = data[data["treatment"].isin([group1, group2])].copy()
     groups = [group1, group2]
@@ -148,12 +225,7 @@ def logrank_test(
             v = (n1 * n2 * d_total * (n_total - d_total)) / (n_total ** 2 * (n_total - 1))
             variance += v
 
-    if variance > 0:
-        chi2 = (observed_1 - expected_1) ** 2 / variance
-        p_value = 1 - stats.chi2.cdf(chi2, df=1)
-    else:
-        chi2 = 0.0
-        p_value = 1.0
+    chi2, p_value = _one_df(observed_1 - expected_1, variance)
 
     return {
         "group1": group1,
@@ -166,6 +238,67 @@ def logrank_test(
     }
 
 
+def _k_sample_logrank(data: pd.DataFrame, groups: list[str],
+                      strata: str | None = None) -> dict:
+    """The K-sample log-rank test of *groups*, each stratum on its own.
+
+    At every death time of a stratum, each group's deaths are set against the
+    deaths expected from its share of the individuals at risk there. The
+    differences ``u`` and their hypergeometric covariance ``v`` are summed
+    over the times and the strata, and tested as ``u' v⁻ u`` on ``rank(v)``
+    degrees of freedom.
+
+    The rank is counted, not estimated from ``v``. A death time compares the
+    groups at risk at it with one another (unless nobody outlives it, when it
+    adds nothing), so the groups fall into sets, each compared within itself
+    and with no other, and the rank is the number of groups less the number of
+    sets. Leaving one group of each set out gives a matrix that can always be
+    inverted, and the same χ² whichever is left out. An estimate would not do:
+    rounding makes ``v`` look full when there are many death times.
+
+    Returns ``{"chi2", "p_value", "df", "not_compared"}``: χ² unrounded, a
+    *p_value* of ``None`` when nothing could be compared, and the groups that
+    were compared with no other.
+    """
+    k = len(groups)
+    if k < 2:
+        return {"chi2": 0.0, "p_value": None, "df": 0, "not_compared": list(groups)}
+    index = {g: i for i, g in enumerate(groups)}
+    group = np.array([index.get(g, -1) for g in data["treatment"].astype(str)], dtype=int)
+    time = data["time"].to_numpy(dtype=float)
+    dead = np.asarray(data["event"] == 1, dtype=bool)
+    stratum = (np.zeros(len(data), dtype=int) if strata is None
+               else pd.factorize(data[strata].astype(str))[0])
+
+    u = np.zeros(k)
+    v = np.zeros((k, k))
+    first = np.arange(k)            # each group's set, named by its first group
+    for one in np.unique(stratum):
+        inside = (stratum == one) & (group >= 0)
+        t, e, g = time[inside], dead[inside], group[inside]
+        for moment in np.unique(t[e]):
+            n = np.bincount(g[t >= moment], minlength=k).astype(float)
+            d = np.bincount(g[(t == moment) & e], minlength=k).astype(float)
+            total, deaths = n.sum(), d.sum()
+            if deaths >= total:     # nobody outlived it: d is n, and v gains 0
+                continue
+            u += d - n * deaths / total
+            v += (deaths * (total - deaths) / (total - 1)
+                  * (np.diag(n / total) - np.outer(n, n) / total ** 2))
+            together = first[n > 0]
+            first[np.isin(first, together)] = together.min()
+
+    alone = np.bincount(first, minlength=k)[first] == 1
+    out = {"chi2": 0.0, "p_value": None, "df": 0,
+           "not_compared": [g for g, on_its_own in zip(groups, alone) if on_its_own]}
+    kept = np.flatnonzero(first != np.arange(k))
+    if len(kept):
+        chi2 = float(u[kept] @ np.linalg.solve(v[np.ix_(kept, kept)], u[kept]))
+        out.update(chi2=max(chi2, 0.0), df=len(kept))
+        out["p_value"] = float(stats.chi2.sf(out["chi2"], out["df"]))
+    return out
+
+
 def logrank_multi(data: pd.DataFrame) -> dict:
     """Multi-group (omnibus) log-rank test.
 
@@ -173,52 +306,20 @@ def logrank_multi(data: pd.DataFrame) -> dict:
 
     Returns
     -------
-    dict with keys: chi2, p_value, df, groups (in display order)
+    dict with keys: chi2, p_value, df, groups (in display order),
+    not_compared (the groups the test says nothing about, usually none).
+    *df* is K − 1 when every group was compared, one less for each that was
+    not; *p_value* is ``None`` when none was. :func:`comparison_note` puts it
+    in words.
     """
     groups = treatment_order(data)
-    k = len(groups)
-    if k < 2:
-        return {"chi2": 0.0, "p_value": 1.0, "df": 0, "groups": groups}
-
-    event_times = sorted(data.loc[data["event"] == 1, "time"].unique())
-
-    # O-E vector and variance-covariance matrix (K-1 x K-1)
-    oe = np.zeros(k - 1)
-    V = np.zeros((k - 1, k - 1))
-
-    for t in event_times:
-        n = np.array([((data["treatment"] == g) & (data["time"] >= t)).sum() for g in groups], dtype=float)
-        d = np.array([((data["treatment"] == g) & (data["time"] == t) & (data["event"] == 1)).sum() for g in groups], dtype=float)
-
-        N = n.sum()
-        D = d.sum()
-
-        if N <= 1 or D == 0:
-            continue
-
-        e = n * D / N  # expected deaths per group
-
-        for i in range(k - 1):
-            oe[i] += d[i] - e[i]
-            for j in range(k - 1):
-                if i == j:
-                    V[i, j] += (n[i] * (N - n[i]) * D * (N - D)) / (N ** 2 * (N - 1))
-                else:
-                    V[i, j] -= (n[i] * n[j] * D * (N - D)) / (N ** 2 * (N - 1))
-
-    try:
-        V_inv = np.linalg.inv(V)
-        chi2 = float(oe @ V_inv @ oe)
-        p_value = 1 - stats.chi2.cdf(chi2, df=k - 1)
-    except np.linalg.LinAlgError:
-        chi2 = 0.0
-        p_value = 1.0
-
+    test = _k_sample_logrank(data, groups)
     return {
-        "chi2": round(chi2, 4),
-        "p_value": p_value,
-        "df": k - 1,
+        "chi2": round(test["chi2"], 4),
+        "p_value": test["p_value"],
+        "df": test["df"],
         "groups": groups,
+        "not_compared": test["not_compared"],
     }
 
 
@@ -236,12 +337,7 @@ def pairwise_logrank(data: pd.DataFrame) -> pd.DataFrame:
         result = logrank_test(data, g1, g2)
         results.append(result)
 
-    df = pd.DataFrame(results)
-    if len(df) > 0:
-        n_tests = len(df)
-        df["p_bonferroni"] = (df["p_value"] * n_tests).clip(upper=1.0)
-        df["significant_0.05"] = df["p_bonferroni"] < 0.05
-    return df
+    return _adjusted(results)
 
 
 def hazard_ratio_estimate(
@@ -716,7 +812,8 @@ def gehan_wilcoxon_test(
 
     Returns
     -------
-    dict with keys: group1, group2, chi2, p_value, df
+    dict with keys: group1, group2, chi2, p_value, df. *p_value* is ``None``
+    when the two could not be compared (:func:`pairwise_note` says why).
     """
     subset = data[data["treatment"].isin([group1, group2])].copy()
     groups = [group1, group2]
@@ -746,12 +843,7 @@ def gehan_wilcoxon_test(
             v = (weight ** 2) * (n1 * n2 * d_total * (n_total - d_total)) / (n_total ** 2 * (n_total - 1))
             variance += v
 
-    if variance > 0:
-        chi2 = (observed_1 - expected_1) ** 2 / variance
-        p_value = 1 - stats.chi2.cdf(chi2, df=1)
-    else:
-        chi2 = 0.0
-        p_value = 1.0
+    chi2, p_value = _one_df(observed_1 - expected_1, variance)
 
     return {
         "group1": group1,
@@ -775,12 +867,7 @@ def pairwise_gehan_wilcoxon(data: pd.DataFrame) -> pd.DataFrame:
         result = gehan_wilcoxon_test(data, g1, g2)
         results.append(result)
 
-    df = pd.DataFrame(results)
-    if len(df) > 0:
-        n_tests = len(df)
-        df["p_bonferroni"] = (df["p_value"] * n_tests).clip(upper=1.0)
-        df["significant_0.05"] = df["p_bonferroni"] < 0.05
-    return df
+    return _adjusted(results)
 
 
 #: Below these a treatment gets no parametric fit (and a row saying why).
@@ -1028,54 +1115,25 @@ def stratified_logrank(data: pd.DataFrame, strata: str = "experiment",
 
     Each stratum contributes its own observed-minus-expected deaths and their
     variance, computed only among the individuals at risk in that stratum;
-    the sums are then tested together, ``U' V⁻ U`` on ``rank(V)`` degrees of
-    freedom. A treatment absent from a stratum contributes nothing there.
-    With one stratum it is :func:`logrank_multi`.
+    the sums are then tested together. A treatment absent from a stratum
+    contributes nothing there. With one stratum it is :func:`logrank_multi`:
+    both are :func:`_k_sample_logrank`.
 
-    Returns ``{"statistic", "df", "p_value", "groups"}``; *p_value* is
-    ``None`` when nothing could be compared (fewer than two treatments, or no
-    death among two treatments at risk together).
+    Returns ``{"statistic", "df", "p_value", "groups", "not_compared"}``;
+    *p_value* is ``None`` when nothing could be compared (fewer than two
+    treatments, or no two of them ever at risk together at a death that
+    somebody outlived).
     """
-    labels = data["treatment"].astype(str)
+    held = set(data["treatment"].astype(str))
     groups = [str(g) for g in (order if order is not None else treatment_order(data))]
-    groups = [g for g in groups if (labels == g).any()]
-    k = len(groups)
-    if k < 2:
-        return {"statistic": 0.0, "df": 0, "p_value": None, "groups": groups}
-    index = {g: i for i, g in enumerate(groups)}
-    u = np.zeros(k)
-    v = np.zeros((k, k))
-    frame = pd.DataFrame({
-        "time": data["time"].to_numpy(dtype=float),
-        "event": data["event"].to_numpy(dtype=int),
-        "group": [index.get(g, -1) for g in labels],
-        "stratum": data[strata].astype(str).to_numpy(),
-    })
-    frame = frame[frame["group"] >= 0]
-    for _, stratum in frame.groupby("stratum", sort=False):
-        t = stratum["time"].to_numpy()
-        e = stratum["event"].to_numpy()
-        g = stratum["group"].to_numpy()
-        for time in np.unique(t[e == 1]):
-            at_risk = t >= time
-            n = np.bincount(g[at_risk], minlength=k).astype(float)
-            d = np.bincount(g[(t == time) & (e == 1)], minlength=k).astype(float)
-            total, deaths = n.sum(), d.sum()
-            if total < 1 or deaths == 0:
-                continue
-            u += d - n * deaths / total
-            if total > 1:
-                v += (deaths * (total - deaths) / (total - 1)
-                      * (np.diag(n / total) - np.outer(n, n) / total ** 2))
-    rank = int(np.linalg.matrix_rank(v)) if v.any() else 0
-    if rank == 0:
-        return {"statistic": 0.0, "df": 0, "p_value": None, "groups": groups}
-    chi2 = max(float(u @ np.linalg.pinv(v) @ u), 0.0)
+    groups = [g for g in groups if g in held]
+    test = _k_sample_logrank(data, groups, strata)
     return {
-        "statistic": round(chi2, 4),
-        "df": rank,
-        "p_value": float(stats.chi2.sf(chi2, rank)),
+        "statistic": round(test["chi2"], 4),
+        "df": test["df"],
+        "p_value": test["p_value"],
         "groups": groups,
+        "not_compared": test["not_compared"],
     }
 
 

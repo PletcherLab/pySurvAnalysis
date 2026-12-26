@@ -2248,7 +2248,7 @@ For each shared Focus:
 
 | Test | What it asks |
 |---|---|
-| **Log-rank, stratified by experiment** | Do the treatments differ? Each experiment's observed and expected deaths are computed among its own flies at risk, then summed across experiments and tested together. |
+| **Log-rank, stratified by experiment** | Do the treatments differ? Each experiment's observed and expected deaths are computed among its own flies at risk, then summed across experiments and tested together. A treatment that could not be compared in any experiment is named. |
 | **Cox model, experiment as strata** | The same question by a likelihood-ratio test, with the treatment as the only covariate. Each experiment has its own baseline hazard; the hazard ratios are shared by every experiment. Its hazard ratios, each treatment against the reference, are reported with 95% intervals. |
 | **Treatment by experiment** | Does the treatment's effect differ between experiments? A likelihood-ratio test of the Cox model above against one in which each experiment has its own hazard ratios. |
 
@@ -2271,7 +2271,7 @@ Into the Project's own `analysis/` folder, never into a member:
 
 | File | What it holds |
 |---|---|
-| `analysis/across_experiments_tests.csv` | One row per test of each tested Focus: `focus`, `test`, `experiments`, `treatments`, `n`, `deaths`, `statistic` (χ²), `df`, `p_value`, `note` (a model's warning, the warning above, or why a test could not run). A Focus not tested has one row, `test` = `Not tested`, with the reason in `note`. |
+| `analysis/across_experiments_tests.csv` | One row per test of each tested Focus: `focus`, `test`, `experiments`, `treatments`, `n`, `deaths`, `statistic` (χ²), `df`, `p_value`, `note` (a model's warning, the warning above, a treatment the log-rank test could not compare, or why a test could not run, with an empty `p_value`). A Focus not tested has one row, `test` = `Not tested`, with the reason in `note`. |
 | `analysis/across_experiments_hazard_ratios.csv` | One row per treatment of each tested Focus: `focus`, `treatment`, `reference`, `hazard_ratio`, `hr_ci_lo`, `hr_ci_hi`, `p_value`. |
 | `analysis/across_experiments.json` | The record the report reads: when it ran, each Focus's experiments and treatments, those left out and why, the tests, and what each experiment's numbers depended on (its Focus, Exclusion Group, data file and censoring). |
 
@@ -3812,11 +3812,11 @@ V   = Σ nA · nB · d · (n − d) / (n² (n − 1))  hypergeometric variance
 p   = P(χ²₁ ≥ χ²)
 ```
 
-Ties (several deaths at the same census time) are handled by the hypergeometric variance above. Times with only one individual at risk add nothing to V. If V is 0 (for example, no deaths at all), the app reports χ² = 0 and p = 1.
+Ties (several deaths at the same census time) are handled by the hypergeometric variance above. Times with only one individual at risk add nothing to V. If V is 0, the pair cannot be compared: there was no death at which both treatments were still at risk and somebody outlived it (one treatment was all censored before the first death, for example, or there were no deaths at all). The pair then has χ² = 0 and **no p-value**: see [Comparisons with no p-value](#p-values).
 
 **Which pairs.** Every unordered pair of treatments is tested once: k treatments give k(k − 1)/2 tests. Pairs follow the Focus's display order (the order of its levels, never alphabetical), and within each pair `group1` is the treatment that comes earlier in that order. The χ² and p-value do not depend on which group is called group1.
 
-**Multiple comparisons.** The app adds a **Bonferroni** adjustment over all the pairs in the table: p_bonferroni = min(1, p × number of pairs). The `significant_0.05` column is `True` when the *adjusted* p-value is below 0.05. See [Reading p-values and multiple comparisons](#p-values).
+**Multiple comparisons.** The app adds a **Bonferroni** adjustment over all the pairs in the table, those that could not be compared included: p_bonferroni = min(1, p × number of pairs). The `significant_0.05` column is `True` when the *adjusted* p-value is below 0.05. See [Reading p-values and multiple comparisons](#p-values).
 
 ### Reading the results
 
@@ -3828,7 +3828,7 @@ Saved as `analysis/<focus>/statistics/logrank_pairwise_<focus>.csv`, one row per
 | `observed_1` | O: observed deaths in group1 |
 | `expected_1` | E: deaths expected in group1 if the two groups had the same hazard |
 | `chi2` | Log-rank χ² statistic (1 df), rounded to 4 decimals |
-| `p_value` | Unadjusted p-value |
+| `p_value` | Unadjusted p-value; empty when the pair could not be compared |
 | `df` | Degrees of freedom (always 1) |
 | `p_bonferroni` | Bonferroni-adjusted p-value, capped at 1 |
 | `significant_0.05` | `True` when p_bonferroni < 0.05 |
@@ -3889,7 +3889,9 @@ Vᵢⱼ −= nᵢ nⱼ D (N − D) / (N² (N − 1))      i ≠ j
 p    = P(χ²_{K−1} ≥ χ²)
 ```
 
-Times with one or no individuals at risk, or with no deaths, are skipped. If V cannot be inverted (for example, no deaths at all), the app reports χ² = 0 and p = 1.
+Times with one or no individuals at risk, or with no deaths, are skipped. The order of the treatments, and which one is left out as redundant, make no difference to χ² or p.
+
+**A treatment that cannot be compared.** A treatment is compared through the deaths at which it and another treatment are still at risk and somebody outlives them. One whose individuals were all censored before the first death has none. It adds nothing to the test: the other treatments are tested on one degree of freedom fewer, and the report names it ("Not compared: …"). When no two treatments can be compared at all (no deaths, for example), there is **no p-value**: see [Comparisons with no p-value](#p-values).
 
 This is a single test, so **no multiple-comparison adjustment** applies to it.
 
@@ -3898,16 +3900,16 @@ This is a single test, so **no multiple-comparison adjustment** applies to it.
 | Value | Meaning |
 |---|---|
 | χ² | The omnibus log-rank statistic, rounded to 4 decimals |
-| df | K − 1, one less than the number of treatments |
+| df | K − 1, one less than the number of treatments that could be compared |
 | p | Probability of a χ² at least this large if all treatments had the same hazard |
 
 A small p (below 0.05) says that at least one treatment's survival differs from the rest. It does not say which one: use [Log-rank pairwise](#analysis-logrank-pairwise) for that. With exactly two treatments, the omnibus test is the same as the single pairwise test.
 
 ### Where it appears
 
-- **Report cover.** A status line reads "Omnibus log-rank: treatments differ (p = …)" when p < 0.05, or "no overall difference detected" otherwise.
-- **Report, "Survival comparisons" section.** The **Overall comparison** table has columns Test, χ², df, p and a significance marker (`***` p < 0.001, `**` p < 0.01, `*` p < 0.05, `ns` otherwise). p-values below 0.0001 are shown as `<0.0001`.
-- **Run Summary.** The `omnibus_lr` entry of `analysis/<focus>/run_summary_<focus>.json` holds `chi2`, `p_value`, `df` and `groups`, the treatment labels tested, in the Focus's display order. The Project Report and the Hub read it from there.
+- **Report cover.** A status line reads "Omnibus log-rank: treatments differ (p = …)" when p < 0.05, or "no overall difference detected" otherwise. It also names a treatment that was not compared, and reads "no test could be made", with the reason, when there is no p-value.
+- **Report, "Survival comparisons" section.** The **Overall comparison** table has columns Test, χ², df, p and a significance marker (`***` p < 0.001, `**` p < 0.01, `*` p < 0.05, `ns` otherwise). p-values below 0.0001 are shown as `<0.0001`. With no p-value, χ², df and p are `—` and the line below the table says why.
+- **Run Summary.** The `omnibus_lr` entry of `analysis/<focus>/run_summary_<focus>.json` holds `chi2`, `p_value` (`null` when no test could be made), `df`, `groups`, the Focus's treatment labels in display order, and `not_compared`, those of them the test says nothing about (usually none). The Project Report and the Hub read it from there.
 
 There is no separate CSV for the omnibus test.
 
@@ -3953,7 +3955,7 @@ V  = Σ wⱼ² · nA · nB · d · (n − d) / (n² (n − 1))
 p  = P(χ²₁ ≥ χ²)
 ```
 
-This is the Gehan (Breslow) generalisation of the Wilcoxon rank-sum test to censored data. If V is 0, the app reports χ² = 0 and p = 1.
+This is the Gehan (Breslow) generalisation of the Wilcoxon rank-sum test to censored data. If V is 0, the pair cannot be compared and has χ² = 0 and **no p-value**, as for the log-rank test: see [Comparisons with no p-value](#p-values).
 
 **Pairs and ordering.** Every unordered pair is tested once, in the Focus's display order, and `group1` is the treatment that comes earlier in that order (never alphabetical). The result does not depend on which group is group1.
 
@@ -3967,7 +3969,7 @@ Saved as `analysis/<focus>/statistics/gehan_wilcoxon_pairwise_<focus>.csv`:
 |---|---|
 | `group1`, `group2` | The two treatments compared |
 | `chi2` | Gehan-Wilcoxon χ² (1 df), rounded to 4 decimals |
-| `p_value` | Unadjusted p-value |
+| `p_value` | Unadjusted p-value; empty when the pair could not be compared |
 | `df` | Always 1 |
 | `p_bonferroni` | Bonferroni-adjusted p-value, capped at 1 |
 | `significant_0.05` | `True` when p_bonferroni < 0.05 |
@@ -4602,6 +4604,14 @@ The adjustment is made separately within each table. The log-rank and Gehan-Wilc
 
 For the model coefficients and PH checks, the p-values are as the fitting library reports them (lifelines for Cox, statsmodels for RMST). If you test many coefficients, expect about one in twenty to fall below 0.05 by chance when nothing is going on. You can apply your own correction to the values in the CSV files. Where a single combined test exists, prefer it: the Cox **LR interaction test** answers "is there any interaction?" in one p-value, instead of reading each interaction coefficient separately.
 
+### Comparisons with no p-value
+
+A log-rank or Gehan-Wilcoxon test learns about two treatments only from a death at which both are still at risk and which somebody outlives. When there is no such death, the two treatments **could not be compared**. That happens when every individual of one was censored before the first death, when nobody died, or when everybody at risk died at the same census.
+
+The app then gives no p-value, since any number would be read as a result: `p_value` and `p_bonferroni` are empty in the CSV and `—` in the report, `significant_0.05` is `False`, and the report says so in words. It is **not** a finding of no difference. The Bonferroni factor still counts such a pair.
+
+Versions before 2026-12-26 wrote χ² = 0 and p = 1 for these comparisons. The omnibus test could even write that for treatments that do differ, when a treatment that could not be compared came before the last in the Focus's order. If you see exactly χ² = 0 and p = 1 in older results, run the analysis again.
+
 ### How p-values are displayed
 
 **In the CSV files** (`analysis/<focus>/statistics/`), p-values are stored at full precision. Use them for anything you publish.
@@ -4611,7 +4621,7 @@ For the model coefficients and PH checks, the p-values are as the fitting librar
 - **Single-test tables** (the omnibus log-rank "Overall comparison" and the Cox "Interaction (LR, vs main-effects model)" row) show p to 4 decimals, or `<0.0001`, followed by a marker: `***` for p < 0.001, `**` for p < 0.01, `*` for p < 0.05, `ns` otherwise.
 - **Multi-row tables** (pairwise log-rank, pairwise Gehan-Wilcoxon, model coefficients, PH check) print p-value columns (`p_value`, `p_bonferroni`) the same way, to 4 decimals or `<0.0001`, so a tiny p-value is never shown as `0.000`. Other numbers are printed to 3 decimals.
 - **Row highlighting.** In the pairwise tables, a row is highlighted when its **Bonferroni-adjusted** `p_bonferroni` is below 0.05, so the highlight always agrees with the `significant_0.05` column. In the coefficient tables, which have no adjusted p-value, a row is highlighted when its unadjusted `p_value` is below 0.05 (never the RMST model's intercept row).
-- **Report cover.** The omnibus log-rank p-value appears as a status line: "treatments differ" when p < 0.05, "no overall difference detected" otherwise.
+- **Report cover.** The omnibus log-rank p-value appears as a status line: "treatments differ" when p < 0.05, "no overall difference detected" otherwise, and "no test could be made" when there is no p-value.
 
 ### Pitfalls
 
@@ -6726,7 +6736,7 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | `defined_plots` | Defined Plot name → file name, for each drawn |
 | `not_applicable` | list of `{action, reason}` — real actions this Focus could not support |
 | `left_out` | list of `{id, item, reason}` — analyses and figures left out by the config's `omit:` |
-| `omnibus_lr` | the omnibus log-rank result (`chi2`, `p_value`, `df`, `groups`), or `{}` when it did not run |
+| `omnibus_lr` | the omnibus log-rank result (`chi2`, `p_value`, `df`, `groups`, `not_compared`), or `{}` when it did not run; `p_value` is `null` when no test could be made |
 | `parametric_models` | the parametric AFT comparison, one record per treatment × model with `treatment`, `model`, `aic`, `delta_aic`, `log_likelihood`, `median_survival`, `best` and `note` (the reason, for a treatment or model not fitted); `[]` when the analysis was left out. See [Parametric AFT models](#analysis-parametric-aft) |
 | `factorial_models` | one entry per Factorial Battery model (see below); empty when the battery did not run |
 

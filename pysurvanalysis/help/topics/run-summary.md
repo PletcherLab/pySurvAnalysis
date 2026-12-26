@@ -44,7 +44,7 @@ You rarely need to open it, but it is plain text and is the authoritative record
 | `defined_plots` | Defined Plot name → file name, for each drawn |
 | `not_applicable` | list of `{action, reason}` — real actions this Focus could not support |
 | `left_out` | list of `{id, item, reason}` — analyses and figures left out by the config's `omit:` |
-| `omnibus_lr` | the omnibus log-rank result (`chi2`, `p_value`, `df`, `groups`), or `{}` when it did not run |
+| `omnibus_lr` | the omnibus log-rank result (`chi2`, `p_value`, `df`, `groups`, `not_compared`), or `{}` when it did not run; `p_value` is `null` when no test could be made |
 | `parametric_models` | the parametric AFT comparison, one record per treatment × model with `treatment`, `model`, `aic`, `delta_aic`, `log_likelihood`, `median_survival`, `best` and `note` (the reason, for a treatment or model not fitted); `[]` when the analysis was left out. See [Parametric AFT models](help:analysis-parametric-aft) |
 | `factorial_models` | one entry per Factorial Battery model (see below); empty when the battery did not run |
 

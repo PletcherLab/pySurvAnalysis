@@ -38,6 +38,14 @@ The adjustment is made separately within each table. The log-rank and Gehan-Wilc
 
 For the model coefficients and PH checks, the p-values are as the fitting library reports them (lifelines for Cox, statsmodels for RMST). If you test many coefficients, expect about one in twenty to fall below 0.05 by chance when nothing is going on. You can apply your own correction to the values in the CSV files. Where a single combined test exists, prefer it: the Cox **LR interaction test** answers "is there any interaction?" in one p-value, instead of reading each interaction coefficient separately.
 
+## Comparisons with no p-value
+
+A log-rank or Gehan-Wilcoxon test learns about two treatments only from a death at which both are still at risk and which somebody outlives. When there is no such death, the two treatments **could not be compared**. That happens when every individual of one was censored before the first death, when nobody died, or when everybody at risk died at the same census.
+
+The app then gives no p-value, since any number would be read as a result: `p_value` and `p_bonferroni` are empty in the CSV and `—` in the report, `significant_0.05` is `False`, and the report says so in words. It is **not** a finding of no difference. The Bonferroni factor still counts such a pair.
+
+Versions before 2026-12-26 wrote χ² = 0 and p = 1 for these comparisons. The omnibus test could even write that for treatments that do differ, when a treatment that could not be compared came before the last in the Focus's order. If you see exactly χ² = 0 and p = 1 in older results, run the analysis again.
+
 ## How p-values are displayed
 
 **In the CSV files** (`analysis/<focus>/statistics/`), p-values are stored at full precision. Use them for anything you publish.
@@ -47,7 +55,7 @@ For the model coefficients and PH checks, the p-values are as the fitting librar
 - **Single-test tables** (the omnibus log-rank "Overall comparison" and the Cox "Interaction (LR, vs main-effects model)" row) show p to 4 decimals, or `<0.0001`, followed by a marker: `***` for p < 0.001, `**` for p < 0.01, `*` for p < 0.05, `ns` otherwise.
 - **Multi-row tables** (pairwise log-rank, pairwise Gehan-Wilcoxon, model coefficients, PH check) print p-value columns (`p_value`, `p_bonferroni`) the same way, to 4 decimals or `<0.0001`, so a tiny p-value is never shown as `0.000`. Other numbers are printed to 3 decimals.
 - **Row highlighting.** In the pairwise tables, a row is highlighted when its **Bonferroni-adjusted** `p_bonferroni` is below 0.05, so the highlight always agrees with the `significant_0.05` column. In the coefficient tables, which have no adjusted p-value, a row is highlighted when its unadjusted `p_value` is below 0.05 (never the RMST model's intercept row).
-- **Report cover.** The omnibus log-rank p-value appears as a status line: "treatments differ" when p < 0.05, "no overall difference detected" otherwise.
+- **Report cover.** The omnibus log-rank p-value appears as a status line: "treatments differ" when p < 0.05, "no overall difference detected" otherwise, and "no test could be made" when there is no p-value.
 
 ## Pitfalls
 

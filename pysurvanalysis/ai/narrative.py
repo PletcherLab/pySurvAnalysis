@@ -101,6 +101,8 @@ def lr_statistic(lr: dict):
 
 def member_digest(saved) -> str:
     """A compact text rendering of one member's saved numbers."""
+    from .. import statistics
+
     lines: list[str] = []
     es = saved.experiment_summary
     rec = saved.focus_record
@@ -136,17 +138,27 @@ def member_digest(saved) -> str:
         lines.append("Mean survival (restricted mean) by treatment:")
         lines.append(mean.to_string(index=False))
 
+    ## A comparison that could not be made is said to be one, for the same
+    ## reason: without a p-value it is no evidence that treatments are alike.
     omnibus = saved.omnibus_lr
-    if omnibus:
+    note = statistics.comparison_note(omnibus)
+    if statistics.has_p_value(omnibus):
         lines.append(
             f"Omnibus log-rank: chi2={omnibus.get('chi2')}, "
             f"df={omnibus.get('df')}, p={omnibus.get('p_value')}"
+            + (f"; {note}" if note else "")
         )
+    elif omnibus:
+        lines.append(f"Omnibus log-rank: {note} (this is not a null result)")
 
     pairwise = saved.pairwise_lr
     if len(pairwise):
         lines.append("Pairwise log-rank tests:")
-        lines.append(pairwise.head(20).to_string(index=False))
+        shown = pairwise.head(20)
+        lines.append(shown.to_string(index=False, na_rep="not tested"))
+        note = statistics.pairwise_note(shown)
+        if note:
+            lines.append(f"{note} That is not a null result.")
 
     for model in saved.cox_analyses:
         if model.get("error"):
