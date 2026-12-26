@@ -68,6 +68,11 @@ def _num(value: Any, digits: int = 2) -> str:
     return f"{f:.{digits}f}"
 
 
+def _sentence(note: str) -> str:
+    """A clause from :mod:`~pysurvanalysis.statistics` as a sentence."""
+    return f"{note[0].upper()}{note[1:]}." if note else ""
+
+
 def _level_for_p(p: Any) -> m.Level:
     try:
         value = float(p)
@@ -239,15 +244,22 @@ def _cover(result, name: str) -> m.Cover:
                      f"{worm_record.get('other_dead', 0)} OtherDead worm(s) "
                      f"{worm.describe_other_deaths(worm_record.get(worm.OTHER_DEATHS_KEY))}"))
 
+    from . import statistics
+
     status: list[m.StatusLine] = []
     omnibus = result.omnibus_lr or {}
-    p = omnibus.get("p_value")
-    if p is not None:
+    note = statistics.comparison_note(omnibus)
+    if statistics.has_p_value(omnibus):
+        p = omnibus["p_value"]
         level = m.Level.OK if _level_for_p(p) is m.Level.OK else m.Level.NEUTRAL
         verdict = ("treatments differ" if _level_for_p(p) is m.Level.OK
                    else "no overall difference detected")
         status.append(m.StatusLine(
-            f"Omnibus log-rank: {verdict} (p = {format_pvalue(p)}).", level))
+            f"Omnibus log-rank: {verdict} (p = {format_pvalue(p)})."
+            + (f" {_sentence(note)}" if note else ""), level))
+    elif omnibus:
+        ## Never "no overall difference detected": nothing was compared.
+        status.append(m.StatusLine(f"Omnibus log-rank: {note}.", m.Level.WARN))
     skipped = not_applicable(result)
     if skipped:
         status.append(m.StatusLine(
@@ -491,20 +503,28 @@ def _section_lifespan(result) -> list:
 
 
 def _section_tests(result) -> list:
+    from . import statistics
+
     blocks: list = []
     omnibus = result.omnibus_lr or {}
     if omnibus:
+        ## χ² is shown only for a test that was made: identical curves have
+        ## χ² = 0.00 and p = 1, a test that could not be made has neither.
+        chi2 = None
+        if statistics.has_p_value(omnibus):
+            chi2 = next((omnibus[k] for k in ("chi2", "test_statistic", "statistic")
+                         if omnibus.get(k) is not None), None)
         blocks.append(m.Table(
             columns=["Test", "chi²", "df", "p", ""],
             rows=[[
                 "Omnibus log-rank",
-                _num(omnibus.get("chi2") or omnibus.get("test_statistic")
-                     or omnibus.get("statistic")),
+                _num(chi2),
                 str(omnibus.get("df") or omnibus.get("degrees_of_freedom") or "—"),
                 format_pvalue(omnibus.get("p_value")),
                 significance_stars(omnibus.get("p_value")),
             ]],
             title="Overall comparison",
+            caption=_sentence(statistics.comparison_note(omnibus)) or None,
         ))
     adjusted = ("Pairs are in the Focus's treatment order. Highlighted rows are "
                 "significant after the Bonferroni adjustment (p_bonferroni < 0.05, "
@@ -516,7 +536,9 @@ def _section_tests(result) -> list:
              "hazard_ratio is group1 / group2, group1 being the treatment "
              "earlier in the Focus's order: below 1, group1 dies at the lower "
              "rate. Log-rank O/E estimate with an approximate 95% interval.")):
-        table = dataframe_table(df, title=title, caption=caption)
+        note = statistics.pairwise_note(df)
+        table = dataframe_table(df, title=title,
+                                caption=f"{caption} {note}" if note else caption)
         if table:
             p = _p_for_level(df)
             if p is not None:

@@ -561,6 +561,7 @@ Focus was run by an older version:
 | lifespan stats CSVs lack a `tau` column, and `mean_rmst` differs from `rmst` in `mean_survival` for the same treatment | Older RMST used trapezoids and per-row restriction times; `mean_rmst` values are not over a common window — use `mean_survival` (`rmst`, `restriction_time`) |
 | Pairwise tables and `omnibus_lr.groups` list treatments alphabetically rather than in the Focus's level order | `group1` is the alphabetically first label — read `group1`/`group2` explicitly; never assume the direction |
 | `omnibus_lr.groups` is a string like `"['a', 'b']"` | cosmetic |
+| `omnibus_lr` has no `not_compared` key | Written before 2026-12-26. `chi2` = 0 with `p_value` = 1 exactly may mean that the test could not be made, or that one treatment could not be compared while the others differ; `p_value` = 0 means below about 1e-16. Recommend a re-run; do not report p = 1. The same two values in a pairwise table mean the same |
 | Cox coefficient CSV has a `cmp to` column (all zeros) | cosmetic |
 | Report rows marked ✅ in pairwise tables where `significant_0.05` is `False` | older reports highlighted raw p < 0.05; newer ones highlight Bonferroni-significant rows. Trust the CSV columns, not the marks |
 | Report shows p-values as `0.000` | older formatting; read the CSV |
@@ -587,11 +588,12 @@ files; treat the Focus's results as unreliable until explained.
   current versions) equals `tau` in the lifespan stats and the RMST model's
   `tau`.
 - In `logrank_pairwise`, `observed_1` equals `n_deaths` of `group1`.
-- `omnibus_lr.df` equals the number of treatments minus 1.
+- `omnibus_lr.df` equals the number of treatments minus 1, less one for each
+  treatment in `not_compared` (and is 0 when `p_value` is `null`).
 - `factorial_models[].n_subjects` equals `n_total`, and `n_events` equals
   `n_deaths`.
 - Pairwise tables have k(k−1)/2 rows for k treatments; `p_bonferroni` equals
-  `min(1, p_value × rows)`.
+  `min(1, p_value × rows)`, or is empty where `p_value` is.
 - Every figure listed in `figures` exists in `plots/`.
 
 ### 5.4 Exclusions
@@ -1014,9 +1016,15 @@ differ. Use them as context, never as the factor's "main effect".
 
 ### 7.7 Omnibus log-rank
 
-**Where:** Run Summary `omnibus_lr` (`chi2`, `p_value`, `df`, `groups`) and
-the report's "Overall comparison"; no CSV. K-sample log-rank on K
-treatments, df = K − 1. A single test; no adjustment.
+**Where:** Run Summary `omnibus_lr` (`chi2`, `p_value`, `df`, `groups`,
+`not_compared`) and the report's "Overall comparison"; no CSV. K-sample
+log-rank on K treatments, df = K − 1. A single test; no adjustment.
+
+`not_compared` lists treatments never at risk, together with another, at a
+death that somebody outlived (all censored before the first death, say): the
+test says nothing about them, and df is lower by one for each. `p_value` is
+`null` when no two treatments could be compared. That is a missing test,
+**not** a null result.
 
 A small p says at least one treatment differs, not which. It ignores
 factorial structure (a 2×2 is four unrelated groups) and can miss one
@@ -1029,7 +1037,8 @@ single pairwise test. The report cover line "treatments differ" /
 **File:** `statistics/logrank_pairwise_<focus>.csv` — `group1`, `group2`,
 `observed_1`, `expected_1`, `chi2` (1 df), `p_value` (raw), `df`,
 `p_bonferroni` = min(1, p × number of pairs), `significant_0.05` (True when
-the **adjusted** p < 0.05).
+the **adjusted** p < 0.05). An empty `p_value` is a pair that could not be
+compared (see 7.7): report it as not tested, never as no difference.
 
 Mantel-Cox test, equal weight to every death time; ties handled with the
 hypergeometric variance. Direction from `observed_1` vs `expected_1`
@@ -1480,7 +1489,7 @@ Not assessed: <Not Applicable / Left Out / failed items and why>
 | `defined_plots` | Defined Plot name → file name |
 | `not_applicable` | `[{action, reason}]` |
 | `left_out` | `[{id, item, reason}]` |
-| `omnibus_lr` | `{chi2, p_value, df, groups}` or `{}` |
+| `omnibus_lr` | `{chi2, p_value, df, groups, not_compared}` or `{}`; `p_value` null = no test could be made |
 | `parametric_models` | `[{treatment, model, aic, delta_aic, log_likelihood, median_survival, best, note}]` |
 | `factorial_models` | `[{title, model_type (cox_ph / rmst_pseudo), formula, error, n_subjects, n_events, concordance, AIC, reference, lr_interaction {statistic, lr_stat, df, p_value, ll_main, ll_interaction, concordance_main, interaction_cols}, tau, rmst_overall, r_squared, f_statistic, f_p_value, warnings}]` — index 0 Cox, index 1 RMST |
 

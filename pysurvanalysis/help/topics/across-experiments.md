@@ -26,7 +26,7 @@ For each shared Focus:
 
 | Test | What it asks |
 |---|---|
-| **Log-rank, stratified by experiment** | Do the treatments differ? Each experiment's observed and expected deaths are computed among its own flies at risk, then summed across experiments and tested together. |
+| **Log-rank, stratified by experiment** | Do the treatments differ? Each experiment's observed and expected deaths are computed among its own flies at risk, then summed across experiments and tested together. A treatment that could not be compared in any experiment is named. |
 | **Cox model, experiment as strata** | The same question by a likelihood-ratio test, with the treatment as the only covariate. Each experiment has its own baseline hazard; the hazard ratios are shared by every experiment. Its hazard ratios, each treatment against the reference, are reported with 95% intervals. |
 | **Treatment by experiment** | Does the treatment's effect differ between experiments? A likelihood-ratio test of the Cox model above against one in which each experiment has its own hazard ratios. |
 
@@ -49,7 +49,7 @@ Into the Project's own `analysis/` folder, never into a member:
 
 | File | What it holds |
 |---|---|
-| `analysis/across_experiments_tests.csv` | One row per test of each tested Focus: `focus`, `test`, `experiments`, `treatments`, `n`, `deaths`, `statistic` (χ²), `df`, `p_value`, `note` (a model's warning, the warning above, or why a test could not run). A Focus not tested has one row, `test` = `Not tested`, with the reason in `note`. |
+| `analysis/across_experiments_tests.csv` | One row per test of each tested Focus: `focus`, `test`, `experiments`, `treatments`, `n`, `deaths`, `statistic` (χ²), `df`, `p_value`, `note` (a model's warning, the warning above, a treatment the log-rank test could not compare, or why a test could not run, with an empty `p_value`). A Focus not tested has one row, `test` = `Not tested`, with the reason in `note`. |
 | `analysis/across_experiments_hazard_ratios.csv` | One row per treatment of each tested Focus: `focus`, `treatment`, `reference`, `hazard_ratio`, `hr_ci_lo`, `hr_ci_hi`, `p_value`. |
 | `analysis/across_experiments.json` | The record the report reads: when it ran, each Focus's experiments and treatments, those left out and why, the tests, and what each experiment's numbers depended on (its Focus, Exclusion Group, data file and censoring). |
 

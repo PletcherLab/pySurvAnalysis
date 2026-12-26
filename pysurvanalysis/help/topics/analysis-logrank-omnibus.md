@@ -25,7 +25,9 @@ Vᵢⱼ −= nᵢ nⱼ D (N − D) / (N² (N − 1))      i ≠ j
 p    = P(χ²_{K−1} ≥ χ²)
 ```
 
-Times with one or no individuals at risk, or with no deaths, are skipped. If V cannot be inverted (for example, no deaths at all), the app reports χ² = 0 and p = 1.
+Times with one or no individuals at risk, or with no deaths, are skipped. The order of the treatments, and which one is left out as redundant, make no difference to χ² or p.
+
+**A treatment that cannot be compared.** A treatment is compared through the deaths at which it and another treatment are still at risk and somebody outlives them. One whose individuals were all censored before the first death has none. It adds nothing to the test: the other treatments are tested on one degree of freedom fewer, and the report names it ("Not compared: …"). When no two treatments can be compared at all (no deaths, for example), there is **no p-value**: see [Comparisons with no p-value](help:p-values).
 
 This is a single test, so **no multiple-comparison adjustment** applies to it.
 
@@ -34,16 +36,16 @@ This is a single test, so **no multiple-comparison adjustment** applies to it.
 | Value | Meaning |
 |---|---|
 | χ² | The omnibus log-rank statistic, rounded to 4 decimals |
-| df | K − 1, one less than the number of treatments |
+| df | K − 1, one less than the number of treatments that could be compared |
 | p | Probability of a χ² at least this large if all treatments had the same hazard |
 
 A small p (below 0.05) says that at least one treatment's survival differs from the rest. It does not say which one: use [Log-rank pairwise](help:analysis-logrank-pairwise) for that. With exactly two treatments, the omnibus test is the same as the single pairwise test.
 
 ## Where it appears
 
-- **Report cover.** A status line reads "Omnibus log-rank: treatments differ (p = …)" when p < 0.05, or "no overall difference detected" otherwise.
-- **Report, "Survival comparisons" section.** The **Overall comparison** table has columns Test, χ², df, p and a significance marker (`***` p < 0.001, `**` p < 0.01, `*` p < 0.05, `ns` otherwise). p-values below 0.0001 are shown as `<0.0001`.
-- **Run Summary.** The `omnibus_lr` entry of `analysis/<focus>/run_summary_<focus>.json` holds `chi2`, `p_value`, `df` and `groups`, the treatment labels tested, in the Focus's display order. The Project Report and the Hub read it from there.
+- **Report cover.** A status line reads "Omnibus log-rank: treatments differ (p = …)" when p < 0.05, or "no overall difference detected" otherwise. It also names a treatment that was not compared, and reads "no test could be made", with the reason, when there is no p-value.
+- **Report, "Survival comparisons" section.** The **Overall comparison** table has columns Test, χ², df, p and a significance marker (`***` p < 0.001, `**` p < 0.01, `*` p < 0.05, `ns` otherwise). p-values below 0.0001 are shown as `<0.0001`. With no p-value, χ², df and p are `—` and the line below the table says why.
+- **Run Summary.** The `omnibus_lr` entry of `analysis/<focus>/run_summary_<focus>.json` holds `chi2`, `p_value` (`null` when no test could be made), `df`, `groups`, the Focus's treatment labels in display order, and `not_compared`, those of them the test says nothing about (usually none). The Project Report and the Hub read it from there.
 
 There is no separate CSV for the omnibus test.
 

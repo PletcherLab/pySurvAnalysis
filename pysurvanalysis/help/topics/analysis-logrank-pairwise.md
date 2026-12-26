@@ -25,11 +25,11 @@ V   = Σ nA · nB · d · (n − d) / (n² (n − 1))  hypergeometric variance
 p   = P(χ²₁ ≥ χ²)
 ```
 
-Ties (several deaths at the same census time) are handled by the hypergeometric variance above. Times with only one individual at risk add nothing to V. If V is 0 (for example, no deaths at all), the app reports χ² = 0 and p = 1.
+Ties (several deaths at the same census time) are handled by the hypergeometric variance above. Times with only one individual at risk add nothing to V. If V is 0, the pair cannot be compared: there was no death at which both treatments were still at risk and somebody outlived it (one treatment was all censored before the first death, for example, or there were no deaths at all). The pair then has χ² = 0 and **no p-value**: see [Comparisons with no p-value](help:p-values).
 
 **Which pairs.** Every unordered pair of treatments is tested once: k treatments give k(k − 1)/2 tests. Pairs follow the Focus's display order (the order of its levels, never alphabetical), and within each pair `group1` is the treatment that comes earlier in that order. The χ² and p-value do not depend on which group is called group1.
 
-**Multiple comparisons.** The app adds a **Bonferroni** adjustment over all the pairs in the table: p_bonferroni = min(1, p × number of pairs). The `significant_0.05` column is `True` when the *adjusted* p-value is below 0.05. See [Reading p-values and multiple comparisons](help:p-values).
+**Multiple comparisons.** The app adds a **Bonferroni** adjustment over all the pairs in the table, those that could not be compared included: p_bonferroni = min(1, p × number of pairs). The `significant_0.05` column is `True` when the *adjusted* p-value is below 0.05. See [Reading p-values and multiple comparisons](help:p-values).
 
 ## Reading the results
 
@@ -41,7 +41,7 @@ Saved as `analysis/<focus>/statistics/logrank_pairwise_<focus>.csv`, one row per
 | `observed_1` | O: observed deaths in group1 |
 | `expected_1` | E: deaths expected in group1 if the two groups had the same hazard |
 | `chi2` | Log-rank χ² statistic (1 df), rounded to 4 decimals |
-| `p_value` | Unadjusted p-value |
+| `p_value` | Unadjusted p-value; empty when the pair could not be compared |
 | `df` | Degrees of freedom (always 1) |
 | `p_bonferroni` | Bonferroni-adjusted p-value, capped at 1 |
 | `significant_0.05` | `True` when p_bonferroni < 0.05 |

@@ -373,7 +373,7 @@ def _test(item: Shared, emit) -> dict:
         "reference": reference,
         "n": int(len(stacked)),
         "deaths": int(stacked["event"].sum()),
-        "logrank": {k: logrank[k] for k in ("statistic", "df", "p_value")},
+        "logrank": _logrank_record(logrank),
         "cox": {k: cox[k] for k in ("statistic", "df", "p_value", "warnings", "error")},
         "hazard_ratios": cox["hazard_ratios"],
         "interaction": {k: interaction[k]
@@ -381,6 +381,17 @@ def _test(item: Shared, emit) -> dict:
         "warning": _warning(interaction["p_value"]),
     })
     return entry
+
+
+def _logrank_record(result: dict) -> dict:
+    """The stratified log-rank as the record keeps it, in the models' shape:
+    why it could not be made is its *error*, a treatment it does not cover
+    its *warning*."""
+    note = st.comparison_note(result)
+    tested = st.has_p_value(result)
+    return {**{k: result[k] for k in ("statistic", "df", "p_value")},
+            "warnings": [note] if note and tested else [],
+            "error": "" if tested else note}
 
 
 def run(project, log=None) -> dict | None:
@@ -433,6 +444,8 @@ def _log_line(entry: dict) -> str:
                          f"{factor.format_p(result['p_value'])}")
         elif result.get("error"):
             parts.append(f"{name}: {result['error']}")
+        if key == "logrank":
+            parts += result.get("warnings") or []
     line = "; ".join(parts) + "."
     if entry.get("warning"):
         line += f"\n  {entry['focus']}: warning — {entry['warning']}"

@@ -19,7 +19,7 @@ V  = Σ wⱼ² · nA · nB · d · (n − d) / (n² (n − 1))
 p  = P(χ²₁ ≥ χ²)
 ```
 
-This is the Gehan (Breslow) generalisation of the Wilcoxon rank-sum test to censored data. If V is 0, the app reports χ² = 0 and p = 1.
+This is the Gehan (Breslow) generalisation of the Wilcoxon rank-sum test to censored data. If V is 0, the pair cannot be compared and has χ² = 0 and **no p-value**, as for the log-rank test: see [Comparisons with no p-value](help:p-values).
 
 **Pairs and ordering.** Every unordered pair is tested once, in the Focus's display order, and `group1` is the treatment that comes earlier in that order (never alphabetical). The result does not depend on which group is group1.
 
@@ -33,7 +33,7 @@ Saved as `analysis/<focus>/statistics/gehan_wilcoxon_pairwise_<focus>.csv`:
 |---|---|
 | `group1`, `group2` | The two treatments compared |
 | `chi2` | Gehan-Wilcoxon χ² (1 df), rounded to 4 decimals |
-| `p_value` | Unadjusted p-value |
+| `p_value` | Unadjusted p-value; empty when the pair could not be compared |
 | `df` | Always 1 |
 | `p_bonferroni` | Bonferroni-adjusted p-value, capped at 1 |
 | `significant_0.05` | `True` when p_bonferroni < 0.05 |
