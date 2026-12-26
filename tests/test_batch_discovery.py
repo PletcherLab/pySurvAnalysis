@@ -107,8 +107,7 @@ def test_an_unconfirmed_project_with_nothing_below_it_is_listed(tmp_path):
     assert not found[0].runnable and len(found[0].blocked) == 1
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks")
-def test_symlinked_directories_are_not_followed(tmp_path):
+def test_symlinked_directories_are_not_followed(needs_symlinks, tmp_path):
     """A link into an archive share would run its members twice; a link to an
     ancestor is a cycle."""
     _project(tmp_path / "ProjA")
@@ -118,9 +117,8 @@ def test_symlinked_directories_are_not_followed(tmp_path):
     assert any("symlink" in why for _key, why in found["skipped"])
 
 
-@pytest.mark.skipif(os.name == "nt", reason="chmod cannot make a directory "
-                    "unreadable on Windows; the directory stays listable")
-def test_an_unreadable_directory_is_reported_not_silently_dropped(tmp_path):
+def test_an_unreadable_directory_is_reported_not_silently_dropped(
+        needs_chmod, tmp_path):
     """It may hold a whole Project; pruning it quietly understates the Batch."""
     _project(tmp_path / "ProjA")
     locked = tmp_path / "locked"
@@ -233,8 +231,7 @@ def test_output_directories_are_never_members(tmp_path):
     assert [m.name for m in layout.members_in(root)] == ["m1"]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks")
-def test_a_symlinked_copy_of_a_member_is_counted_once(tmp_path):
+def test_a_symlinked_copy_of_a_member_is_counted_once(needs_symlinks, tmp_path):
     """Otherwise the same cohort is analysed twice under two names."""
     root = _project(tmp_path / "ProjA")
     (root / "m1_link").symlink_to(root / "m1", target_is_directory=True)

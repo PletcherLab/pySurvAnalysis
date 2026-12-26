@@ -326,10 +326,11 @@ def folder_problem(focus: "Focus", folder: str | Path) -> str:
     called ``Con`` still makes ``analysis/Con/``, which Windows keeps for a
     device: an experiment made on a Mac or on Linux is opened on Windows too,
     so a new folder must be one Windows can make (Scott, 2026-12-12). A folder
-    already on disk is taken as it is.
+    already on disk is taken as it is. It is asked for as a folder: Windows
+    says that ``nul`` exists in every folder, though it is the device.
     """
     why = name_problem(focus.slug)
-    if not why or os.path.lexists(folder):
+    if not why or os.path.isdir(folder):
         return ""
     return (f"Focus {focus.name!r} cannot write its results to a folder named "
             f"{focus.slug}: {why}, and an experiment must open on every "
